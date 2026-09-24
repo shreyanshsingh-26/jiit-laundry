@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JIIT Laundry — Master Build Plan</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body {
+      background-color: #0D1319;
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .tab-btn.active {
+      background-color: #2DD4BF;
+      color: #0D1319;
+      font-weight: 700;
+      border-color: #2DD4BF;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: #202D3B;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6 min-h-screen">
+
+  <div class="max-w-5xl mx-auto bg-[#141D26] border border-[#202D3B] rounded-2xl shadow-2xl overflow-hidden">
+    
+    <!-- Hero Header -->
+    <div class="p-6 bg-gradient-to-r from-[#101820] via-[#141D26] to-[#0F2228] border-b border-[#202D3B] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-xl bg-[#0D1319] border border-[#2DD4BF]/40 flex items-center justify-center text-2xl shadow-lg shadow-[#2DD4BF]/10">
+          🧺
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold text-[#F8FAFC] tracking-wide">JIIT Laundry — Master Build Plan</h1>
+            <span class="bg-[#2DD4BF]/15 text-[#2DD4BF] text-[11px] px-2.5 py-0.5 rounded-full font-semibold border border-[#2DD4BF]/30">V1 Official</span>
+          </div>
+          <p class="text-xs text-[#94A3B8] mt-0.5">
+            Path: <span class="text-[#2DD4BF] font-mono font-medium">D:\Projects BTech\jiit-laundry</span> • Next.js App Router • Supabase
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Badges -->
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <span class="px-2.5 py-1 rounded-md bg-[#0D1319] border border-[#202D3B] text-[#2DD4BF]">
+          🎨 Mint & Dark Slate
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-[#10B981]/15 border border-[#10B981]/30 text-[#10B981]">
+          💯 100% Free Supabase
+        </span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex border-b border-[#202D3B] bg-[#0D1319]/80 overflow-x-auto p-1.5 gap-1 text-xs font-semibold custom-scrollbar">
+      <button onclick="switchTab('checklist')" id="tab-checklist" class="tab-btn active px-4 py-2 rounded-lg border border-transparent transition">
+        1. Master Checklist
+      </button>
+      <button onclick="switchTab('student')" id="tab-student" class="tab-btn px-4 py-2 rounded-lg border border-transparent text-[#94A3B8] hover:text-white transition">
+        2. Student PWA (4 Tabs)
+      </button>
+      <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-4 py-2 rounded-lg border border-transparent text-[#94A3B8] hover:text-white transition">
+        3. Admin Portal (5 Tabs)
+      </button>
+      <button onclick="switchTab('database')" id="tab-database" class="tab-btn px-4 py-2 rounded-lg border border-transparent text-[#94A3B8] hover:text-white transition">
+        4. Database & Storage
+      </button>
+      <button onclick="switchTab('roadmap')" id="tab-roadmap" class="tab-btn px-4 py-2 rounded-lg border border-transparent text-[#94A3B8] hover:text-white transition">
+        5. Phased Roadmap (0–9)
+      </button>
+    </div>
+
+    <!-- TAB 1: MASTER CHECKLIST -->
+    <div id="content-checklist" class="p-6 space-y-6">
+      
+      <div class="flex items-center justify-between pb-2 border-b border-[#202D3B]">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-2">
+          <span>📋</span> Complete Specifications Checklist
+        </h2>
+        <span class="text-xs text-[#94A3B8]">Click any task to toggle checkmark</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        
+        <!-- Group 1: Core Setup -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>⚙️ Project Foundation</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 0-3</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Workspace: <code>D:\Projects BTech\jiit-laundry</code></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Official Logo asset saved to <code>public/logo.png</code></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Google OAuth locked to <code>@mail.jiit.ac.in</code></span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Admin email whitelist env variable for personal Gmail</span>
+          </label>
+        </div>
+
+        <!-- Group 2: Student Identity & Onboarding -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>👤 Identity & Onboarding</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 4</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>4-Slide Pre-Onboarding Walkthrough Flashcards</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>5-Step Onboarding Form with realtime conflict warning</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Unique active laundry # constraint in DB</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Locked laundry # on profile (requires proof to change)</span>
+          </label>
+        </div>
+
+        <!-- Group 3: Record Tab -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>🧺 Record Tab (Home)</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 5</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Crowdsourced Flash Noticeboard (expires 11:59 PM)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Live Countdown Timer on Laundry Day Hero Card</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Tap-to-Zoom Worker Card view + Pinch-to-zoom</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>3 Card Actions: Replace, Download, and WhatsApp Share</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>14-Day Slips Vertical Clean Scroll (Zero Lag)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Option B Same-Day Modal: Replace vs Add Additional</span>
+          </label>
+        </div>
+
+        <!-- Group 4: Lost & Found -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>🔍 Lost & Found (Clothing)</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 6</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>4 Clean Fields: Item, Tag #, Brand/Desc, 1 Photo</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Poster's cycle auto-displayed in post header</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Smart Match Push Alert when laundry # is tagged</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>[✅ Mark as Returned] immediately deletes image from storage</span>
+          </label>
+        </div>
+
+        <!-- Group 5: Community Directory -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>👥 Community Directory</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 7</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Sorted Ascending by Laundry Number (#001 ➔ #1247)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Search by student name or laundry number</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Masked phone numbers (privacy shield)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Pre-filled WhatsApp deep link with sender identity</span>
+          </label>
+        </div>
+
+        <!-- Group 6: Support & Admin -->
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2.5">
+          <div class="font-bold text-[#F8FAFC] text-sm flex items-center justify-between">
+            <span>🛡️ Support & Admin Portal</span>
+            <span class="text-[10px] text-[#2DD4BF] font-mono">Phase 8</span>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Top Bar [⚠️ Report Issue] button with photo picker</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Dedicated <code>/profile/tickets</code> page for students</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Admin 1-click laundry # transfer and cycle updates</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>2-Way Student Verification Loop (Stacked buttons)</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-[#94A3B8] hover:text-white">
+            <input type="checkbox" checked class="mt-0.5 accent-[#2DD4BF] rounded">
+            <span>Tab 5: Storage Health meter & Manual Purge trigger</span>
+          </label>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB 2: STUDENT MOBILE & DESKTOP PWA -->
+    <div id="content-student" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-2">
+        <span>📱</span> Student Interface Wireframe & Structure
+      </h2>
+
+      <!-- Locked Top Header Box -->
+      <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2">
+        <div class="text-xs font-bold text-[#F8FAFC] flex items-center justify-between">
+          <span>Central Locked Header (All Pages)</span>
+          <span class="text-[#2DD4BF] font-mono text-[10px]">sticky top-0 z-50</span>
+        </div>
+        <div class="p-3 bg-[#141D26] border border-[#202D3B] rounded-lg flex items-center justify-between text-xs font-mono">
+          <div class="flex items-center gap-2 font-bold text-[#F8FAFC]">
+            <span>🧺</span> JIIT Laundry
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded border border-[#F59E0B]/40 text-[#F59E0B] text-[10px]">
+              ⚠️ Report Issue
+            </span>
+            <span class="relative text-[#94A3B8]">
+              🔔<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#EF4444]"></span>
+            </span>
+            <span class="w-6 h-6 rounded-full bg-[#2DD4BF]/20 border border-[#2DD4BF]/40 text-[#2DD4BF] flex items-center justify-center text-[10px]">
+              👤
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notification Center Mockup -->
+      <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2 text-xs">
+        <div class="font-bold text-[#F8FAFC]">Notification Center Drawer (Opens on Bell Tap)</div>
+        <div class="p-3 bg-[#141D26] border border-[#202D3B] rounded-lg space-y-2">
+          <div class="flex items-center justify-between pb-2 border-b border-[#202D3B]">
+            <span class="text-[#EF4444] font-semibold">[✕] Close</span>
+            <span class="font-bold text-white">🔔 Notifications (2 Unread)</span>
+            <span class="text-[#2DD4BF]">[✓ Mark All]</span>
+          </div>
+          <div class="text-[11px] text-[#94A3B8] space-y-1.5">
+            <div class="p-2 bg-[#0D1319] rounded border border-[#202D3B]">
+              <span class="text-[#2DD4BF] font-semibold">🧺 2:00 PM REMINDER:</span> Today is your laundry day (Tue + Fri)!
+            </div>
+            <div class="p-2 bg-[#0D1319] rounded border border-[#202D3B]">
+              <span class="text-[#F59E0B] font-semibold">📢 URGENT NOTICE:</span> Dryer 2 under repair. Clean lot delayed to 10 AM.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Nav Bar -->
+      <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-2 text-xs">
+        <div class="font-bold text-[#F8FAFC]">Bottom Navigation Dock (4 Tabs on Phones & Laptops)</div>
+        <div class="p-2.5 bg-[#141D26] border border-[#202D3B] rounded-lg flex items-center justify-around font-sans">
+          <span class="text-[#2DD4BF] font-bold flex flex-col items-center">🧺 Record</span>
+          <span class="text-[#94A3B8] flex flex-col items-center">🔍 Lost & Found</span>
+          <span class="text-[#94A3B8] flex flex-col items-center">👥 Community</span>
+          <span class="text-[#94A3B8] flex flex-col items-center">👤 Profile</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 3: ADMIN PORTAL -->
+    <div id="content-admin" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-2">
+        <span>🛡️</span> Admin Command Center (/admin) — All 5 Tabs
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-1.5">
+          <div class="font-bold text-[#2DD4BF]">Tab 1: Overview Dashboard</div>
+          <p class="text-[#94A3B8]">Active students counter, ticket status metrics (Pending, In Review, Resolved), unverified semester hostellers, and live activity stream.</p>
+        </div>
+
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-1.5">
+          <div class="font-bold text-[#2DD4BF]">Tab 2: Support Tickets Queue</div>
+          <p class="text-[#94A3B8]">Split-screen viewer, photo proof inspection with zoom, 1-click laundry # transfer, and the 2-way student resolution verification loop.</p>
+        </div>
+
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-1.5">
+          <div class="font-bold text-[#2DD4BF]">Tab 3: Student Directory & Manager</div>
+          <p class="text-[#94A3B8]">Search by student name or token, plus 6 actions: View Card & Slips, Change Cycle, Reassign #, WhatsApp, Release Number, and Delete Account.</p>
+        </div>
+
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-1.5">
+          <div class="font-bold text-[#2DD4BF]">Tab 4: Broadcast Noticeboard</div>
+          <p class="text-[#94A3B8]">Warden announcement composer with high-priority lockscreen push alert toggle, target cycle selector, and active notices manager.</p>
+        </div>
+
+        <div class="p-4 bg-[#0D1319] border border-[#202D3B] rounded-xl space-y-1.5 md:col-span-2">
+          <div class="font-bold text-[#10B981] flex items-center justify-between">
+            <span>Tab 5: Storage Health & Semester Automation</span>
+            <span class="text-[10px] bg-[#10B981]/20 px-2 py-0.5 rounded text-[#10B981]">Fire Feature</span>
+          </div>
+          <p class="text-[#94A3B8]">Live visual storage meter (Cards, Slips, Lost & Found photos), 14-day purge execution logs, semester reallocation deadlines (August 5 & January 31), and a <strong>[⚡ Run Manual Purge Now]</strong> button!</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB 4: DATABASE & STORAGE -->
+    <div id="content-database" class="p-6 space-y-4 hidden text-xs">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-2">
+        <span>🗄️</span> Supabase Tables & Storage Architecture
+      </h2>
+
+      <div class="space-y-2">
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">profiles</span> (id, full_name, email, whatsapp_number, role, avatar_url)</div>
+          <span class="text-[#10B981] font-mono text-[10px]">Auth-Linked</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">laundry_assignments</span> (id, user_id, laundry_number, cycle_days, timing_slot, status)</div>
+          <span class="text-[#F59E0B] font-mono text-[10px]">UNIQUE(laundry_number) WHERE active</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">laundry_cards</span> (id, user_id, file_path, file_url)</div>
+          <span class="text-[#2DD4BF] font-mono text-[10px]">Bucket: laundry-cards (Private)</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">laundry_slips</span> (id, user_id, laundry_date, slip_label, file_path, expires_at)</div>
+          <span class="text-[#2DD4BF] font-mono text-[10px]">14-Day Auto-Purge</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">lost_found_posts</span> (id, user_id, type, title, laundry_number_tagged, image_url, status)</div>
+          <span class="text-[#EF4444] font-mono text-[10px]">Auto-Delete Image on Return</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">announcements</span> (id, created_by, title, message, is_urgent, upvotes, expires_at)</div>
+          <span class="text-[#F59E0B] font-mono text-[10px]">Expires 11:59 PM Same Night</span>
+        </div>
+        <div class="p-3 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <div><span class="font-bold text-white">reports & report_events</span> (id, user_id, category, subject, description, proof_url, status)</div>
+          <span class="text-purple-400 font-mono text-[10px]">Audit Event Timeline</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: PHASED ROADMAP -->
+    <div id="content-roadmap" class="p-6 space-y-4 hidden text-xs">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-2">
+        <span>🚀</span> 10-Phase Step-by-Step Execution Plan
+      </h2>
+
+      <div class="space-y-2 font-mono">
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 0: Freeze Product Specifications</span>
+          <span class="text-[#2DD4BF]">PRODUCT_SPEC.md</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 1: Architecture & Data Contracts</span>
+          <span class="text-[#2DD4BF]">ARCHITECTURE.md</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 2: Project Scaffold & Design Tokens</span>
+          <span class="text-slate-400">Next.js + Tailwind</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 3: Supabase One-Click Migration</span>
+          <span class="text-slate-400">SQL Migration</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 4: Google Auth & Onboarding Flow</span>
+          <span class="text-slate-400">OAuth + Wizard</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 5: The Record Tab & Card Flip</span>
+          <span class="text-slate-400">Slips & Digital Card</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 6: Lost & Found Clothing Board</span>
+          <span class="text-slate-400">Smart Tag Alerts</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 7: Community Directory</span>
+          <span class="text-slate-400">Numerical Sorting</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 8: Support Desk & Admin Portal</span>
+          <span class="text-slate-400">1-Click Actions</span>
+        </div>
+        <div class="p-2.5 bg-[#0D1319] border border-[#202D3B] rounded-lg flex items-center justify-between">
+          <span>Phase 9: Push Reminders & Launch</span>
+          <span class="text-[#10B981]">Production Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-4 bg-[#0D1319] border-t border-[#202D3B] flex items-center justify-between text-xs text-[#94A3B8]">
+      <div>Target: <span class="text-[#2DD4BF] font-mono">D:\Projects BTech\jiit-laundry</span></div>
+      <div class="text-[#10B981] font-semibold">● Ready for Phase 0 Execution</div>
+    </div>
+
+  </div>
+
+  <script>
+    function switchTab(tabId) {
+      ['checklist', 'student', 'admin', 'database', 'roadmap'].forEach(id => {
+        document.getElementById('content-' + id).classList.add('hidden');
+        document.getElementById('tab-' + id).classList.remove('active');
+        document.getElementById('tab-' + id).classList.add('text-[#94A3B8]');
+      });
+      document.getElementById('content-' + tabId).classList.remove('hidden');
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.getElementById('tab-' + tabId).classList.remove('text-[#94A3B8]');
+    }
+  </script>
+</body>
+</html>

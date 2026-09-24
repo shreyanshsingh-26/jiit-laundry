@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JIIT Laundry — Master Build Plan</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased p-4 min-h-screen">
+
+  <div class="max-w-4xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    
+    <!-- Hero Header -->
+    <div class="p-6 bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-2xl">🧺</span>
+          <h1 class="text-xl font-bold text-white tracking-wide">JIIT Laundry — Master Build Plan</h1>
+          <span class="bg-blue-600/30 text-blue-400 text-xs px-2.5 py-0.5 rounded-full font-semibold border border-blue-500/30">V1 Production Ready</span>
+        </div>
+        <p class="text-xs text-slate-400">
+          Target Workspace: <span class="text-cyan-400 font-mono">D:\jiit-laundry</span> • Next.js App Router + Supabase + PWA
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 font-mono">
+          🔒 Strict Vertical Slice
+        </span>
+        <span class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono">
+          💯 100% Free Supabase
+        </span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex border-b border-slate-800 bg-slate-950/50 overflow-x-auto p-1.5 gap-1 text-xs font-semibold">
+      <button onclick="switchTab('roadmap')" id="tab-roadmap" class="tab-btn active px-3.5 py-2 rounded-lg border border-transparent transition">
+        1. Phased Roadmap (M1–M8)
+      </button>
+      <button onclick="switchTab('student')" id="tab-student" class="tab-btn px-3.5 py-2 rounded-lg border border-transparent text-slate-400 hover:text-white transition">
+        2. Student Mobile PWA
+      </button>
+      <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-3.5 py-2 rounded-lg border border-transparent text-slate-400 hover:text-white transition">
+        3. Admin Support Portal
+      </button>
+      <button onclick="switchTab('database')" id="tab-database" class="tab-btn px-3.5 py-2 rounded-lg border border-transparent text-slate-400 hover:text-white transition">
+        4. Database & RLS
+      </button>
+      <button onclick="switchTab('automation')" id="tab-automation" class="tab-btn px-3.5 py-2 rounded-lg border border-transparent text-slate-400 hover:text-white transition">
+        5. Smart Automation
+      </button>
+    </div>
+
+    <!-- Tab 1: Phased Roadmap (M1-M8) -->
+    <div id="content-roadmap" class="p-6 space-y-4">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+        <span>⚡</span> 8 Vertical-Slice Milestones
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        
+        <!-- M1 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M1 — Foundation & Auth</span>
+            <span class="text-[10px] bg-blue-900/40 text-blue-300 px-2 py-0.5 rounded font-mono">Phase 0–8</span>
+          </div>
+          <p class="text-slate-300 mb-2">Project setup on D: drive, Google OAuth domain lock (@mail.jiit.ac.in) + Personal Gmail Admin whitelist, Supabase connection & initial tables.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: PRODUCT_SPEC.md & ARCHITECTURE.md</div>
+        </div>
+
+        <!-- M2 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M2 — Student Identity</span>
+            <span class="text-[10px] bg-indigo-900/40 text-indigo-300 px-2 py-0.5 rounded font-mono">Phase 9–11</span>
+          </div>
+          <p class="text-slate-300 mb-2">Pre-onboarding 4-slide walkthrough flashcards, 5-step onboarding wizard, unique active laundry # assignment, locked profile.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Onboarding & Profile Flow</div>
+        </div>
+
+        <!-- M3 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M3 — Laundry Records</span>
+            <span class="text-[10px] bg-cyan-900/40 text-cyan-300 px-2 py-0.5 rounded font-mono">Phase 12–15</span>
+          </div>
+          <p class="text-slate-300 mb-2">Full-screen digital laundry card, pre-submission dirty clothes book slip upload, 14-day vertical clean scroll (zero lag), A4 book download.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Record Tab & Client Compressor</div>
+        </div>
+
+        <!-- M4 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M4 — Community Directory</span>
+            <span class="text-[10px] bg-emerald-900/40 text-emerald-300 px-2 py-0.5 rounded font-mono">Phase 16–17</span>
+          </div>
+          <p class="text-slate-300 mb-2">Alphabetical student directory, filter by laundry cycle (Mon+Thu, Tue+Fri, Wed+Sat), direct "Chat on WhatsApp" deep-link (masked numbers).</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Community Tab</div>
+        </div>
+
+        <!-- M5 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M5 — Lost & Found Board</span>
+            <span class="text-[10px] bg-amber-900/40 text-amber-300 px-2 py-0.5 rounded font-mono">Phase 18–19</span>
+          </div>
+          <p class="text-slate-300 mb-2">4-field clothing forms, smart laundry number match notification, "My Posts" tab with [Mark as Returned] triggering automatic image purge.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Lost & Found Tab</div>
+        </div>
+
+        <!-- M6 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M6 — Support & Admin</span>
+            <span class="text-[10px] bg-rose-900/40 text-rose-300 px-2 py-0.5 rounded font-mono">Phase 20–25</span>
+          </div>
+          <p class="text-slate-300 mb-2">Top bar [⚠️ Report] trigger, dedicated /profile/tickets page, Admin dashboard (/admin) with 1-click laundry # transfer and student verification loop.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Admin Portal & Audit Loop</div>
+        </div>
+
+        <!-- M7 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M7 — Smart Automation</span>
+            <span class="text-[10px] bg-purple-900/40 text-purple-300 px-2 py-0.5 rounded font-mono">Phase 26–31</span>
+          </div>
+          <p class="text-slate-300 mb-2">2:00 PM laundry day reminders, crowd-sourced flash announcements (expires 11:59 PM), bi-annual deadlines (Aug 5 & Jan 31 auto-release), 14-day slip cleanup.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Web Push & Supabase Cron</div>
+        </div>
+
+        <!-- M8 -->
+        <div class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white text-sm">M8 — Polish & Launch</span>
+            <span class="text-[10px] bg-teal-900/40 text-teal-300 px-2 py-0.5 rounded font-mono">Phase 32–40</span>
+          </div>
+          <p class="text-slate-300 mb-2">PWA manifest, iOS "Add to Home Screen" guide, offline caching, security penetration audit (RLS checks), production deployment to Vercel.</p>
+          <div class="text-[11px] text-cyan-300 font-mono">Deliverable: Live Production PWA</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tab 2: Student Mobile PWA -->
+    <div id="content-student" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+        <span>📱</span> The 4-Tab Student PWA Architecture
+      </h2>
+
+      <!-- App Shell Visual Wireframe -->
+      <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3 font-mono text-xs">
+        
+        <!-- Top Bar -->
+        <div class="p-3 bg-slate-800/80 rounded-lg flex items-center justify-between border border-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🧺</span>
+            <span class="font-bold text-white">JIIT Laundry</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <button class="bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2.5 py-1 rounded-md text-[11px] font-sans font-semibold">
+              ⚠️ Report Issue
+            </button>
+            <span class="text-slate-300 relative">
+              🔔 <span class="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-red-500"></span>
+            </span>
+            <span class="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-[10px] text-white">👤</span>
+          </div>
+        </div>
+
+        <!-- 4 Tabs Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 font-sans">
+          
+          <!-- Tab 1 -->
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800">
+            <div class="font-bold text-blue-400 mb-1 flex items-center gap-1.5">
+              <span>🧺</span> Tab 1: Record (Home)
+            </div>
+            <ul class="text-slate-300 text-xs space-y-1 list-disc list-inside">
+              <li><strong>Flash Notices</strong>: Crowd-sourced, auto-expires 11:59 PM</li>
+              <li><strong>Next Drop-off Card</strong>: Live countdown (e.g. Tue, 4:00 PM)</li>
+              <li><strong>My Laundry Card</strong>: Tap for high-contrast full-screen worker view</li>
+              <li><strong>14-Day Slips</strong>: Vertical clean scroll, zero lag, zoomable pre-submission slip</li>
+              <li><strong>A4 Book Download</strong>: 1-click printable PDF generation</li>
+            </ul>
+          </div>
+
+          <!-- Tab 2 -->
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800">
+            <div class="font-bold text-cyan-400 mb-1 flex items-center gap-1.5">
+              <span>🔍</span> Tab 2: Lost & Found (Clothing)
+            </div>
+            <ul class="text-slate-300 text-xs space-y-1 list-disc list-inside">
+              <li><strong>4-Field Form</strong>: Item, Laundry # tag, Brand/Note, 1 Photo</li>
+              <li><strong>Top Actions</strong>: [➕ Post] and [📁 My Posts]</li>
+              <li><strong>Smart Match Alert</strong>: Instant banner & push when tag matches user</li>
+              <li><strong>Feed Hygiene</strong>: [✅ Mark as Returned] deletes photo instantly</li>
+            </ul>
+          </div>
+
+          <!-- Tab 3 -->
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800">
+            <div class="font-bold text-emerald-400 mb-1 flex items-center gap-1.5">
+              <span>👥</span> Tab 3: Community Directory
+            </div>
+            <ul class="text-slate-300 text-xs space-y-1 list-disc list-inside">
+              <li><strong>Alphabetical Sorting</strong>: Student Name A to Z</li>
+              <li><strong>Cycle Filters</strong>: [All] [Mon+Thu] [Tue+Fri] [Wed+Sat]</li>
+              <li><strong>Direct Connect</strong>: Green "Chat on WhatsApp" deep link</li>
+              <li><strong>Privacy Shield</strong>: Raw phone numbers masked from scraping</li>
+            </ul>
+          </div>
+
+          <!-- Tab 4 -->
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800">
+            <div class="font-bold text-purple-400 mb-1 flex items-center gap-1.5">
+              <span>👤</span> Tab 4: Profile & Settings
+            </div>
+            <ul class="text-slate-300 text-xs space-y-1 list-disc list-inside">
+              <li><strong>Laundry Identity</strong>: Laundry # (locked), Cycle & Slot</li>
+              <li><strong>Editable WhatsApp</strong>: Student phone update</li>
+              <li><strong>Preferences</strong>: Toggle for 2:00 PM push alerts</li>
+              <li><strong>Support Hub</strong>: Dedicated <code>/profile/tickets</code> page</li>
+              <li><strong>Danger Zone</strong>: Logout & Release # Account Deletion</li>
+            </ul>
+          </div>
+
+        </div>
+
+        <!-- Bottom Bar -->
+        <div class="p-2.5 bg-slate-800/90 rounded-lg flex items-center justify-around border border-slate-700 text-[11px] text-slate-400 font-sans">
+          <span class="text-blue-400 font-bold flex flex-col items-center">🧺 Record</span>
+          <span class="flex flex-col items-center">🔍 Lost & Found</span>
+          <span class="flex flex-col items-center">👥 Community</span>
+          <span class="flex flex-col items-center">👤 Profile</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tab 3: Admin Support Portal -->
+    <div id="content-admin" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+        <span>🛡️</span> Admin Support Portal (/admin) & Closed Verification Loop
+      </h2>
+
+      <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3 text-xs">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <span class="text-white font-bold">Hard Barrier Protection:</span>
+          <span class="text-xs bg-rose-500/10 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded font-mono">
+            middleware.ts + Supabase profiles.role == 'admin'
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3 bg-slate-900 border border-slate-800 rounded-lg">
+            <div class="text-amber-400 font-bold mb-1">1. Ticket Queue</div>
+            <p class="text-slate-400 text-[11px]">Filtered by Pending, Under Review, and Resolved. Realtime badge counter.</p>
+          </div>
+          <div class="p-3 bg-slate-900 border border-slate-800 rounded-lg">
+            <div class="text-cyan-400 font-bold mb-1">2. 1-Click Action Tools</div>
+            <p class="text-slate-400 text-[11px]">Transfer Laundry # to claimant, approve cycle changes, write official notes.</p>
+          </div>
+          <div class="p-3 bg-slate-900 border border-slate-800 rounded-lg">
+            <div class="text-emerald-400 font-bold mb-1">3. Student Directory</div>
+            <p class="text-slate-400 text-[11px]">Search any hosteller, view active assignments, physical card photo, and history.</p>
+          </div>
+        </div>
+
+        <!-- Resolution Loop Flow -->
+        <div class="mt-3 p-3 bg-blue-950/20 border border-blue-800/40 rounded-lg text-[11px] space-y-1.5">
+          <div class="font-bold text-blue-300">The 2-Way Student Verification Loop:</div>
+          <div class="text-slate-300">
+            Admin resolves ticket ➔ Student receives lockscreen push notification ➔ Student opens ticket ➔
+            Prompt asks: <em>"Was your issue resolved?"</em><br>
+            • <strong>If YES</strong> ➔ Status becomes <code>Closed</code> (Archived)<br>
+            • <strong>If NO</strong> ➔ Student inputs reason ➔ Ticket reverts to <code>Under Review</code> + Admin alert fired!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 4: Database & RLS -->
+    <div id="content-database" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+        <span>🗄️</span> Supabase Database Schema & Multi-Tenant RLS
+      </h2>
+
+      <div class="space-y-2 text-xs">
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">profiles</span>
+            <span class="text-slate-400 ml-2">(id, full_name, email, whatsapp_number, role, avatar_url)</span>
+          </div>
+          <span class="text-emerald-400 font-mono text-[11px]">RLS: Self-view/update + Admin read-all</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">laundry_assignments</span>
+            <span class="text-slate-400 ml-2">(id, user_id, laundry_number, cycle_days, timing_slot, status)</span>
+          </div>
+          <span class="text-amber-400 font-mono text-[11px]">Constraint: UNIQUE(laundry_number) WHERE status='active'</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">laundry_cards</span>
+            <span class="text-slate-400 ml-2">(id, user_id, file_path, file_url)</span>
+          </div>
+          <span class="text-rose-400 font-mono text-[11px]">RLS: 100% Private (user_id = auth.uid() OR Admin)</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">laundry_slips</span>
+            <span class="text-slate-400 ml-2">(id, user_id, laundry_date, file_path, expires_at)</span>
+          </div>
+          <span class="text-rose-400 font-mono text-[11px]">RLS: 100% Private + 14-day auto cleanup</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">lost_found_posts</span>
+            <span class="text-slate-400 ml-2">(id, user_id, type, title, laundry_number_tagged, image_url, status)</span>
+          </div>
+          <span class="text-blue-400 font-mono text-[11px]">RLS: Public read + Author/Admin delete</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">announcements</span>
+            <span class="text-slate-400 ml-2">(id, created_by, title, message, is_urgent, expires_at)</span>
+          </div>
+          <span class="text-cyan-400 font-mono text-[11px]">Auto-purges at 11:59 PM same night</span>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="font-bold text-white">reports & report_events</span>
+            <span class="text-slate-400 ml-2">(id, user_id, category, subject, description, status)</span>
+          </div>
+          <span class="text-purple-400 font-mono text-[11px]">Full chronological audit timeline</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: Smart Automation -->
+    <div id="content-automation" class="p-6 space-y-4 hidden">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+        <span>⏰</span> Notifications, Deadlines & Storage Guard
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        
+        <!-- Push Alert -->
+        <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+          <div class="font-bold text-amber-400 flex items-center gap-1.5">
+            <span>🔔</span> 2:00 PM Laundry Day Reminders
+          </div>
+          <p class="text-slate-300 text-[11px]">
+            Triggers at 2:00 PM IST on the student's assigned days (Mon+Thu, Tue+Fri, Wed+Sat) giving them 2 hours to pack dirty clothes and fill their slip book before the 4:00 PM counter opens.
+          </p>
+        </div>
+
+        <!-- Bi-Annual -->
+        <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+          <div class="font-bold text-cyan-400 flex items-center gap-1.5">
+            <span>🎓</span> Bi-Annual Auto-Release Deadlines
+          </div>
+          <p class="text-slate-300 text-[11px]">
+            • <strong>August 5</strong>: Unconfirmed numbers for Odd Sem automatically released in DB.<br>
+            • <strong>January 31</strong>: Unconfirmed numbers for Even Sem automatically released.<br>
+            Ensures new incoming hostellers never hit duplicate conflicts!
+          </p>
+        </div>
+
+        <!-- Slip Cleanup -->
+        <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+          <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+            <span>🧹</span> 14-Day Storage Purge
+          </div>
+          <p class="text-slate-300 text-[11px]">
+            Daily scheduled job deletes storage image files and database records older than 14 days. Laundry cards are permanent. Total usage stays capped at &lt; 255 MB of 1,000 MB free quota!
+          </p>
+        </div>
+
+        <!-- Client Compressor -->
+        <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+          <div class="font-bold text-blue-400 flex items-center gap-1.5">
+            <span>⚡</span> In-App Client Image Compressor
+          </div>
+          <p class="text-slate-300 text-[11px]">
+            Runs on the student's phone in 0.2s before upload. Converts raw 6 MB photos to ~100 KB WebP/JPEG. Ultra-fast on hostel Wi-Fi, guarantees zero Supabase storage costs.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div class="text-slate-400">
+        Ready to initialize project structure in <span class="text-cyan-400 font-mono">D:\jiit-laundry</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-emerald-400 font-semibold">● Specifications Approved</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function switchTab(tabId) {
+      // Hide all contents
+      ['roadmap', 'student', 'admin', 'database', 'automation'].forEach(id => {
+        document.getElementById('content-' + id).classList.add('hidden');
+        document.getElementById('tab-' + id).classList.remove('active');
+        document.getElementById('tab-' + id).classList.add('text-slate-400');
+      });
+      // Show selected
+      document.getElementById('content-' + tabId).classList.remove('hidden');
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.getElementById('tab-' + tabId).classList.remove('text-slate-400');
+    }
+  </script>
+</body>
+</html>
