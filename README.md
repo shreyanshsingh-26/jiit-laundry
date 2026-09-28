@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+🧺 JIIT Laundry
+A mobile-first Progressive Web App (PWA) built to make hostel laundry less of a headache for students and wardens at Jaypee Institute of Information Technology (JIIT).
 
-## Getting Started
+JIIT Laundry digitizes physical laundry cards, eliminates misplaced slip receipts, sends lockscreen reminders when it’s time to drop off clothes, and includes a smart Lost & Found system to match misplaced clothes back to their owners.
 
-First, run the development server:
+✨ What It Does
+🛡️ Campus-Only Auth & Warden Routing
+Verified Student Login: Strictly locked to official @mail.jiit.ac.in Google accounts—personal emails get turned away automatically.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Warden Dashboard Access: Authorized hostel wardens skip student onboarding and head straight to the Admin Command Center (/admin).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+📋 Smooth Onboarding & Card Setup
+Automatic Details: Pulls student names directly from Google metadata and parses out enrollment numbers cleanly.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Duplicate Prevention: Checks card numbers against the database in real time to prevent accidental double registrations.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Smart Reminders: Students pick their assigned drop-off schedule (Mon/Thu, Tue/Fri, or Wed/Sat) to get timely reminders.
 
-## Learn More
+Privacy-Conscious Messaging: Phone numbers stay hidden—students connect safely through click-to-chat WhatsApp links.
 
-To learn more about Next.js, take a look at the following resources:
+📸 14-Day Digital Slip Log (/record)
+Photo Verification: Snap a picture of your handwritten slip before handing clothes over at the basement counter.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pinch-to-Zoom: Double-check your returned clothes against the original photo proof anytime.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Optimized Storage: Client-side compression keeps photo uploads under 100KB with automatic 14-day cleanup to keep storage lightweight.
 
-## Deploy on Vercel
+🏷️ Clothing Lost & Found
+Laundry Tag Matching: Found a stray shirt with a laundry stamp or number tag? Input the tag number to notify the owner directly.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Quick Handovers: Connect with the finder or owner in one tap via WhatsApp.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+⚡ Warden Control Center (/admin)
+Real-time Counter Status: Instantly toggle the laundry counter state between Open, Closed, or Delayed.
+
+Flash Broadcasts: Post sudden delay alerts or holiday notices directly to every student's dashboard.
+
+🎨 Design System
+Designed specifically for late-night hostel scrolling with a dark-mode frosted glass aesthetic:
+
+Base Canvas: #070B0E (Deep Obsidian)
+
+Accent Highlight: #2DD4BF (Mint Teal with glowing border accents)
+
+Alert Badge: #F59E0B (High-contrast notice pill)
+
+Glass Texture: backdrop-blur-2xl with translucent layers and clean light reflections.
+
+🛠️ Tech Stack
+Framework: Next.js 16 (App Router)
+
+UI: React 19 & Tailwind CSS v4
+
+Language: TypeScript 5
+
+Backend & Auth: Supabase (PostgreSQL, Row Level Security, Google OAuth via PKCE)
+
+Icons: Lucide React
+
+Image Compression: browser-image-compression
+
+
