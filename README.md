@@ -1,4 +1,4 @@
-*🧺 JIIT Laundry*
+**🧺 JIIT Laundry**
 
 A mobile-first Progressive Web App (PWA) built to make hostel laundry less of a headache for students and wardens at Jaypee Institute of Information Technology (JIIT).
 
