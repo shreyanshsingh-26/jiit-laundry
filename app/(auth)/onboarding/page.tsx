@@ -9,12 +9,10 @@ import {
     User,
     Phone,
     Hash,
-    CalendarDays,
     CheckCircle2,
     AlertCircle,
     Loader2,
     BellRing,
-    Sparkles,
     ShieldCheck,
     ArrowRight
 } from 'lucide-react';
@@ -59,7 +57,6 @@ export default function OnboardingPage() {
     const [laundryNumber, setLaundryNumber] = useState('');
     const [cycle, setCycle] = useState<LaundryCycle>('mon_thu');
 
-
     // Verify auth session on page load
     useEffect(() => {
         async function checkUser() {
@@ -86,10 +83,11 @@ export default function OnboardingPage() {
                     }
                     return;
                 }
+
                 setUserId(user.id);
                 setEmail(user.email || '');
 
-                // Strip enrollment number (e.g. "SHREYANSH SINGH 2501030078" -> "Ishika")
+                // Strip enrollment number (e.g. "SHREYANSH SINGH 2501030078" -> "Shreyansh Singh")
                 const rawName = user.user_metadata?.full_name || user.user_metadata?.name || '';
                 const cleanName = rawName.replace(/\s*\d+.*$/, '').trim();
                 setFullName(cleanName || rawName);
@@ -156,7 +154,7 @@ export default function OnboardingPage() {
             const currentUserId = user?.id || userId;
 
             if (!currentUserId) {
-                alert("Error: No user session found. Please log in again.");
+                setErrorMessage('Session expired. Please log in again.');
                 setSubmitting(false);
                 return;
             }
@@ -171,7 +169,6 @@ export default function OnboardingPage() {
             });
 
             if (profileError) {
-                alert("PROFILE ERROR: " + profileError.message);
                 throw profileError;
             }
 
@@ -183,13 +180,16 @@ export default function OnboardingPage() {
                 status: 'active',
             });
 
+            if (assignmentError) {
+                throw assignmentError;
+            }
 
-            // 7. Success!
-            // 7. Smooth Top Toast Notification (No alert, auto-redirects in 3 seconds)
+            // 7. Smooth Top Toast Notification — auto-redirects in 3 seconds
             setShowSuccessToast(true);
             setTimeout(() => {
                 router.replace('/record');
             }, 3000);
+
         } catch (err: unknown) {
             console.error('Submission error:', err);
             const errObj = err as Record<string, unknown>;
@@ -206,12 +206,12 @@ export default function OnboardingPage() {
                 <p className="text-xs text-[#94A3B8] font-mono">Verifying student account...</p>
             </div>
         );
-
     }
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between p-4 sm:p-6 relative overflow-x-hidden">
-            {/* Floating Top Notification Toast */}
+
+            {/* Floating Top Success Toast */}
             {showSuccessToast && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[92%] sm:w-auto p-3.5 rounded-2xl glass-panel border border-[#2DD4BF]/50 shadow-[0_10px_35px_rgba(45,212,191,0.3)] backdrop-blur-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
                     <div className="w-8 h-8 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 flex items-center justify-center shrink-0">
@@ -228,6 +228,7 @@ export default function OnboardingPage() {
                     </div>
                 </div>
             )}
+
             {/* Background Ambient Glows */}
             <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[500px] h-[450px] bg-gradient-to-tr from-[#2DD4BF]/15 via-[#0D9488]/10 to-transparent rounded-full blur-[90px] pointer-events-none z-0" />
             <div className="absolute bottom-1/4 right-0 w-72 h-72 bg-[#0D9488]/10 rounded-full blur-[90px] pointer-events-none z-0" />
@@ -242,7 +243,7 @@ export default function OnboardingPage() {
                         <h1 className="font-extrabold text-base tracking-wide text-white drop-shadow-sm">
                             JIIT Laundry
                         </h1>
-                        <p className="text-[10px] text-[#2DD4BF] font-mono tracking-wider font-semibold">STUDENT COMPANION </p>
+                        <p className="text-[10px] text-[#2DD4BF] font-mono tracking-wider font-semibold">STUDENT COMPANION</p>
                     </div>
                 </div>
 
@@ -258,7 +259,7 @@ export default function OnboardingPage() {
                 {/* Intro Banner */}
                 <div className="space-y-1">
                     <h2 className="text-xl font-bold text-white tracking-tight">
-                        Link Your Laundry Card
+                        Link Your Laundry Number
                     </h2>
                     <p className="text-xs text-[#94A3B8] leading-relaxed">
                         Fill in your hostel laundry details once to enable smart drop-off tracking and lost clothing alerts.
@@ -278,19 +279,13 @@ export default function OnboardingPage() {
                     {/* SECTION 1: Personal Details */}
                     <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
-
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <User className="w-4 h-4 text-[#2DD4BF]" />
-                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                                1. Student Profile
-                            </h3>
+                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">1. Student Profile</h3>
                         </div>
-
                         <div className="space-y-3">
                             <div>
-                                <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
-                                    Full Name
-                                </label>
+                                <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">Full Name</label>
                                 <input
                                     type="text"
                                     value={fullName}
@@ -299,11 +294,8 @@ export default function OnboardingPage() {
                                     className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white text-sm focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition placeholder:text-white/30"
                                 />
                             </div>
-
                             <div>
-                                <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
-                                    College Email
-                                </label>
+                                <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">College Email</label>
                                 <div className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white/70 text-[13px] flex items-center justify-between font-mono">
                                     <span className="truncate">{email}</span>
                                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-500/20 text-[#2DD4BF] border border-teal-500/30 shrink-0 ml-2">
@@ -317,22 +309,14 @@ export default function OnboardingPage() {
                     {/* SECTION 2: WhatsApp Contact */}
                     <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
-
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <Phone className="w-4 h-4 text-[#2DD4BF]" />
-                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                                2. WhatsApp Contact
-                            </h3>
+                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">2. WhatsApp Contact</h3>
                         </div>
-
                         <div>
-                            <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
-                                Mobile Number
-                            </label>
+                            <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">Mobile Number</label>
                             <div className="flex items-center rounded-xl bg-white/[0.06] border border-white/15 focus-within:border-[#2DD4BF] focus-within:ring-1 focus-within:ring-[#2DD4BF] transition overflow-hidden">
-                                <span className="px-3.5 py-3 text-sm text-[#2DD4BF] font-mono border-r border-white/10 bg-white/[0.02]">
-                                    +91
-                                </span>
+                                <span className="px-3.5 py-3 text-sm text-[#2DD4BF] font-mono border-r border-white/10 bg-white/[0.02]">+91</span>
                                 <input
                                     type="tel"
                                     maxLength={10}
@@ -343,7 +327,7 @@ export default function OnboardingPage() {
                                 />
                             </div>
                             <p className="text-[11px] text-[#94A3B8]/80 mt-1.5 leading-relaxed">
-                                Used to notify you if another student finds your tagged cloth in their laundry bag. Your raw number is never shown publicly.
+                                Used to notify you if another student finds your tagged cloth. Your number is never shown publicly.
                             </p>
                         </div>
                     </div>
@@ -351,19 +335,13 @@ export default function OnboardingPage() {
                     {/* SECTION 3: Laundry Number & Cycle */}
                     <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4 border border-white/15 shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
-
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <Hash className="w-4 h-4 text-[#2DD4BF]" />
-                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                                3. Laundry Card & Cycle
-                            </h3>
+                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">3. Laundry Card & Cycle</h3>
                         </div>
 
-                        {/* Laundry Token / Number */}
                         <div>
-                            <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
-                                Physical Laundry Card / Token Number
-                            </label>
+                            <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">Physical Laundry Card Number</label>
                             <input
                                 type="text"
                                 value={laundryNumber}
@@ -376,11 +354,8 @@ export default function OnboardingPage() {
                             </p>
                         </div>
 
-                        {/* Cycle Selector */}
                         <div className="space-y-2 pt-1">
-                            <label className="block text-xs font-semibold text-[#94A3B8]">
-                                Assigned Drop-off Cycle
-                            </label>
+                            <label className="block text-xs font-semibold text-[#94A3B8]">Assigned Drop-off Cycle</label>
                             <div className="space-y-2">
                                 {CYCLE_OPTIONS.map((c) => {
                                     const isSelected = cycle === c.id;
@@ -399,9 +374,7 @@ export default function OnboardingPage() {
                                                 </span>
                                                 <p className="text-[11px] text-[#94A3B8] mt-0.5">{c.desc}</p>
                                             </div>
-
-                                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ml-3 ${isSelected ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/30'
-                                                }`}>
+                                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ml-3 ${isSelected ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/30'}`}>
                                                 {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-[#070B0E]" />}
                                             </div>
                                         </div>
@@ -409,19 +382,17 @@ export default function OnboardingPage() {
                                 })}
                             </div>
                         </div>
-
                     </div>
 
                     {/* Reminder Notice Capsule */}
                     <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center gap-2.5 shadow-sm">
                         <BellRing className="w-4 h-4 text-amber-500 shrink-0" />
                         <span className="leading-relaxed text-amber-200/90">
-                            You will automatically receive lockscreen notification at <strong className="text-amber-300">2:00 PM</strong> on your cycle days.
+                            You will automatically receive a lockscreen notification at <strong className="text-amber-300">2:00 PM</strong> on your cycle days.
                         </span>
                     </div>
 
-                    {/* Subtle 0.5x Frosted Glass Glow Button */}
-                    {/* Luxury Crystalline Frosted Glass Button */}
+                    {/* Submit Button */}
                     <div className="pt-2">
                         <button
                             type="submit"
@@ -431,11 +402,9 @@ export default function OnboardingPage() {
                                 : 'bg-gradient-to-b from-[#162E35] to-[#0D1C22] text-white border border-[#2DD4BF]/50 shadow-[0_4px_25px_-2px_rgba(45,212,191,0.28)] hover:shadow-[0_4px_30px_0px_rgba(45,212,191,0.4)] hover:border-[#2DD4BF]/75 active:scale-[0.98] cursor-pointer'
                                 }`}
                         >
-                            {/* Internal Glass Top Edge Specular Reflection */}
                             {isFormValid && !submitting && (
                                 <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#2DD4BF]/50 to-transparent pointer-events-none" />
                             )}
-
                             {submitting ? (
                                 <>
                                     <Loader2 className="w-4 h-4 animate-spin text-[#2DD4BF]" />
@@ -443,16 +412,13 @@ export default function OnboardingPage() {
                                 </>
                             ) : (
                                 <>
-                                    <span className="tracking-wide text-white drop-shadow-sm font-semibold">
-                                        Enter Laundry Hub →
-                                    </span>
+                                    <span className="tracking-wide text-white drop-shadow-sm font-semibold">Enter Laundry Hub →</span>
                                     <ArrowRight className="w-4 h-4 text-[#2DD4BF] group-hover:translate-x-0.5 transition-transform" />
                                 </>
                             )}
                         </button>
                     </div>
                 </form>
-
             </main>
 
             {/* Footer */}
@@ -462,8 +428,6 @@ export default function OnboardingPage() {
                     <span>Built for JIIT Hostellers</span>
                 </div>
             </footer>
-
         </div>
-
     );
 }
