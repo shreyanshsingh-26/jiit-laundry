@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { ShieldCheck, AlertCircle, ChevronLeft, ChevronRight, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { ShieldCheck, AlertCircle, ChevronLeft, ChevronRight, Building2, CheckCircle2, ArrowRight } from 'lucide-react';
 
 const SLIDES = [
   {
@@ -45,9 +45,25 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const errorParam = searchParams.get('error');
 
-  const supabase = createClient();
+  // 1. Mobile On-Screen Error Catcher: Shows any mobile JS error in a banner
+  useEffect(() => {
+    const handleGlobalError = (event: ErrorEvent) => {
+      console.error('Mobile runtime error:', event.error || event.message);
+      setLoginError(`Mobile script error: ${event.message}`);
+    };
+    window.addEventListener('error', handleGlobalError);
+    return () => window.removeEventListener('error', handleGlobalError);
+  }, []);
 
-  // Smooth auto-slide every 4 seconds
+  // 2. Smooth auto-slide every 4 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 2. Smooth auto-slide every 4 seconds
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
@@ -55,7 +71,7 @@ function LoginContent() {
     return () => clearInterval(timer);
   }, []);
 
-  // Touch swipe support for mobile
+  // 3. Touch swipe gestures (isolated to the card content only)
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStartX(e.targetTouches[0].clientX);
   };
@@ -65,21 +81,22 @@ function LoginContent() {
     const touchEndX = e.changedTouches[0].clientX;
     const diff = touchStartX - touchEndX;
     if (diff > 45) {
-      // Swiped left -> next
-      setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
+      setCurrentSlide((prev) => (prev + 1) % SLIDES.length); // Swiped left -> next
     } else if (diff < -45) {
-      // Swiped right -> prev
-      setCurrentSlide((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
+      setCurrentSlide((prev) => (prev - 1 + SLIDES.length) % SLIDES.length); // Swiped right -> prev
     }
     setTouchStartX(null);
   };
 
+  // 4. Lazy Supabase sign-in: Only runs when button is tapped
   const handleGoogleLogin = async () => {
     try {
       setLoading(true);
       setLoginError(null);
+
+      const supabase = createClient();
       const redirectUrl = `${window.location.origin}/auth/callback`;
-      console.log('Initiating Google sign-in with callback redirect:', redirectUrl);
+      console.log('Initiating Google sign-in with redirect URL:', redirectUrl);
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -105,9 +122,9 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden select-none">
-      
-      {/* Background Ambient Glows (Strictly pointer-events-none & z-0 so they never block touch) */}
+    <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
+
+      {/* Background Ambient Glows */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[460px] h-[400px] bg-gradient-to-tr from-[#2DD4BF]/20 via-[#0D9488]/15 to-transparent rounded-full blur-[70px] sm:blur-[90px] pointer-events-none z-0" />
       <div className="absolute top-0 right-0 w-60 h-60 bg-[#2DD4BF]/10 rounded-full blur-[80px] pointer-events-none z-0" />
       <div className="absolute bottom-0 left-0 w-60 h-60 bg-[#0D9488]/15 rounded-full blur-[80px] pointer-events-none z-0" />
@@ -127,23 +144,23 @@ function LoginContent() {
         </div>
 
         <div className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full glass-pill text-[#2DD4BF] shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-[#2DD4BF]" />
-          <span>Hostel 2026</span>
+          <Building2 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+          <span>Hostel {new Date().getFullYear()}</span>
         </div>
       </header>
 
       {/* Central Glass Card */}
       <main className="relative z-20 max-w-md w-full mx-auto my-auto py-4 space-y-4">
-        
+
         {/* Error Banners */}
         {(errorParam === 'domain_restricted' || loginError) && (
           <div className="p-3.5 rounded-2xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 backdrop-blur-xl shadow-lg animate-in fade-in slide-in-from-top-2">
             <AlertCircle className="w-5 h-5 shrink-0 text-red-400 mt-0.5" />
             <div>
               <p className="font-bold text-sm text-white">
-                {loginError ? 'Sign-In Error' : 'College Email Required'}
+                {loginError ? 'Notice' : 'College Email Required'}
               </p>
-              <p className="text-xs text-red-300/90 mt-0.5">
+              <p className="text-xs text-red-300/90 mt-0.5 break-all">
                 {loginError || (
                   <>Access is restricted to official <strong>@mail.jiit.ac.in</strong> student emails or authorized wardens.</>
                 )}
@@ -152,19 +169,19 @@ function LoginContent() {
           </div>
         )}
 
-        {/* Master Frosted Glass Card with Swipe Support */}
-        <div 
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          className="glass-panel rounded-3xl p-6 sm:p-7 relative overflow-hidden transition-all duration-300 shadow-2xl border border-white/15 touch-pan-y"
-        >
-          
+        {/* Master Frosted Glass Card */}
+        <div className="glass-panel rounded-3xl p-6 sm:p-7 relative overflow-hidden transition-all duration-300 shadow-2xl border border-white/15">
+
           {/* Internal Specular Glass Highlight */}
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
 
-          {/* Carousel Slide Content */}
-          <div className="min-h-[220px] flex flex-col items-center text-center justify-between space-y-3">
-            
+          {/* Carousel Slide Content (Swipeable area) */}
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="min-h-[220px] flex flex-col items-center text-center justify-between space-y-3 touch-pan-y cursor-grab active:cursor-grabbing"
+          >
+
             {/* Badge & 0.5x Glass Glow Icon Box */}
             <div className="flex flex-col items-center gap-2.5">
               <span className="text-[10px] font-bold px-3 py-0.5 rounded-full glass-pill text-[#2DD4BF] tracking-widest uppercase">
@@ -195,15 +212,17 @@ function LoginContent() {
 
           </div>
 
-          {/* Carousel Controls (Mobile Touch & Arrow Optimized) */}
-          <div className="flex items-center justify-between pt-3.5 mt-3 border-t border-white/10">
+          {/* Carousel Controls */}
+          <div className="relative z-30 flex items-center justify-between pt-3.5 mt-3 border-t border-white/10">
             <button
               type="button"
-              onClick={() => setCurrentSlide((prev) => (prev - 1 + SLIDES.length) % SLIDES.length)}
-              className="p-2.5 rounded-xl glass-button text-[#94A3B8] active:text-white transition touch-manipulation cursor-pointer"
+              onClick={() => {
+                setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
+              }}
+              className="p-2.5 rounded-xl glass-button text-[#94A3B8] hover:text-white active:scale-95 transition-all touch-manipulation cursor-pointer"
               aria-label="Previous Slide"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4 pointer-events-none" />
             </button>
 
             {/* Indicator Dots */}
@@ -213,11 +232,10 @@ function LoginContent() {
                   key={idx}
                   type="button"
                   onClick={() => setCurrentSlide(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 touch-manipulation ${
-                    idx === currentSlide
-                      ? 'w-7 bg-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.6)]'
-                      : 'w-2 bg-white/20 active:bg-white/40'
-                  }`}
+                  className={`h-1.5 rounded-full transition-all duration-300 touch-manipulation cursor-pointer ${idx === currentSlide
+                    ? 'w-7 bg-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.6)]'
+                    : 'w-2 bg-white/20 active:bg-white/40'
+                    }`}
                   aria-label={`Slide ${idx + 1}`}
                 />
               ))}
@@ -226,17 +244,17 @@ function LoginContent() {
             <button
               type="button"
               onClick={() => setCurrentSlide((prev) => (prev + 1) % SLIDES.length)}
-              className="p-2.5 rounded-xl glass-button text-[#94A3B8] active:text-white transition touch-manipulation cursor-pointer"
+              className="p-2.5 rounded-xl glass-button text-[#94A3B8] hover:text-white active:scale-95 transition-all touch-manipulation cursor-pointer"
               aria-label="Next Slide"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 pointer-events-none" />
             </button>
           </div>
 
         </div>
 
         {/* Google Sign-In Button */}
-        <div className="space-y-2.5 pt-1">
+        <div className="relative z-30 space-y-2.5 pt-1">
           <button
             type="button"
             onClick={handleGoogleLogin}
@@ -247,7 +265,7 @@ function LoginContent() {
               <div className="w-5 h-5 border-2 border-[#0A0F14] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -265,8 +283,8 @@ function LoginContent() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span className="tracking-wide">Continue with Google</span>
-                <ArrowRight className="w-4 h-4 ml-1 text-[#0A0F14]/70" />
+                <span className="tracking-wide pointer-events-none">Continue with Google</span>
+                <ArrowRight className="w-4 h-4 ml-1 text-[#0A0F14]/70 pointer-events-none" />
               </>
             )}
           </button>
