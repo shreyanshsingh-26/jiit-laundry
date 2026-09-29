@@ -174,9 +174,9 @@ export default function OnboardingPage() {
 
             // 6. Save Laundry Assignment (column is 'cycle', not 'laundry_cycle')
             const { error: assignmentError } = await supabase.from('laundry_assignments').insert({
-                student_id: currentUserId,
+                user_id: currentUserId,
                 laundry_number: cleanNumber,
-                cycle: cycle,
+                cycle_days: cycle,
                 status: 'active',
             });
 
