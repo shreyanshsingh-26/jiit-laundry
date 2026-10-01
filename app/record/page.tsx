@@ -485,11 +485,10 @@ export default function RecordPage() {
                                 <div className="pt-1">
                                     <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
                                         <div
-                                            className={`h-full rounded-full transition-all duration-500 ${
-                                                isClosingSoon
+                                            className={`h-full rounded-full transition-all duration-500 ${isClosingSoon
                                                     ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 shadow-[0_0_15px_rgba(239,68,68,0.7)]'
                                                     : 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 shadow-[0_0_15px_rgba(217,70,239,0.5)]'
-                                            }`}
+                                                }`}
                                             style={{ width: `${counterProgress}%` }}
                                         />
                                     </div>
@@ -860,7 +859,7 @@ export default function RecordPage() {
                             <p className="text-xs text-[#94A3B8] leading-relaxed">You already have a voucher logged for today. Overwrite it or attach an additional voucher?</p>
                         </div>
                         <div className="space-y-2 pt-2">
-                            <button onClick={processUpload(pendingUploadFile, 'replace')} className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs active:scale-98 transition shadow-md cursor-pointer">Replace Existing Slip</button>
+                            <button onClick={() => processUpload(pendingUploadFile, 'replace')} className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs active:scale-98 transition shadow-md cursor-pointer">Replace Existing Slip</button>
                             <button onClick={() => processUpload(pendingUploadFile, 'additional')} className="w-full py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white font-semibold text-xs active:scale-98 transition cursor-pointer">Add as Additional Slip</button>
                             <button onClick={() => { setShowSameDayModal(false); setPendingUploadFile(null); }} className="w-full py-2 text-xs text-[#94A3B8] hover:text-white cursor-pointer">Cancel</button>
                         </div>
