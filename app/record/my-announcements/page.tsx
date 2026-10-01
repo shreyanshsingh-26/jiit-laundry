@@ -4,299 +4,430 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
-  ArrowLeft,
-  BellRing,
-  Trash2,
-  Edit3,
-  ThumbsUp,
-  Clock,
-  Loader2,
-  AlertCircle,
-  PlusCircle,
-  X,
-  Check
+    ArrowLeft,
+    Zap,
+    Trash2,
+    Edit3,
+    Clock,
+    PlusCircle,
+    Loader2,
+    X,
+    ShieldAlert,
+    CheckCircle2,
+    AlertTriangle
 } from 'lucide-react';
 
 interface Announcement {
-  id: string;
-  created_by: string;
-  author_name: string;
-  title: string;
-  message: string | null;
-  is_urgent: boolean;
-  upvotes_count: number;
-  created_at: string;
-  expires_at: string;
+    id: string;
+    created_by: string;
+    author_name: string;
+    title: string;
+    message: string | null;
+    is_urgent: boolean;
+    upvotes_count: number;
+    created_at: string;
+    expires_at: string;
 }
 
 export default function MyAnnouncementsPage() {
-  const router = useRouter();
-  const supabase = createClient();
+    const router = useRouter();
+    const supabase = createClient();
 
-  const [loading, setLoading] = useState(true);
-  const [posts, setPosts] = useState<Announcement[]>([]);
-  const [editingPost, setEditingPost] = useState<Announcement | null>(null);
-  const [editMessage, setEditMessage] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [notices, setNotices] = useState<Announcement[]>([]);
 
-  useEffect(() => {
-    async function loadMyPosts() {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          router.replace('/login');
-          return;
+    // 🗑️ Delete Confirmation Modal State
+    const [noticeToDelete, setNoticeToDelete] = useState<Announcement | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // ✏️ Edit Modal State
+    const [noticeToEdit, setNoticeToEdit] = useState<Announcement | null>(null);
+    const [editTitle, setEditTitle] = useState('');
+    const [editMessage, setEditMessage] = useState('');
+    const [editIsUrgent, setEditIsUrgent] = useState(false);
+    const [savingEdit, setSavingEdit] = useState(false);
+
+    useEffect(() => {
+        async function loadMyNotices() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    router.replace('/login');
+                    return;
+                }
+                setUserId(user.id);
+
+                const { data } = await supabase
+                    .from('announcements')
+                    .select('*')
+                    .eq('created_by', user.id)
+                    .order('created_at', { ascending: false });
+
+                if (data) setNotices(data);
+            } catch (err) {
+                console.error('Error fetching my notices:', err);
+            } finally {
+                setLoading(false);
+            }
         }
 
-        const { data, error } = await supabase
-          .from('announcements')
-          .select('*')
-          .eq('created_by', user.id)
-          .order('created_at', { ascending: false });
+        loadMyNotices();
+    }, [router, supabase]);
 
-        if (error) throw error;
-        if (data) setPosts(data);
-      } catch (err) {
-        console.error('Error loading my announcements:', err);
-      } finally {
-        setLoading(false);
-      }
+    // Open Edit Modal
+    const handleOpenEdit = (ann: Announcement) => {
+        setNoticeToEdit(ann);
+        setEditTitle(ann.title);
+        setEditMessage(ann.message || '');
+        setEditIsUrgent(ann.is_urgent);
+    };
+
+    // Save Edited Notice
+    const handleSaveEdit = async () => {
+        if (!noticeToEdit || !editTitle.trim()) return;
+
+        try {
+            setSavingEdit(true);
+            const updatedData = {
+                title: editTitle.trim(),
+                message: editMessage.trim() ? editMessage.trim() : null,
+                is_urgent: editIsUrgent,
+            };
+
+            const { error } = await supabase
+                .from('announcements')
+                .update(updatedData)
+                .eq('id', noticeToEdit.id);
+
+            if (error) throw error;
+
+            // Update state locally
+            setNotices((prev) =>
+                prev.map((item) =>
+                    item.id === noticeToEdit.id ? { ...item, ...updatedData } : item
+                )
+            );
+            setNoticeToEdit(null);
+        } catch (err: any) {
+            console.error('Failed to update announcement:', err);
+            alert(err.message || 'Could not update announcement.');
+        } finally {
+            setSavingEdit(false);
+        }
+    };
+
+    // Confirm Delete Notice
+    const confirmDelete = async () => {
+        if (!noticeToDelete) return;
+
+        try {
+            setDeleting(true);
+            const { error } = await supabase
+                .from('announcements')
+                .delete()
+                .eq('id', noticeToDelete.id);
+
+            if (error) throw error;
+
+            // Remove locally
+            setNotices((prev) => prev.filter((item) => item.id !== noticeToDelete.id));
+            setNoticeToDelete(null);
+        } catch (err: any) {
+            console.error('Failed to delete announcement:', err);
+            alert(err.message || 'Failed to delete announcement.');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-8 h-8 text-[#2DD4BF] animate-spin" />
+                <p className="text-xs text-[#94A3B8] font-mono">Loading your notices...</p>
+            </div>
+        );
     }
 
-    loadMyPosts();
-  }, [router, supabase]);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this notice?')) return;
-    try {
-      await supabase.from('announcements').delete().eq('id', id);
-      setPosts((prev) => prev.filter((p) => p.id !== id));
-    } catch (err) {
-      console.error('Failed to delete post:', err);
-      alert('Could not delete notice.');
-    }
-  };
-
-  const handleStartEdit = (post: Announcement) => {
-    setEditingPost(post);
-    setEditMessage(post.message || '');
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingPost) return;
-    try {
-      setSavingEdit(true);
-      const { error } = await supabase
-        .from('announcements')
-        .update({ message: editMessage.trim() || null })
-        .eq('id', editingPost.id);
-
-      if (error) throw error;
-
-      setPosts((prev) =>
-        prev.map((p) => (p.id === editingPost.id ? { ...p, message: editMessage.trim() || null } : p))
-      );
-      setEditingPost(null);
-    } catch (err) {
-      console.error('Error editing notice:', err);
-      alert('Failed to save changes.');
-    } finally {
-      setSavingEdit(false);
-    }
-  };
-
-  if (loading) {
     return (
-      <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 text-[#2DD4BF] animate-spin" />
-        <p className="text-xs text-[#94A3B8] font-mono">Loading your notices...</p>
-      </div>
+        <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] p-4 sm:p-6 relative overflow-x-hidden pb-16">
+            <div className="max-w-md w-full mx-auto space-y-4 relative z-10">
+                {/* Header */}
+                <header className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <button
+                        onClick={() => router.push('/record')}
+                        className="w-9 h-9 rounded-xl glass-panel border border-white/15 flex items-center justify-center text-white/80 hover:text-white active:scale-95 transition cursor-pointer"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                    </button>
+                    <div className="text-center">
+                        <h1 className="text-sm font-extrabold text-white flex items-center justify-center gap-1.5">
+                            <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
+                            <span>My Flash Notices</span>
+                        </h1>
+                        <p className="text-[10px] text-[#94A3B8] font-mono">POSTED BY YOU</p>
+                    </div>
+                    <button
+                        onClick={() => router.push('/record/create-announcement')}
+                        className="px-2.5 py-1.5 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold flex items-center gap-1 active:scale-95 transition cursor-pointer"
+                    >
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>New</span>
+                    </button>
+                </header>
+
+                {/* Notices List */}
+                {notices.length === 0 ? (
+                    <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center space-y-3 mt-6">
+                        <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
+                            <Zap className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                            <p className="text-sm font-bold text-white">No notices posted yet</p>
+                            <p className="text-xs text-[#94A3B8]">
+                                When you post queue updates or alerts, you can manage and edit them here.
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => router.push('/record/create-announcement')}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer"
+                        >
+                            <PlusCircle className="w-4 h-4" />
+                            <span>Post Your First Notice</span>
+                        </button>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        {notices.map((ann) => {
+                            const isExpired = new Date(ann.expires_at) < new Date();
+                            const formattedDate = new Date(ann.created_at).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                            });
+
+                            return (
+                                <div
+                                    key={ann.id}
+                                    className="glass-panel rounded-2xl p-4 border border-white/15 space-y-3 shadow-lg relative overflow-hidden"
+                                >
+                                    {/* Left Accent Stripe */}
+                                    <div
+                                        className={`absolute top-0 left-0 bottom-0 w-1.5 ${
+                                            ann.is_urgent ? 'bg-red-500' : 'bg-amber-400'
+                                        }`}
+                                    />
+
+                                    {/* Card Header */}
+                                    <div className="flex items-center justify-between text-[11px] pl-1.5">
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
+                                                    ann.is_urgent
+                                                        ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                                                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                                }`}
+                                            >
+                                                {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
+                                            </span>
+                                            <span
+                                                className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                                                    isExpired
+                                                        ? 'bg-white/5 text-white/40'
+                                                        : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                }`}
+                                            >
+                                                {isExpired ? 'Expired' : 'Live on Board'}
+                                            </span>
+                                        </div>
+
+                                        {/* Action Buttons: Edit & Delete */}
+                                        <div className="flex items-center gap-1.5">
+                                            <button
+                                                onClick={() => handleOpenEdit(ann)}
+                                                className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition active:scale-90 cursor-pointer"
+                                                title="Edit notice"
+                                            >
+                                                <Edit3 className="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                                onClick={() => setNoticeToDelete(ann)}
+                                                className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-red-400 hover:text-red-300 transition active:scale-90 cursor-pointer"
+                                                title="Delete notice"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Notice Title & Message */}
+                                    <div className="pl-1.5 space-y-1">
+                                        <h3 className="text-sm font-bold text-white leading-snug">
+                                            {ann.title}
+                                        </h3>
+                                        {ann.message && (
+                                            <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                                {ann.message}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Footer Info */}
+                                    <div className="flex items-center justify-between pt-2 pl-1.5 border-t border-white/10 text-[11px] text-[#94A3B8]">
+                                        <span className="flex items-center gap-1">
+                                            <Clock className="w-3 h-3 text-[#2DD4BF]" />
+                                            <span>Posted at {formattedDate}</span>
+                                        </span>
+                                        <span className="font-mono text-[#2DD4BF] font-semibold">
+                                            👍 {ann.upvotes_count} verified
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {/* ====================================================================== */}
+                {/* 🗑️ APP-STYLE DELETE CONFIRMATION MODAL                                  */}
+                {/* ====================================================================== */}
+                {noticeToDelete && (
+                    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+                        <div className="glass-panel w-full max-w-sm rounded-3xl p-5 border border-red-500/35 space-y-4 shadow-[0_15px_40px_rgba(239,68,68,0.25)] text-center animate-in zoom-in-95 duration-200">
+                            <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center mx-auto text-red-400">
+                                <Trash2 className="w-6 h-6" />
+                            </div>
+                            <div className="space-y-1">
+                                <h3 className="text-base font-extrabold text-white">Delete Flash Notice?</h3>
+                                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                    This notice will be removed from the hostel noticeboard immediately for all students.
+                                </p>
+                            </div>
+                            <div className="space-y-2 pt-2">
+                                <button
+                                    onClick={confirmDelete}
+                                    disabled={deleting}
+                                    className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-98 transition shadow-lg cursor-pointer"
+                                >
+                                    {deleting ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            <span>Deleting...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <span>Yes, Delete Notice</span>
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    onClick={() => setNoticeToDelete(null)}
+                                    disabled={deleting}
+                                    className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-medium text-xs hover:bg-white/10 transition cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ====================================================================== */}
+                {/* ✏️ APP-STYLE EDIT NOTICE MODAL (Title + Message + Urgent Toggle)        */}
+                {/* ====================================================================== */}
+                {noticeToEdit && (
+                    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+                        <div className="glass-panel w-full max-w-sm rounded-3xl p-5 border border-white/20 space-y-4 shadow-2xl text-left animate-in zoom-in-95 duration-200">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                                    <Edit3 className="w-4 h-4 text-[#2DD4BF]" />
+                                    <span>Edit Flash Notice</span>
+                                </h3>
+                                <button
+                                    onClick={() => setNoticeToEdit(null)}
+                                    className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="space-y-3">
+                                {/* Edit Title */}
+                                <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-white">Notice Headline</label>
+                                    <input
+                                        type="text"
+                                        maxLength={100}
+                                        value={editTitle}
+                                        onChange={(e) => setEditTitle(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-white text-xs focus:outline-none focus:border-[#2DD4BF]"
+                                    />
+                                </div>
+
+                                {/* Edit Message */}
+                                <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-white">Details (Optional)</label>
+                                    <textarea
+                                        rows={3}
+                                        maxLength={300}
+                                        value={editMessage}
+                                        onChange={(e) => setEditMessage(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-white text-xs focus:outline-none focus:border-[#2DD4BF] resize-none"
+                                    />
+                                </div>
+
+                                {/* Edit Urgent Toggle */}
+                                <div
+                                    onClick={() => setEditIsUrgent(!editIsUrgent)}
+                                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
+                                        editIsUrgent
+                                            ? 'bg-red-500/15 border-red-500/40 text-red-200'
+                                            : 'bg-white/[0.03] border-white/10 text-white/70'
+                                    }`}
+                                >
+                                    <span className="text-xs font-bold flex items-center gap-1.5">
+                                        <ShieldAlert className="w-3.5 h-3.5" />
+                                        <span>Mark as Urgent Notice</span>
+                                    </span>
+                                    <div
+                                        className={`w-4 h-4 rounded border flex items-center justify-center ${
+                                            editIsUrgent
+                                                ? 'bg-red-500 border-red-400 text-white'
+                                                : 'border-white/30'
+                                        }`}
+                                    >
+                                        {editIsUrgent && <CheckCircle2 className="w-3 h-3" />}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 pt-2">
+                                <button
+                                    onClick={handleSaveEdit}
+                                    disabled={savingEdit || !editTitle.trim()}
+                                    className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-98 transition disabled:opacity-50 cursor-pointer"
+                                >
+                                    {savingEdit ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span>Saving Changes...</span>
+                                        </>
+                                    ) : (
+                                        <span>Save & Update Notice</span>
+                                    )}
+                                </button>
+                                <button
+                                    onClick={() => setNoticeToEdit(null)}
+                                    className="w-full py-2 rounded-xl text-xs text-[#94A3B8] hover:text-white"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
     );
-  }
-
-  return (
-    <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] p-4 sm:p-6 flex flex-col justify-between max-w-md mx-auto relative overflow-x-hidden">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[340px] h-[300px] bg-gradient-to-b from-[#2DD4BF]/10 via-transparent to-transparent rounded-full blur-[90px] pointer-events-none" />
-
-      {/* Header */}
-      <header className="relative z-10 flex items-center justify-between pt-1 pb-4">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/record')}
-            className="w-8 h-8 rounded-xl glass-panel border border-white/10 flex items-center justify-center text-white/70 hover:text-white active:scale-95 transition"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h1 className="text-sm font-bold text-white flex items-center gap-1.5">
-              <BellRing className="w-4 h-4 text-[#2DD4BF]" />
-              My Notices
-            </h1>
-            <p className="text-[10px] text-[#2DD4BF] font-mono">POSTED BY YOU</p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => router.push('/record/create-announcement')}
-          className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition"
-        >
-          <PlusCircle className="w-3.5 h-3.5" />
-          <span>New</span>
-        </button>
-      </header>
-
-      {/* List */}
-      <main className="relative z-10 flex-1 space-y-3">
-        {posts.length === 0 ? (
-          <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center space-y-3 my-8">
-            <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
-              <BellRing className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-white">No notices posted yet</h3>
-              <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs mx-auto">
-                When you share live counter delays or laundry alerts on your cycle days, your post history will appear here.
-              </p>
-            </div>
-            <button
-              onClick={() => router.push('/record/create-announcement')}
-              className="px-4 py-2.5 rounded-xl bg-teal-500/15 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold active:scale-95 transition"
-            >
-              Post First Notice
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {posts.map((post) => {
-              const isExpired = new Date(post.expires_at) < new Date();
-              const formattedDate = new Date(post.created_at).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-              });
-              const formattedTime = new Date(post.created_at).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-
-              return (
-                <div
-                  key={post.id}
-                  className="glass-panel rounded-3xl p-4 border border-white/15 space-y-3 shadow-md relative overflow-hidden"
-                >
-                  <div
-                    className={`absolute top-0 left-0 bottom-0 w-1 ${
-                      post.is_urgent ? 'bg-red-500' : 'bg-teal-500'
-                    }`}
-                  />
-
-                  {/* Header */}
-                  <div className="flex items-center justify-between pl-1">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                          post.is_urgent ? 'bg-red-500/20 text-red-300' : 'bg-teal-500/20 text-[#2DD4BF]'
-                        }`}
-                      >
-                        {post.is_urgent ? '🔴 URGENT' : 'NOTICE'}
-                      </span>
-                      <span
-                        className={`text-[9px] font-mono px-2 py-0.5 rounded-full ${
-                          isExpired
-                            ? 'bg-white/10 text-white/40'
-                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                        }`}
-                      >
-                        {isExpired ? 'Expired' : 'Live on Board'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleStartEdit(post)}
-                        className="w-7 h-7 rounded-lg glass-panel flex items-center justify-center text-white/60 hover:text-white"
-                        title="Edit details"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(post.id)}
-                        className="w-7 h-7 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 hover:text-red-300"
-                        title="Delete notice"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Body */}
-                  <div className="pl-1 space-y-1">
-                    <h4 className="text-xs font-bold text-white leading-tight">{post.title}</h4>
-                    {post.message && <p className="text-xs text-[#94A3B8] leading-relaxed">{post.message}</p>}
-                  </div>
-
-                  {/* Footer */}
-                  <div className="flex items-center justify-between pl-1 pt-2 border-t border-white/5 text-[10px] text-[#94A3B8] font-mono">
-                    <span className="flex items-center gap-1 text-[#2DD4BF] font-semibold">
-                      <ThumbsUp className="w-3 h-3" />
-                      {post.upvotes_count} verified
-                    </span>
-                    <span>
-                      {formattedDate} · {formattedTime}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </main>
-
-      {/* Edit Modal */}
-      {editingPost && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="glass-panel w-full max-w-sm rounded-3xl p-5 border border-white/20 space-y-3.5 shadow-2xl">
-            <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <h3 className="text-sm font-bold text-white">Edit Notice Details</h3>
-              <button onClick={() => setEditingPost(null)} className="text-white/50 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <p className="text-xs font-bold text-white mb-2">{editingPost.title}</p>
-              <textarea
-                value={editMessage}
-                onChange={(e) => setEditMessage(e.target.value)}
-                placeholder="Update details..."
-                rows={3}
-                maxLength={150}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-white text-xs focus:outline-none focus:border-[#2DD4BF]"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                onClick={() => setEditingPost(null)}
-                className="flex-1 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                disabled={savingEdit}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
-              >
-                {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                <span>Save</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <footer className="relative z-10 pt-4 text-center text-[11px] text-[#94A3B8]/60">
-        Active notices expire daily at midnight
-      </footer>
-    </div>
-  );
 }

@@ -153,12 +153,24 @@ export default function RecordPage() {
                     .order('created_at', { ascending: false });
                 if (slipsData) setSlips(slipsData);
 
+                // ❌ Currently:
                 const todayIso = new Date().toISOString();
                 const { data: annData } = await supabase
-                    .from('announcements').select('*')
-                    .gt('expires_at', todayIso)
-                    .order('created_at', { ascending: false });
-                if (annData) setAnnouncements(annData);
+                    .from('announcements')
+                    .select('*')
+                    .gt('expires_at', todayIso);
+
+                if (annData) {
+                    const sorted = [...annData].sort((a, b) => {
+                        // 1. All Urgent notices come first
+                        if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
+                            return a.is_urgent ? -1 : 1;
+                        }
+                        // 2. Newest first within each group
+                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                    });
+                    setAnnouncements(sorted);
+                }
             } catch (err) {
                 console.error('Error loading record data:', err);
             } finally {
@@ -486,8 +498,8 @@ export default function RecordPage() {
                                     <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
                                         <div
                                             className={`h-full rounded-full transition-all duration-500 ${isClosingSoon
-                                                    ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 shadow-[0_0_15px_rgba(239,68,68,0.7)]'
-                                                    : 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 shadow-[0_0_15px_rgba(217,70,239,0.5)]'
+                                                ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 shadow-[0_0_15px_rgba(239,68,68,0.7)]'
+                                                : 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 shadow-[0_0_15px_rgba(217,70,239,0.5)]'
                                                 }`}
                                             style={{ width: `${counterProgress}%` }}
                                         />
