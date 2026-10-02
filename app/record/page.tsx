@@ -262,6 +262,7 @@ export default function RecordPage() {
 
     const handleUpvote = async (ann: Announcement) => {
         if (!userId) return;
+        if (ann.created_by === userId) return; // 🚫 Block self-upvote
         const alreadyUpvoted = ann.upvoters?.includes(userId);
         const newUpvoters = alreadyUpvoted
             ? (ann.upvoters || []).filter((id) => id !== userId)
@@ -286,13 +287,22 @@ export default function RecordPage() {
             const { error: uploadErr } = await supabase.storage
                 .from('laundry-cards').upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
             if (uploadErr) throw uploadErr;
+
             const { data: urlData } = supabase.storage.from('laundry-cards').getPublicUrl(fileName);
-            await supabase.from('laundry_assignments')
-                .update({ card_image_url: urlData.publicUrl }).eq('user_id', userId).eq('status', 'active');
+
+            // Save to database
+            const { error: dbErr } = await supabase
+                .from('laundry_assignments')
+                .update({ card_image_url: urlData.publicUrl })
+                .eq('user_id', userId)
+                .eq('status', 'active');
+
+            if (dbErr) throw dbErr; // Catches any database or permission errors
+
             setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
-        } catch (err) {
+        } catch (err: any) {
             console.error('Card upload failed:', err);
-            alert('Could not upload laundry card photo.');
+            alert(err.message || 'Could not upload laundry card photo.');
         } finally {
             setUploadingCard(false);
             e.target.value = '';
@@ -650,11 +660,19 @@ export default function RecordPage() {
                                         </div>
                                         <div className="flex items-center justify-between pt-1 pl-1 border-t border-white/10 text-xs">
                                             <span className="text-[11px] text-[#94A3B8] truncate max-w-[140px]">👤 {ann.author_name}</span>
-                                            <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
-                                                <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
-                                                <span>{ann.upvotes_count}</span>
-                                                <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
-                                            </button>
+                                            {ann.created_by === userId ? (
+                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.03] border border-white/10 text-white/30 cursor-not-allowed select-none">
+                                                    <ThumbsUp className="w-3 h-3" />
+                                                    <span>{ann.upvotes_count}</span>
+                                                    <span className="text-[10px]">Your Post</span>
+                                                </div>
+                                            ) : (
+                                                <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
+                                                    <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
+                                                    <span>{ann.upvotes_count}</span>
+                                                    <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                 );
