@@ -102,9 +102,8 @@ export default function LostFoundPage() {
     });
 
     const handleShare = async (post: LostFoundPost) => {
-        const text = `${post.type === 'lost' ? '🔴 LOST' : '🟢 FOUND'}: ${post.title}${
-            post.laundry_number_tagged ? ` (#${post.laundry_number_tagged})` : ''
-        }${post.brand ? ` [${post.brand}]` : ''} - Check on JIIT Laundry App!`;
+        const text = `${post.type === 'lost' ? '🔴 LOST' : '🟢 FOUND'}: ${post.title}${post.laundry_number_tagged ? ` (#${post.laundry_number_tagged})` : ''
+            }${post.brand ? ` [${post.brand}]` : ''} - Check on JIIT Laundry App!`;
 
         if (navigator.share) {
             try {
@@ -113,7 +112,7 @@ export default function LostFoundPage() {
                     text: text,
                     url: window.location.href,
                 });
-            } catch {}
+            } catch { }
         } else {
             window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
         }
@@ -145,20 +144,21 @@ export default function LostFoundPage() {
                             <ZoomIn className="w-4 h-4 text-white drop-shadow" />
                         </div>
 
-                        {/* Top Overlay Pills */}
+                                                {/* Top Overlay Pills (Exact Same Size & Balance) */}
                         <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
                             <span
-                                className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider backdrop-blur-md shadow-sm border ${
+                                className={`h-6 px-2.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide backdrop-blur-md shadow-sm border flex items-center gap-1.5 ${
                                     isLost
                                         ? 'bg-rose-950/80 border-rose-500/60 text-rose-200'
                                         : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-200'
                                 }`}
                             >
-                                {isLost ? '🔴 LOST' : '🟢 FOUND'}
+                                <span className={`w-2 h-2 rounded-full ${isLost ? 'bg-rose-500 shadow-[0_0_6px_#f43f5e]' : 'bg-emerald-400 shadow-[0_0_6px_#34d399]'}`} />
+                                <span>{isLost ? 'LOST' : 'FOUND'}</span>
                             </span>
 
                             {post.laundry_number_tagged && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/75 border border-[#2DD4BF]/50 text-[#2DD4BF] backdrop-blur-md shadow-sm">
+                                <span className="h-6 px-2.5 rounded-full text-[11px] font-mono font-black bg-black/85 border border-[#2DD4BF]/70 text-[#2DD4BF] backdrop-blur-md shadow-sm flex items-center">
                                     #{post.laundry_number_tagged}
                                 </span>
                             )}
@@ -168,33 +168,32 @@ export default function LostFoundPage() {
                     /* ── CARD WITHOUT PHOTO ── */
                     <div className="p-3 pb-0 flex items-center justify-between gap-1">
                         <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                                isLost
+                            className={`h-6 px-2.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide border flex items-center ${isLost
                                     ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
                                     : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                            }`}
+                                }`}
                         >
                             {isLost ? '🔴 LOST' : '🟢 FOUND'}
                         </span>
 
                         {post.laundry_number_tagged && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal-500/15 border border-[#2DD4BF]/40 text-[#2DD4BF]">
+                            <span className="h-5 px-2 rounded-full text-[10px] font-mono font-black bg-teal-500/15 border border-[#2DD4BF]/50 text-[#2DD4BF] flex items-center">
                                 #{post.laundry_number_tagged}
                             </span>
                         )}
                     </div>
                 )}
 
-                {/* ── CARD BODY INFO ── */}
-                <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1">
-                        <h4 className="text-xs font-bold text-white leading-tight line-clamp-2">
+                                {/* ── CARD BODY INFO ── */}
+                <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                    <div className="space-y-1.5">
+                        <h4 className="text-[15px] font-extrabold text-white leading-tight line-clamp-2">
                             {post.title}
                         </h4>
 
                         {post.brand && (
-                            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[9px] text-[#2DD4BF] font-mono">
-                                <Tag className="w-2.5 h-2.5 text-[#2DD4BF]" />
+                            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[12px] text-[#2DD4BF] font-mono">
+                                <Tag className="w-3 h-3 text-[#2DD4BF]" />
                                 <span className="truncate max-w-[100px]">{post.brand}</span>
                             </div>
                         )}
@@ -227,13 +226,12 @@ export default function LostFoundPage() {
                         className="col-span-3 py-1.5 px-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-[10px] flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
                     >
                         <MessageCircle className="w-3 h-3" />
-                        <span>WhatsApp</span>
+                        <span> Connect</span>
                     </a>
                 </div>
             </div>
         );
     };
-
     if (loading) {
         return (
             <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
@@ -310,17 +308,15 @@ export default function LostFoundPage() {
                 <div className="flex items-center gap-2 pt-0.5">
                     <button
                         onClick={() => setFilter('all')}
-                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${
-                            filter === 'all'
+                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'all'
                                 ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]'
                                 : 'glass-panel border-white/10 text-white/60 hover:text-white'
-                        }`}
+                            }`}
                     >
                         <span>All</span>
                         <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                                filter === 'all' ? 'bg-[#2DD4BF]/20 text-[#2DD4BF]' : 'bg-white/10 text-white/50'
-                            }`}
+                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${filter === 'all' ? 'bg-[#2DD4BF]/20 text-[#2DD4BF]' : 'bg-white/10 text-white/50'
+                                }`}
                         >
                             {posts.length}
                         </span>
@@ -328,17 +324,15 @@ export default function LostFoundPage() {
 
                     <button
                         onClick={() => setFilter('lost')}
-                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${
-                            filter === 'lost'
+                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'lost'
                                 ? 'bg-rose-950/50 border border-rose-500/60 text-rose-300 shadow-[0_0_12px_rgba(225,29,72,0.25)]'
                                 : 'glass-panel border-white/10 text-white/60 hover:text-white'
-                        }`}
+                            }`}
                     >
                         <span>🔴 Lost</span>
                         <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                                filter === 'lost' ? 'bg-rose-500/20 text-rose-300' : 'bg-white/10 text-white/50'
-                            }`}
+                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${filter === 'lost' ? 'bg-rose-500/20 text-rose-300' : 'bg-white/10 text-white/50'
+                                }`}
                         >
                             {lostCount}
                         </span>
@@ -346,17 +340,15 @@ export default function LostFoundPage() {
 
                     <button
                         onClick={() => setFilter('found')}
-                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${
-                            filter === 'found'
+                        className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'found'
                                 ? 'bg-emerald-950/50 border border-emerald-500/60 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
                                 : 'glass-panel border-white/10 text-white/60 hover:text-white'
-                        }`}
+                            }`}
                     >
                         <span>🟢 Found</span>
                         <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                                filter === 'found' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/50'
-                            }`}
+                            className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${filter === 'found' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/50'
+                                }`}
                         >
                             {foundCount}
                         </span>
