@@ -219,9 +219,9 @@ export default function ProfilePage() {
     const formatPhone = (num: string) => {
         if (!num) return 'No phone linked';
         const d = num.replace(/\D/g, '');
-        if (d.length === 10) return `+91 ${d}`;
-        if (d.startsWith('91') && d.length === 12) return `+91 ${d.slice(2)}`;
-        return `+${d}`;
+        if (d.length === 10) return `+91 - ${d}`;
+        if (d.startsWith('91') && d.length === 12) return `+91 - ${d.slice(2)}`;
+        return `+91 - ${d.slice(-10)}`;
     };
 
     const getPhoneForEdit = () => {
@@ -296,7 +296,7 @@ export default function ProfilePage() {
                 {/* Hero User Profile Card */}
                 <div className="relative rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] border border-white/10 p-5 sm:p-6 backdrop-blur-xl shadow-2xl overflow-hidden">
                     {/* Subtle Top Neon Accent Line */}
-                    <div 
+                    <div
                         className="absolute top-0 left-0 right-0 h-[2px] opacity-70"
                         style={{
                             background: `linear-gradient(90deg, transparent, ${theme.accent}, transparent)`
@@ -326,17 +326,17 @@ export default function ProfilePage() {
                         </div>
 
                         {/* User Info Details */}
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
+                        <div className="flex-1 min-w-0 space-y-1">
+                            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight truncate">
                                 {profile.full_name}
                             </h2>
-                            <p className="text-xs sm:text-sm font-mono text-slate-400 truncate">
+                            {/* Smaller email so it fits on all mobile screens */}
+                            <p className="text-[11px] font-mono text-slate-400 truncate">
                                 {profile.email}
                             </p>
-
-                            <div className="flex items-center gap-2 pt-0.5">
-                                <span className={`text-xs font-mono font-medium ${theme.text}`}>
-                                    {profile.whatsapp_number ? `+91 ${profile.whatsapp_number.replace(/^\+?91/, '')}` : 'No phone linked'}
+                            <div className="flex items-center gap-1.5 pt-0.5">
+                                <span className={`text-[11px] font-mono font-medium ${theme.text}`}>
+                                    {profile.whatsapp_number ? formatPhone(profile.whatsapp_number) : 'No phone linked'}
                                 </span>
                                 <button
                                     onClick={() => {
@@ -346,16 +346,15 @@ export default function ProfilePage() {
                                     className="p-1 text-slate-400 hover:text-white transition-colors"
                                     title="Edit Phone Number"
                                 >
-                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <Edit3 className="w-3 h-3" />
                                 </button>
                             </div>
-
-                            <div className="flex flex-wrap items-center gap-2 pt-1">
-                                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${theme.badgeBg}`}>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${theme.badgeBg}`}>
                                     <Shield className="w-3 h-3" />
                                     {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}
                                 </span>
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/5 border border-white/10 text-slate-300">
                                     JIIT Hostel
                                 </span>
                             </div>
@@ -503,145 +502,117 @@ export default function ProfilePage() {
 
                 <SectionDivider color={accent} />
 
-                                {/* ── ACCOUNT SETTINGS ── */}
-                <div className="space-y-2.5">
-                    <p className="text-[11px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">
+                {/* ── ACCOUNT SETTINGS ── */}
+                <div className="space-y-2">
+                    <p className="text-[10px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">
                         Account Settings
                     </p>
-                    <div className="grid grid-cols-1 gap-2.5">
-
-                        {/* Full Name Tile — Electric Cyan Accent */}
+                    <div className="grid grid-cols-1 gap-2">
+                        {/* Full Name */}
                         <button
                             onClick={() => {
                                 setNewName(profile.full_name);
                                 setIsEditingName(true);
                             }}
-                            className="p-4 rounded-2xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
+                            className="p-3 pl-4 rounded-xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
                             style={{
-                                background: 'linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(255,255,255,0.03) 100%)',
-                                backdropFilter: 'blur(20px)',
+                                background: 'linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(255,255,255,0.02) 100%)',
+                                backdropFilter: 'blur(16px)',
                             }}
                         >
-                            {/* Neon Left Bar & Top Sheen */}
                             <div
-                                className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"
                                 style={{ background: 'linear-gradient(to bottom, transparent, #06b6d4, transparent)' }}
                             />
-                            <div
-                                className="absolute top-0 left-0 right-0 h-px"
-                                style={{ background: 'linear-gradient(to right, transparent, rgba(6,182,212,0.35), transparent)' }}
-                            />
-
-                            <div className="flex items-center gap-3.5 pl-2">
-                                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center flex-shrink-0 group-hover:bg-cyan-500/25 transition">
-                                    <User className="w-4 h-4 text-cyan-400" />
+                            <div className="flex items-center gap-3">
+                                <div className="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                                    <User className="w-3.5 h-3.5 text-cyan-400" />
                                 </div>
                                 <div>
-                                    <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">Full Name</p>
-                                    <p className="text-sm font-bold text-white group-hover:text-cyan-200 transition">
+                                    <p className="text-[9px] font-mono uppercase tracking-wider text-[#94A3B8]">Full Name</p>
+                                    <p className="text-xs font-bold text-white group-hover:text-cyan-200 transition">
                                         {profile.full_name}
                                     </p>
                                 </div>
                             </div>
-
-                            <span className="text-xs font-bold text-cyan-400 group-hover:text-cyan-300 transition px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25">
+                            <span className="text-[10px] font-bold text-cyan-400 px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25">
                                 Edit
                             </span>
                         </button>
-
-                        {/* WhatsApp Contact Tile — Emerald Green Accent */}
+                        {/* WhatsApp */}
                         <button
                             onClick={() => {
                                 setNewPhone(getPhoneForEdit());
                                 setIsEditingPhone(true);
                             }}
-                            className="p-4 rounded-2xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
+                            className="p-3 pl-4 rounded-xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
                             style={{
-                                background: 'linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(255,255,255,0.03) 100%)',
-                                backdropFilter: 'blur(20px)',
+                                background: 'linear-gradient(135deg, rgba(16,185,129,0.06) 0%, rgba(255,255,255,0.02) 100%)',
+                                backdropFilter: 'blur(16px)',
                             }}
                         >
-                            {/* Neon Left Bar & Top Sheen */}
                             <div
-                                className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"
                                 style={{ background: 'linear-gradient(to bottom, transparent, #10b981, transparent)' }}
                             />
-                            <div
-                                className="absolute top-0 left-0 right-0 h-px"
-                                style={{ background: 'linear-gradient(to right, transparent, rgba(16,185,129,0.35), transparent)' }}
-                            />
-
-                            <div className="flex items-center gap-3.5 pl-2">
-                                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0 group-hover:bg-emerald-500/25 transition">
-                                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                            <div className="flex items-center gap-3">
+                                <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
                                 </div>
                                 <div>
-                                    <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">WhatsApp Contact</p>
-                                    <p className="text-sm font-mono font-bold text-white group-hover:text-emerald-200 transition">
+                                    <p className="text-[9px] font-mono uppercase tracking-wider text-[#94A3B8]">WhatsApp Contact</p>
+                                    <p className="text-xs font-mono font-bold text-white group-hover:text-emerald-200 transition">
                                         {profile.whatsapp_number ? formatPhone(profile.whatsapp_number) : 'Not set'}
                                     </p>
                                 </div>
                             </div>
-
-                            <span className="text-xs font-bold text-emerald-400 group-hover:text-emerald-300 transition px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25">
+                            <span className="text-[10px] font-bold text-emerald-400 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
                                 Edit
                             </span>
                         </button>
-
                     </div>
                 </div>
 
                 {/* Neon Rose Razor Divider */}
                 <SectionDivider color="#f43f5e" />
 
-                                {/* ── DANGER ZONE ── */}
-                <div className="space-y-3 pt-1 pb-4">
-                    <p className="text-xs font-bold text-rose-400/90 px-1 uppercase tracking-wider font-mono">
+                {/* ── DANGER ZONE ── */}
+                <div className="space-y-2 pt-1 pb-3">
+                    <p className="text-[10px] font-bold text-rose-400/80 px-1 uppercase tracking-wider font-mono">
                         Danger Zone
                     </p>
-                    <div className="space-y-3">
-
-                        {/* Sign Out — Glassmorphic Amber Card with larger typography */}
+                    <div className="space-y-2">
+                        {/* Sign Out */}
                         <button
                             onClick={handleSignOut}
-                            className="w-full py-4 px-5 rounded-2xl border border-amber-500/25 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2.5"
+                            className="w-full py-2.5 px-4 rounded-xl border border-amber-500/25 text-left transition active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2"
                             style={{
-                                background: 'linear-gradient(135deg, rgba(245,158,11,0.09) 0%, rgba(255,255,255,0.02) 100%)',
-                                backdropFilter: 'blur(16px)',
+                                background: 'linear-gradient(135deg, rgba(245,158,11,0.06) 0%, rgba(255,255,255,0.02) 100%)',
+                                backdropFilter: 'blur(12px)',
                             }}
                         >
-                            <div
-                                className="absolute left-0 top-3 bottom-3 w-[3.5px] rounded-r-full"
-                                style={{ background: 'linear-gradient(to bottom, transparent, #f59e0b, transparent)' }}
-                            />
-                            <LogOut className="w-5 h-5 text-amber-400 group-hover:scale-110 transition flex-shrink-0" />
-                            <span className="text-sm sm:text-base font-bold text-amber-200 group-hover:text-white transition tracking-wide">
+                            <LogOut className="w-3.5 h-3.5 text-amber-400" />
+                            <span className="text-xs font-bold text-amber-200">
                                 Sign Out of Account
                             </span>
                         </button>
-
-                        {/* Delete Account — Glassmorphic Rose Card with larger typography */}
+                        {/* Delete Account Pill */}
                         <button
                             onClick={() => {
                                 setConfirmDeleteChecked(false);
                                 setIsDeleteModalOpen(true);
                             }}
-                            className="w-full py-4 px-5 rounded-2xl border border-rose-500/30 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2.5 shadow-[0_4px_24px_rgba(244,63,94,0.12)]"
+                            className="w-full py-2.5 px-4 rounded-xl border border-rose-500/30 transition active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2 shadow-[0_2px_12px_rgba(244,63,94,0.1)]"
                             style={{
-                                background: 'linear-gradient(135deg, rgba(244,63,94,0.12) 0%, rgba(255,255,255,0.02) 100%)',
-                                backdropFilter: 'blur(16px)',
+                                background: 'linear-gradient(135deg, rgba(159,18,57,0.18) 0%, rgba(30,10,15,0.4) 100%)',
+                                backdropFilter: 'blur(12px)',
                             }}
                         >
-                            <div
-                                className="absolute left-0 top-3 bottom-3 w-[3.5px] rounded-r-full"
-                                style={{ background: 'linear-gradient(to bottom, transparent, #f43f5e, transparent)' }}
-                            />
-                            <Trash2 className="w-5 h-5 text-rose-400 group-hover:scale-110 transition flex-shrink-0" />
-                            <span className="text-sm sm:text-base font-bold text-rose-200 group-hover:text-white transition tracking-wide">
+                            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                            <span className="text-xs font-bold text-rose-300">
                                 Delete My Account Permanently
                             </span>
                         </button>
-
                     </div>
                 </div>
             </main>
@@ -776,11 +747,10 @@ export default function ProfilePage() {
                             <div className="space-y-2">
                                 <button onClick={handleDeleteAccount}
                                     disabled={!confirmDeleteChecked || deletingAccount}
-                                    className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${
-                                        confirmDeleteChecked
-                                            ? 'bg-gradient-to-r from-rose-600 to-red-700 text-white cursor-pointer active:scale-98'
-                                            : 'bg-white/10 text-white/30 cursor-not-allowed'
-                                    }`}>
+                                    className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${confirmDeleteChecked
+                                        ? 'bg-gradient-to-r from-rose-600 to-red-700 text-white cursor-pointer active:scale-98'
+                                        : 'bg-white/10 text-white/30 cursor-not-allowed'
+                                        }`}>
                                     {deletingAccount
                                         ? <><Loader2 className="w-4 h-4 animate-spin" /><span>Purging account...</span></>
                                         : <><Trash2 className="w-3.5 h-3.5" /><span>Permanently Delete Everything</span></>}

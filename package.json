@@ -2,8 +2,8 @@
   "name": "jiit-laundry",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev --webpack -H 0.0.0.0",
+    "scripts": {
+    "dev": "next dev --webpack -H 0.0.0.0 -p 3001",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

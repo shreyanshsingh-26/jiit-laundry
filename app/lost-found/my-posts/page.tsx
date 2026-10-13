@@ -139,11 +139,11 @@ export default function MyLostFoundPostsPage() {
                 prev.map((p) =>
                     p.id === postToEdit.id
                         ? {
-                              ...p,
-                              title: editTitle.trim(),
-                              brand: editBrand.trim() || null,
-                              laundry_number_tagged: editLaundryNo.trim() || null,
-                          }
+                            ...p,
+                            title: editTitle.trim(),
+                            brand: editBrand.trim() || null,
+                            laundry_number_tagged: editLaundryNo.trim() || null,
+                        }
                         : p
                 )
             );
@@ -214,12 +214,21 @@ export default function MyLostFoundPostsPage() {
                         <h1 className="text-sm font-extrabold text-white">My Listings</h1>
                         <p className="text-[10px] text-[#2DD4BF] font-mono font-medium">MANAGE YOUR POSTS</p>
                     </div>
+                    {/* Create Button — Blue Glass Pill */}
+                    {/* Create Button — Glowing Blue Glass */}
                     <button
                         onClick={() => router.push('/lost-found/create')}
-                        className="w-9 h-9 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] flex items-center justify-center active:scale-95 transition cursor-pointer"
-                        title="New Listing"
+                        className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-blue-400/50 text-blue-300 text-xs font-bold transition-all duration-200 hover:text-white hover:border-blue-300/80 active:scale-[0.97] cursor-pointer"
+                        style={{
+                            background: 'linear-gradient(135deg, rgba(59,130,246,0.24) 0%, rgba(37,99,235,0.10) 100%)',
+                            backdropFilter: 'blur(16px)',
+                            WebkitBackdropFilter: 'blur(16px)',
+                            boxShadow: '0 0 12px rgba(59,130,246,0.18), inset 0 1px 0 rgba(147,197,253,0.18)',
+                        }}
+                        title="Create a new listing"
                     >
-                        <Plus className="w-4 h-4 stroke-[3]" />
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Create</span>
                     </button>
                 </div>
 
@@ -250,7 +259,7 @@ export default function MyLostFoundPostsPage() {
                         </button>
                     </div>
                 ) : (
-                                        /* My Posts List */
+                    /* My Posts List */
                     <div className="space-y-3">
                         {posts.map((post) => {
                             const isLost = post.type === 'lost';
@@ -263,32 +272,29 @@ export default function MyLostFoundPostsPage() {
                             return (
                                 <div
                                     key={post.id}
-                                    className={`glass-panel rounded-2xl p-4 border transition space-y-3 relative overflow-hidden ${
-                                        isResolved
-                                            ? 'border-white/10 opacity-70 bg-white/[0.02]'
-                                            : 'border-white/15 bg-white/[0.04]'
-                                    }`}
+                                    className={`glass-panel rounded-2xl p-4 border transition space-y-3 relative overflow-hidden ${isResolved
+                                        ? 'border-white/10 opacity-70 bg-white/[0.02]'
+                                        : 'border-white/15 bg-white/[0.04]'
+                                        }`}
                                 >
                                     {/* Left Accent Bar */}
                                     <div
-                                        className={`absolute top-0 left-0 bottom-0 w-1 ${
-                                            isResolved
-                                                ? 'bg-emerald-400'
-                                                : isLost
+                                        className={`absolute top-0 left-0 bottom-0 w-1 ${isResolved
+                                            ? 'bg-emerald-400'
+                                            : isLost
                                                 ? 'bg-rose-500'
                                                 : 'bg-emerald-500'
-                                        }`}
+                                            }`}
                                     />
 
                                     {/* Top Row: Type, #Tag, Date & Status */}
                                     <div className="flex items-center justify-between pl-1">
                                         <div className="flex items-center gap-1.5">
                                             <span
-                                                className={`h-5 px-2 rounded-full text-[11px] font-extrabold uppercase tracking-wide border flex items-center ${
-                                                    isLost
-                                                        ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
-                                                        : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                                                }`}
+                                                className={`h-5 px-2 rounded-full text-[11px] font-extrabold uppercase tracking-wide border flex items-center ${isLost
+                                                    ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
+                                                    : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                                                    }`}
                                             >
                                                 {isLost ? '🔴 LOST' : '🟢 FOUND'}
                                             </span>
@@ -349,11 +355,10 @@ export default function MyLostFoundPostsPage() {
                                         <button
                                             onClick={() => handleToggleStatus(post)}
                                             disabled={togglingId === post.id}
-                                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer ${
-                                                isResolved
-                                                    ? 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'
-                                                    : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
-                                            }`}
+                                            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer ${isResolved
+                                                ? 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'
+                                                : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
+                                                }`}
                                         >
                                             {togglingId === post.id ? (
                                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
