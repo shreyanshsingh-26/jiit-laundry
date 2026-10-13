@@ -1,0 +1,823 @@
+/* eslint-disable @next/next/no-img-element */
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
+import {
+    Bell, User, FileText, Search, MessageSquare, AlertTriangle,
+    MessageCircle, Mail, Edit3, LogOut, Trash2, Shield, CreditCard,
+    Loader2, X, ChevronRight, Megaphone, CheckCircle2,
+} from 'lucide-react';
+
+type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
+
+interface ProfileData {
+    id: string;
+    email: string;
+    full_name: string;
+    whatsapp_number: string;
+    role: string;
+    laundry_number: string;
+    cycle: LaundryCycle;
+    assignment_status: string;
+}
+
+const cycleTheme: Record<
+    LaundryCycle,
+    { label: string; days: string; ring: string; text: string; glow: string; badgeBg: string; accent: string }
+> = {
+    mon_thu: {
+        label: 'Mon / Thu',
+        days: 'Monday & Thursday',
+        ring: 'border-cyan-400/80 shadow-[0_0_14px_rgba(6,182,212,0.3)]',
+        text: 'text-cyan-400',
+        glow: 'from-cyan-600/15 to-blue-600/10',
+        badgeBg: 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300',
+        accent: '#06b6d4',
+    },
+    tue_fri: {
+        label: 'Tue / Fri',
+        days: 'Tuesday & Friday',
+        ring: 'border-pink-500/80 shadow-[0_0_14px_rgba(236,72,153,0.3)]',
+        text: 'text-pink-400',
+        glow: 'from-pink-600/15 to-rose-600/10',
+        badgeBg: 'bg-pink-500/15 border-pink-500/30 text-pink-300',
+        accent: '#ec4899',
+    },
+    wed_sat: {
+        label: 'Wed / Sat',
+        days: 'Wednesday & Saturday',
+        ring: 'border-orange-500/80 shadow-[0_0_14px_rgba(249,115,22,0.3)]',
+        text: 'text-orange-400',
+        glow: 'from-orange-600/15 to-amber-600/10',
+        badgeBg: 'bg-orange-500/15 border-orange-500/30 text-orange-300',
+        accent: '#f97316',
+    },
+};
+
+const ADMIN_EMAIL = 'jiitlaundry.help@gmail.com';
+const ADMIN_WA = '918586992630';
+
+function SectionDivider({ color }: { color: string }) {
+    return (
+        <div className="relative w-full py-2 pointer-events-none">
+            <div className="h-[1.5px] w-full"
+                style={{ background: `linear-gradient(to right, transparent, ${color}70, transparent)` }} />
+            <div className="h-[4px] w-full -mt-[2.5px]"
+                style={{ background: `linear-gradient(to right, transparent, ${color}35, transparent)`, filter: 'blur(3px)' }} />
+        </div>
+    );
+}
+
+// Glass card with colored left accent bar
+function GlassCard({
+    children,
+    accentColor,
+    accentSide = 'left',
+    className = '',
+}: {
+    children: React.ReactNode;
+    accentColor: string;
+    accentSide?: 'left' | 'top';
+    className?: string;
+}) {
+    return (
+        <div
+            className={`relative rounded-3xl overflow-hidden border border-white/20 ${className}`}
+            style={{
+                background: 'linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 100%)',
+                backdropFilter: 'blur(20px)',
+                boxShadow: `0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px rgba(255,255,255,0.05)`,
+            }}
+        >
+            {/* Inner top sheen */}
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
+
+            {/* Left or Top accent bar */}
+            {accentSide === 'left' ? (
+                <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full pointer-events-none"
+                    style={{ background: `linear-gradient(to bottom, ${accentColor}00, ${accentColor}, ${accentColor}00)` }} />
+            ) : (
+                <>
+                    <div className="absolute top-0 left-0 right-0 h-[1.5px] pointer-events-none"
+                        style={{ background: `linear-gradient(to right, transparent, ${accentColor}90, transparent)` }} />
+                    <div className="absolute top-0 left-0 right-0 h-[6px] pointer-events-none"
+                        style={{ background: `linear-gradient(to right, transparent, ${accentColor}25, transparent)`, filter: 'blur(4px)' }} />
+                </>
+            )}
+            {children}
+        </div>
+    );
+}
+
+export default function ProfilePage() {
+    const router = useRouter();
+    const supabase = createClient();
+
+    const [loading, setLoading] = useState(true);
+    const [profile, setProfile] = useState<ProfileData | null>(null);
+    const [isEditingName, setIsEditingName] = useState(false);
+    const [newName, setNewName] = useState('');
+    const [savingName, setSavingName] = useState(false);
+    const [isEditingPhone, setIsEditingPhone] = useState(false);
+    const [newPhone, setNewPhone] = useState('');
+    const [savingPhone, setSavingPhone] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [confirmDeleteChecked, setConfirmDeleteChecked] = useState(false);
+    const [deletingAccount, setDeletingAccount] = useState(false);
+
+    useEffect(() => {
+        async function loadProfile() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) { router.replace('/login'); return; }
+                const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+                const { data: assign } = await supabase.from('laundry_assignments').select('*')
+                    .eq('user_id', user.id).eq('status', 'active').maybeSingle();
+                const rawCycle = assign?.cycle_days || assign?.cycle || 'mon_thu';
+                const cycle = cycleTheme[rawCycle as LaundryCycle] ? (rawCycle as LaundryCycle) : 'mon_thu';
+                setProfile({
+                    id: user.id, email: user.email || '',
+                    full_name: prof?.full_name || 'Hostel Student',
+                    whatsapp_number: prof?.whatsapp_number || '',
+                    role: prof?.role || 'student',
+                    laundry_number: assign?.laundry_number || '---',
+                    cycle, assignment_status: assign?.status || 'active',
+                });
+            } catch (err) { console.error(err); }
+            finally { setLoading(false); }
+        }
+        loadProfile();
+    }, [router, supabase]);
+
+    const handleSaveName = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!profile || !newName.trim()) return;
+        try {
+            setSavingName(true);
+            const { error } = await supabase.from('profiles').update({ full_name: newName.trim() }).eq('id', profile.id);
+            if (error) throw error;
+            setProfile(p => p ? { ...p, full_name: newName.trim() } : p);
+            setIsEditingName(false);
+        } catch (err: any) { alert(err.message || 'Could not update name'); }
+        finally { setSavingName(false); }
+    };
+
+    const handleSavePhone = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!profile) return;
+        const cleaned = newPhone.replace(/\D/g, '').slice(0, 10);
+        if (cleaned.length !== 10) { alert('Please enter a valid 10-digit number.'); return; }
+        try {
+            setSavingPhone(true);
+            const { error } = await supabase.from('profiles').update({ whatsapp_number: cleaned }).eq('id', profile.id);
+            if (error) throw error;
+            setProfile(p => p ? { ...p, whatsapp_number: cleaned } : p);
+            setIsEditingPhone(false);
+        } catch (err: any) { alert(err.message || 'Could not update phone'); }
+        finally { setSavingPhone(false); }
+    };
+
+    const handleSignOut = async () => {
+        if (!confirm('Are you sure you want to sign out?')) return;
+        await supabase.auth.signOut();
+        router.replace('/login');
+    };
+
+    const handleDeleteAccount = async () => {
+        if (!profile || !confirmDeleteChecked) return;
+        try {
+            setDeletingAccount(true);
+            await supabase.from('announcements').delete().eq('created_by', profile.id);
+            await supabase.from('lost_found_posts').delete().eq('user_id', profile.id);
+            await supabase.from('laundry_slips').delete().eq('user_id', profile.id);
+            await supabase.from('laundry_assignments').delete().eq('user_id', profile.id);
+            await supabase.from('profiles').delete().eq('id', profile.id);
+            await supabase.auth.signOut();
+            router.replace('/login');
+        } catch (err: any) {
+            alert(err.message || 'Could not complete deletion. Contact admin.');
+        } finally { setDeletingAccount(false); }
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-[#070B0E] flex items-center justify-center gap-3">
+                <Loader2 className="w-8 h-8 text-violet-400 animate-spin" />
+                <p className="text-xs text-[#94A3B8] font-mono">Loading profile...</p>
+            </div>
+        );
+    }
+
+    if (!profile) return null;
+
+    const theme = cycleTheme[profile.cycle];
+    const accent = theme.accent;
+
+    const formatPhone = (num: string) => {
+        if (!num) return 'No phone linked';
+        const d = num.replace(/\D/g, '');
+        if (d.length === 10) return `+91 ${d}`;
+        if (d.startsWith('91') && d.length === 12) return `+91 ${d.slice(2)}`;
+        return `+${d}`;
+    };
+
+    const getPhoneForEdit = () => {
+        const d = profile.whatsapp_number.replace(/\D/g, '');
+        if (d.startsWith('91') && d.length === 12) return d.slice(2);
+        return d.slice(0, 10);
+    };
+
+    const waUrl = getWhatsAppUrl(ADMIN_WA,
+        'Hi Admin, I would like to request a change in my laundry details. ' +
+        'Student: ' + profile.full_name + ', ' +
+        'Laundry #' + profile.laundry_number + ', ' +
+        'Cycle: ' + cycleTheme[profile.cycle].label + '. Reason: '
+    );
+
+    const handleEmailAdmin = () => openEmail(
+        ADMIN_EMAIL,
+        'Laundry Change Request - ' + profile.full_name + ' (#' + profile.laundry_number + ')',
+        'Hi Admin,\n\nI want to request a change to my laundry details:\n\n' +
+        'Student: ' + profile.full_name + '\n' +
+        'Laundry No.: #' + profile.laundry_number + '\n' +
+        'Current Cycle: ' + cycleTheme[profile.cycle].label + '\n' +
+        'Requested Change: \nReason: \n\nThank you,\n' + profile.full_name
+    );
+
+    return (
+        <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
+
+            {/* Reduced ambient background glows */}
+            <div className="absolute top-[-40px] left-1/2 -translate-x-1/2 w-[340px] h-[200px] rounded-full blur-[120px] pointer-events-none z-0 opacity-12"
+                style={{ background: `radial-gradient(ellipse, ${accent} 0%, transparent 70%)` }} />
+            <div className="absolute top-[40%] right-[-60px] w-40 h-40 rounded-full blur-[90px] pointer-events-none z-0 opacity-10"
+                style={{ background: '#22d3ee' }} />
+            <div className="absolute top-[60%] left-[-40px] w-36 h-36 rounded-full blur-[80px] pointer-events-none z-0 opacity-8"
+                style={{ background: '#f43f5e' }} />
+
+            {/* HEADER */}
+            <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
+                <div className="flex items-center gap-2.5">
+                    <div className="relative w-8 h-8 rounded-xl overflow-hidden flex items-center justify-center p-0.5 border border-white/20"
+                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}>
+                        <img src="/logo.png" alt="Logo" className="w-full h-full object-cover rounded-[10px]" />
+                    </div>
+                    <div>
+                        <h1 className="font-extrabold text-sm tracking-wide text-white">JIIT Laundry</h1>
+                        <p className="text-[9px] font-mono font-semibold tracking-wider" style={{ color: accent }}>
+                            HOSTEL {new Date().getFullYear()}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button onClick={() => router.push('/report')}
+                        className="px-2.5 py-1.5 rounded-full border border-amber-500/30 text-amber-300 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                        style={{ background: 'rgba(245,158,11,0.08)', backdropFilter: 'blur(10px)' }}>
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
+                    </button>
+                    <button onClick={() => alert('Notification Center coming soon!')}
+                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
+                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}>
+                        <Bell className="w-4 h-4" style={{ color: accent }} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-1.5 right-1.5 ring-2 ring-[#070B0E]" />
+                    </button>
+                    <div className="w-8 h-8 rounded-xl border flex items-center justify-center"
+                        style={{ backgroundColor: `${accent}20`, borderColor: `${accent}40`, backdropFilter: 'blur(10px)' }}>
+                        <User className="w-4 h-4" style={{ color: accent }} />
+                    </div>
+                </div>
+            </header>
+
+            <main className="relative z-20 max-w-md w-full mx-auto space-y-4 pt-1">
+
+                {/* Hero User Profile Card */}
+                <div className="relative rounded-3xl bg-gradient-to-b from-white/[0.07] to-white/[0.02] border border-white/10 p-5 sm:p-6 backdrop-blur-xl shadow-2xl overflow-hidden">
+                    {/* Subtle Top Neon Accent Line */}
+                    <div 
+                        className="absolute top-0 left-0 right-0 h-[2px] opacity-70"
+                        style={{
+                            background: `linear-gradient(90deg, transparent, ${theme.accent}, transparent)`
+                        }}
+                    />
+
+                    <div className="flex flex-row items-center gap-5 sm:gap-6">
+                        {/* Avatar with softer, refined ring glow */}
+                        <div className="relative flex-shrink-0">
+                            <div
+                                className={`w-20 h-20 sm:w-22 sm:h-22 rounded-full border-2 ${theme.ring} bg-gradient-to-br from-[#12111d] to-[#1c162e] flex items-center justify-center transition-all duration-300`}
+                            >
+                                <span className={`text-2xl sm:text-3xl font-extrabold tracking-wider ${theme.text}`}>
+                                    {profile.full_name
+                                        .split(' ')
+                                        .map((n) => n[0])
+                                        .slice(0, 2)
+                                        .join('')
+                                        .toUpperCase() || 'SS'}
+                                </span>
+                            </div>
+
+                            {/* Verified Badge */}
+                            <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-black rounded-full p-1 border-2 border-[#0B0F17] shadow-md">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-black stroke-[3]" />
+                            </div>
+                        </div>
+
+                        {/* User Info Details */}
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
+                                {profile.full_name}
+                            </h2>
+                            <p className="text-xs sm:text-sm font-mono text-slate-400 truncate">
+                                {profile.email}
+                            </p>
+
+                            <div className="flex items-center gap-2 pt-0.5">
+                                <span className={`text-xs font-mono font-medium ${theme.text}`}>
+                                    {profile.whatsapp_number ? `+91 ${profile.whatsapp_number.replace(/^\+?91/, '')}` : 'No phone linked'}
+                                </span>
+                                <button
+                                    onClick={() => {
+                                        setNewPhone(getPhoneForEdit());
+                                        setIsEditingPhone(true);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-white transition-colors"
+                                    title="Edit Phone Number"
+                                >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${theme.badgeBg}`}>
+                                    <Shield className="w-3 h-3" />
+                                    {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}
+                                </span>
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 border border-white/10 text-slate-300">
+                                    JIIT Hostel
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <SectionDivider color={accent} />
+
+                {/* ── LAUNDRY ASSIGNMENT ── */}
+                <GlassCard accentColor={accent} accentSide="left">
+                    <div className="p-4 sm:p-5 space-y-3.5 pl-5">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-xl border flex items-center justify-center"
+                                    style={{ backgroundColor: `${accent}18`, borderColor: `${accent}35` }}>
+                                    <CreditCard className="w-4 h-4" style={{ color: accent }} />
+                                </div>
+                                <div>
+                                    <h3 className="text-xs font-bold text-white">Laundry Assignment</h3>
+                                    <p className="text-[10px] text-[#94A3B8]">Current hostel allocation</p>
+                                </div>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full border border-emerald-500/30 text-emerald-300 text-[10px] font-bold"
+                                style={{ background: 'rgba(16,185,129,0.1)' }}>● Active</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <div className="p-3 rounded-2xl border border-white/10 space-y-0.5"
+                                style={{ background: 'rgba(255,255,255,0.03)' }}>
+                                <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Laundry Tag</span>
+                                <p className="text-xl font-black font-mono" style={{ color: accent }}>#{profile.laundry_number}</p>
+                            </div>
+                            <div className="p-3 rounded-2xl border border-white/10 space-y-0.5"
+                                style={{ background: 'rgba(255,255,255,0.03)' }}>
+                                <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Assigned Cycle</span>
+                                <p className={`text-sm font-bold ${theme.text} pt-0.5`}>{theme.label}</p>
+                                <p className="text-[9px] text-[#94A3B8] font-mono">{theme.days}</p>
+                            </div>
+                        </div>
+
+                        <div className="pt-1 border-t border-white/8 space-y-2">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] text-[#94A3B8]">Issue with cycle or number?</span>
+                                <span className="text-[10px] font-mono font-semibold" style={{ color: accent }}>Contact Admin</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <a href={waUrl} target="_blank" rel="noopener noreferrer"
+                                    className="py-2.5 px-3 rounded-xl border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                                    style={{ background: 'rgba(16,185,129,0.1)', backdropFilter: 'blur(8px)' }}>
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    <span>WhatsApp Admin</span>
+                                </a>
+                                <button onClick={handleEmailAdmin}
+                                    className="py-2.5 px-3 rounded-xl border border-white/15 text-white/90 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer hover:border-white/30"
+                                    style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(8px)' }}>
+                                    <Mail className="w-3.5 h-3.5" style={{ color: accent }} />
+                                    <span>Email Admin</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </GlassCard>
+
+                <SectionDivider color={accent} />
+
+                {/* ── QUICK SHORTCUTS ── */}
+                <div className="space-y-2">
+                    <p className="text-[11px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">Quick Shortcuts</p>
+                    <div className="grid grid-cols-2 gap-2.5">
+
+                        {/* My Slips — Amber */}
+                        <button onClick={() => router.push('/record')}
+                            className="p-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden"
+                            style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(255,255,255,0.03) 100%)', backdropFilter: 'blur(16px)' }}>
+                            <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #f59e0b, transparent)' }} />
+                            <div className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(245,158,11,0.3), transparent)' }} />
+                            <div className="pl-2">
+                                <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-2.5 group-hover:bg-amber-500/30 transition">
+                                    <FileText className="w-3.5 h-3.5 text-amber-400" />
+                                </div>
+                                <p className="text-xs font-bold text-white group-hover:text-amber-300 transition">My Slips</p>
+                                <p className="text-[10px] text-[#94A3B8]">14-day vault</p>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-amber-400 transition absolute top-3 right-3" />
+                        </button>
+
+                        {/* My Posts — Rose */}
+                        <button onClick={() => router.push('/lost-found/my-posts')}
+                            className="p-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden"
+                            style={{ background: 'linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(255,255,255,0.03) 100%)', backdropFilter: 'blur(16px)' }}>
+                            <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #f43f5e, transparent)' }} />
+                            <div className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(244,63,94,0.3), transparent)' }} />
+                            <div className="pl-2">
+                                <div className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-500/30 flex items-center justify-center mb-2.5 group-hover:bg-rose-500/30 transition">
+                                    <Search className="w-3.5 h-3.5 text-rose-400" />
+                                </div>
+                                <p className="text-xs font-bold text-white group-hover:text-rose-300 transition">My Posts</p>
+                                <p className="text-[10px] text-[#94A3B8]">Lost & Found</p>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-rose-400 transition absolute top-3 right-3" />
+                        </button>
+
+                        {/* My Notices — Violet */}
+                        <button onClick={() => router.push('/record/my-announcements')}
+                            className="p-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden"
+                            style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(255,255,255,0.03) 100%)', backdropFilter: 'blur(16px)' }}>
+                            <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #8b5cf6, transparent)' }} />
+                            <div className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(139,92,246,0.3), transparent)' }} />
+                            <div className="pl-2">
+                                <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-500/30 flex items-center justify-center mb-2.5 group-hover:bg-violet-500/30 transition">
+                                    <Megaphone className="w-3.5 h-3.5 text-violet-400" />
+                                </div>
+                                <p className="text-xs font-bold text-white group-hover:text-violet-300 transition">My Notices</p>
+                                <p className="text-[10px] text-[#94A3B8]">Broadcasts</p>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-violet-400 transition absolute top-3 right-3" />
+                        </button>
+
+                        {/* Laundry Card — Cyan */}
+                        <button onClick={() => router.push('/record')}
+                            className="p-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden"
+                            style={{ background: 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(255,255,255,0.03) 100%)', backdropFilter: 'blur(16px)' }}>
+                            <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #22d3ee, transparent)' }} />
+                            <div className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(34,211,238,0.3), transparent)' }} />
+                            <div className="pl-2">
+                                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center mb-2.5 group-hover:bg-cyan-500/30 transition">
+                                    <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
+                                </div>
+                                <p className="text-xs font-bold text-white group-hover:text-cyan-300 transition">Laundry Card</p>
+                                <p className="text-[10px] text-[#94A3B8]">Holographic ID</p>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-cyan-400 transition absolute top-3 right-3" />
+                        </button>
+                    </div>
+                </div>
+
+                <SectionDivider color={accent} />
+
+                                {/* ── ACCOUNT SETTINGS ── */}
+                <div className="space-y-2.5">
+                    <p className="text-[11px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">
+                        Account Settings
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5">
+
+                        {/* Full Name Tile — Electric Cyan Accent */}
+                        <button
+                            onClick={() => {
+                                setNewName(profile.full_name);
+                                setIsEditingName(true);
+                            }}
+                            className="p-4 rounded-2xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
+                            style={{
+                                background: 'linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(255,255,255,0.03) 100%)',
+                                backdropFilter: 'blur(20px)',
+                            }}
+                        >
+                            {/* Neon Left Bar & Top Sheen */}
+                            <div
+                                className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #06b6d4, transparent)' }}
+                            />
+                            <div
+                                className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(6,182,212,0.35), transparent)' }}
+                            />
+
+                            <div className="flex items-center gap-3.5 pl-2">
+                                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center flex-shrink-0 group-hover:bg-cyan-500/25 transition">
+                                    <User className="w-4 h-4 text-cyan-400" />
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">Full Name</p>
+                                    <p className="text-sm font-bold text-white group-hover:text-cyan-200 transition">
+                                        {profile.full_name}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <span className="text-xs font-bold text-cyan-400 group-hover:text-cyan-300 transition px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25">
+                                Edit
+                            </span>
+                        </button>
+
+                        {/* WhatsApp Contact Tile — Emerald Green Accent */}
+                        <button
+                            onClick={() => {
+                                setNewPhone(getPhoneForEdit());
+                                setIsEditingPhone(true);
+                            }}
+                            className="p-4 rounded-2xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
+                            style={{
+                                background: 'linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(255,255,255,0.03) 100%)',
+                                backdropFilter: 'blur(20px)',
+                            }}
+                        >
+                            {/* Neon Left Bar & Top Sheen */}
+                            <div
+                                className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #10b981, transparent)' }}
+                            />
+                            <div
+                                className="absolute top-0 left-0 right-0 h-px"
+                                style={{ background: 'linear-gradient(to right, transparent, rgba(16,185,129,0.35), transparent)' }}
+                            />
+
+                            <div className="flex items-center gap-3.5 pl-2">
+                                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0 group-hover:bg-emerald-500/25 transition">
+                                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">WhatsApp Contact</p>
+                                    <p className="text-sm font-mono font-bold text-white group-hover:text-emerald-200 transition">
+                                        {profile.whatsapp_number ? formatPhone(profile.whatsapp_number) : 'Not set'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <span className="text-xs font-bold text-emerald-400 group-hover:text-emerald-300 transition px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25">
+                                Edit
+                            </span>
+                        </button>
+
+                    </div>
+                </div>
+
+                {/* Neon Rose Razor Divider */}
+                <SectionDivider color="#f43f5e" />
+
+                                {/* ── DANGER ZONE ── */}
+                <div className="space-y-3 pt-1 pb-4">
+                    <p className="text-xs font-bold text-rose-400/90 px-1 uppercase tracking-wider font-mono">
+                        Danger Zone
+                    </p>
+                    <div className="space-y-3">
+
+                        {/* Sign Out — Glassmorphic Amber Card with larger typography */}
+                        <button
+                            onClick={handleSignOut}
+                            className="w-full py-4 px-5 rounded-2xl border border-amber-500/25 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2.5"
+                            style={{
+                                background: 'linear-gradient(135deg, rgba(245,158,11,0.09) 0%, rgba(255,255,255,0.02) 100%)',
+                                backdropFilter: 'blur(16px)',
+                            }}
+                        >
+                            <div
+                                className="absolute left-0 top-3 bottom-3 w-[3.5px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #f59e0b, transparent)' }}
+                            />
+                            <LogOut className="w-5 h-5 text-amber-400 group-hover:scale-110 transition flex-shrink-0" />
+                            <span className="text-sm sm:text-base font-bold text-amber-200 group-hover:text-white transition tracking-wide">
+                                Sign Out of Account
+                            </span>
+                        </button>
+
+                        {/* Delete Account — Glassmorphic Rose Card with larger typography */}
+                        <button
+                            onClick={() => {
+                                setConfirmDeleteChecked(false);
+                                setIsDeleteModalOpen(true);
+                            }}
+                            className="w-full py-4 px-5 rounded-2xl border border-rose-500/30 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-center gap-2.5 shadow-[0_4px_24px_rgba(244,63,94,0.12)]"
+                            style={{
+                                background: 'linear-gradient(135deg, rgba(244,63,94,0.12) 0%, rgba(255,255,255,0.02) 100%)',
+                                backdropFilter: 'blur(16px)',
+                            }}
+                        >
+                            <div
+                                className="absolute left-0 top-3 bottom-3 w-[3.5px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #f43f5e, transparent)' }}
+                            />
+                            <Trash2 className="w-5 h-5 text-rose-400 group-hover:scale-110 transition flex-shrink-0" />
+                            <span className="text-sm sm:text-base font-bold text-rose-200 group-hover:text-white transition tracking-wide">
+                                Delete My Account Permanently
+                            </span>
+                        </button>
+
+                    </div>
+                </div>
+            </main>
+
+            {/* MODAL: EDIT NAME */}
+            {isEditingName && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-white/20 shadow-2xl animate-in zoom-in-95 duration-150"
+                        style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%)', backdropFilter: 'blur(24px)' }}>
+                        <div className="h-[1.5px] w-full"
+                            style={{ background: `linear-gradient(to right, transparent, ${accent}, transparent)` }} />
+                        <div className="p-5 space-y-4">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                                    <Edit3 className="w-4 h-4" style={{ color: accent }} />
+                                    <span>Edit Full Name</span>
+                                </h3>
+                                <button onClick={() => setIsEditingName(false)}
+                                    className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white">
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <form onSubmit={handleSaveName} className="space-y-3.5">
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-white/80">Full Name</label>
+                                    <input type="text" value={newName} onChange={e => setNewName(e.target.value)}
+                                        required maxLength={50}
+                                        onFocus={e => e.target.style.borderColor = accent}
+                                        onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.15)'}
+                                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-white text-xs focus:outline-none transition-colors" />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button type="button" onClick={() => setIsEditingName(false)}
+                                        className="flex-1 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-semibold text-white/70 hover:text-white cursor-pointer">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={savingName}
+                                        className="flex-1 py-2.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                        style={{ background: `linear-gradient(to right, ${accent}cc, ${accent}88)` }}>
+                                        {savingName ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Save Name'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL: EDIT WHATSAPP */}
+            {isEditingPhone && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-white/20 shadow-2xl animate-in zoom-in-95 duration-150"
+                        style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%)', backdropFilter: 'blur(24px)' }}>
+                        <div className="h-[1.5px] w-full"
+                            style={{ background: `linear-gradient(to right, transparent, ${accent}, transparent)` }} />
+                        <div className="p-5 space-y-4">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                                    <span>Edit WhatsApp Number</span>
+                                </h3>
+                                <button onClick={() => setIsEditingPhone(false)}
+                                    className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white">
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <form onSubmit={handleSavePhone} className="space-y-3.5">
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-white/80">WhatsApp Number</label>
+                                    <div className="flex items-center gap-2">
+                                        <span className="px-3 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-white/60 text-xs font-mono flex-shrink-0">+91</span>
+                                        <input type="tel" value={newPhone}
+                                            onChange={e => setNewPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                            placeholder="9876543210" required maxLength={10}
+                                            onFocus={e => e.target.style.borderColor = accent}
+                                            onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.15)'}
+                                            className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-white font-mono text-xs focus:outline-none transition-colors" />
+                                    </div>
+                                    <p className="text-[10px] text-[#94A3B8]">10-digit number. Others use this to contact you for Lost & Found.</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button type="button" onClick={() => setIsEditingPhone(false)}
+                                        className="flex-1 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-semibold text-white/70 hover:text-white cursor-pointer">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={savingPhone}
+                                        className="flex-1 py-2.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                        style={{ background: `linear-gradient(to right, ${accent}cc, ${accent}88)` }}>
+                                        {savingPhone ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Save Phone'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL: DELETE ACCOUNT */}
+            {isDeleteModalOpen && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-rose-500/40 shadow-[0_10px_40px_rgba(225,29,72,0.3)] animate-in zoom-in-95 duration-150"
+                        style={{ background: 'linear-gradient(135deg, rgba(225,29,72,0.08) 0%, rgba(255,255,255,0.04) 100%)', backdropFilter: 'blur(24px)' }}>
+                        <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-rose-500 to-transparent" />
+                        <div className="p-5 space-y-4">
+                            <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mx-auto text-rose-400">
+                                <Trash2 className="w-6 h-6" />
+                            </div>
+                            <div className="space-y-1 text-center">
+                                <h3 className="text-base font-extrabold text-white">Permanently Delete Account?</h3>
+                                <p className="text-xs text-rose-300/90 font-medium">This action cannot be undone.</p>
+                            </div>
+                            <div className="p-3 rounded-2xl border border-white/10 space-y-1.5 text-[11px]"
+                                style={{ background: 'rgba(255,255,255,0.03)' }}>
+                                <p className="font-semibold text-white/90">This will immediately delete:</p>
+                                <ul className="space-y-1 text-white/70 list-disc list-inside">
+                                    <li>Your student profile & WhatsApp link</li>
+                                    <li>All your laundry slip records</li>
+                                    <li>All your Lost & Found listings</li>
+                                    <li>All your announcements & upvotes</li>
+                                    <li>Freed laundry number #{profile.laundry_number} for reassignment</li>
+                                </ul>
+                            </div>
+                            <label className="flex items-start gap-2.5 p-2 rounded-xl border border-white/10 cursor-pointer"
+                                style={{ background: 'rgba(255,255,255,0.03)' }}>
+                                <input type="checkbox" checked={confirmDeleteChecked}
+                                    onChange={e => setConfirmDeleteChecked(e.target.checked)}
+                                    className="mt-0.5 rounded border-white/30 text-rose-500 focus:ring-0 cursor-pointer" />
+                                <span className="text-[11px] text-white/90 leading-tight">
+                                    I understand that deleting my account is permanent and all my data will be purged.
+                                </span>
+                            </label>
+                            <div className="space-y-2">
+                                <button onClick={handleDeleteAccount}
+                                    disabled={!confirmDeleteChecked || deletingAccount}
+                                    className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${
+                                        confirmDeleteChecked
+                                            ? 'bg-gradient-to-r from-rose-600 to-red-700 text-white cursor-pointer active:scale-98'
+                                            : 'bg-white/10 text-white/30 cursor-not-allowed'
+                                    }`}>
+                                    {deletingAccount
+                                        ? <><Loader2 className="w-4 h-4 animate-spin" /><span>Purging account...</span></>
+                                        : <><Trash2 className="w-3.5 h-3.5" /><span>Permanently Delete Everything</span></>}
+                                </button>
+                                <button onClick={() => setIsDeleteModalOpen(false)} disabled={deletingAccount}
+                                    className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white/70 hover:text-white text-xs font-semibold cursor-pointer">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* NAVBAR */}
+            <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-sm">
+                <div className="rounded-full p-2 border border-white/20 flex items-center justify-around"
+                    style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(24px)', boxShadow: '0 10px 40px rgba(0,0,0,0.6)' }}>
+                    <button onClick={() => router.push('/record')}
+                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
+                        <FileText className="w-4 h-4" /><span className="text-[10px] font-medium">Records</span>
+                    </button>
+                    <button onClick={() => router.push('/lost-found')}
+                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
+                        <Search className="w-4 h-4" /><span className="text-[10px] font-medium">Lost/Found</span>
+                    </button>
+                    <button onClick={() => router.push('/community')}
+                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
+                        <MessageSquare className="w-4 h-4" /><span className="text-[10px] font-medium">Community</span>
+                    </button>
+                    <button onClick={() => router.push('/profile')}
+                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full border cursor-pointer"
+                        style={{ backgroundColor: `${accent}20`, borderColor: `${accent}50`, color: accent, boxShadow: `0 0 18px ${accent}40` }}>
+                        <User className="w-4 h-4" /><span className="text-[10px] font-bold">Profile</span>
+                    </button>
+                </div>
+            </nav>
+        </div>
+    );
+}

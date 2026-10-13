@@ -484,7 +484,7 @@ export default function RecordPage() {
                             </span>
                             LIVE STATUS
                         </span>
-                        <span className="text-white/70 font-semibold flex items-center gap-1">
+                        <span className="text-white/70 font-bold flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5 text-[#2DD4BF]" />
                             {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
