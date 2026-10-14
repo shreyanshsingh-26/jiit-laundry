@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -56,13 +56,6 @@ interface LaundrySlip {
     created_at: string;
 }
 
-interface UserProfile {
-    id: string;
-    full_name: string;
-    email: string;
-    whatsapp_number: string;
-    role: string;
-}
 
 interface LaundryAssignment {
     id?: string;
@@ -108,7 +101,6 @@ export default function RecordPage() {
 
     const [loading, setLoading] = useState(true);
     const [userId, setUserId] = useState<string | null>(null);
-    const [profile, setProfile] = useState<UserProfile | null>(null);
     const [assignment, setAssignment] = useState<LaundryAssignment | null>(null);
     const [slips, setSlips] = useState<LaundrySlip[]>([]);
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -140,7 +132,6 @@ export default function RecordPage() {
                 const { data: profData } = await supabase
                     .from('profiles').select('*').eq('id', user.id).maybeSingle();
                 if (!profData) { router.replace('/onboarding'); return; }
-                setProfile(profData);
 
                 const { data: assignData } = await supabase
                     .from('laundry_assignments').select('*')
@@ -212,11 +203,10 @@ export default function RecordPage() {
     const rawRemaining = Math.max(0, closeMinutes - currentMinutes);
     const isClosingSoon = isCounterOpen && rawRemaining <= 30;
 
-    const counterProgress = useMemo(() => {
-        if (!isCounterOpen) return 0;
-        const total = closeMinutes - openMinutes;
-        return Math.min(100, Math.max(0, (rawElapsed / total) * 100));
-    }, [isCounterOpen, rawElapsed, openMinutes, closeMinutes]);
+    const totalSlotMinutes = closeMinutes - openMinutes;
+    const counterProgress = !isCounterOpen
+        ? 0
+        : Math.min(100, Math.max(0, (rawElapsed / totalSlotMinutes) * 100));
 
     const closingHrs = Math.floor(rawRemaining / 60);
     const closingMins = rawRemaining % 60;
@@ -247,18 +237,17 @@ export default function RecordPage() {
                 ? (isClosingSoon ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-fuchsia-400 shadow-[0_0_8px_#e879f9]')
                 : 'bg-sky-400';
 
-    const nextCycleDayName = useMemo(() => {
-        const days = cycleInfo.days;
-        for (let i = 1; i <= 7; i++) {
-            const target = (todayDay + i) % 7;
-            if (days.includes(target)) {
-                const nextDate = new Date(now);
-                nextDate.setDate(now.getDate() + i);
-                return nextDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-            }
+    let nextCycleDayName = 'Upcoming cycle';
+    const days = cycleInfo.days;
+    for (let i = 1; i <= 7; i++) {
+        const target = (todayDay + i) % 7;
+        if (days.includes(target)) {
+            const nextDate = new Date(now);
+            nextDate.setDate(now.getDate() + i);
+            nextCycleDayName = nextDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+            break;
         }
-        return 'Upcoming cycle';
-    }, [cycleInfo.days, todayDay, now]);
+    }
 
     const handleUpvote = async (ann: Announcement) => {
         if (!userId) return;
@@ -267,7 +256,7 @@ export default function RecordPage() {
         const newUpvoters = alreadyUpvoted
             ? (ann.upvoters || []).filter((id) => id !== userId)
             : [...(ann.upvoters || []), userId];
-        const newCount = alreadyUpvoted ? Math.max(1, ann.upvotes_count - 1) : ann.upvotes_count + 1;
+        const newCount = alreadyUpvoted ? Math.max(0, ann.upvotes_count - 1) : ann.upvotes_count + 1;
         setAnnouncements((prev) =>
             prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: newCount, upvoters: newUpvoters } : item))
         );
@@ -300,9 +289,10 @@ export default function RecordPage() {
             if (dbErr) throw dbErr; // Catches any database or permission errors
 
             setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Card upload failed:', err);
-            alert(err.message || 'Could not upload laundry card photo.');
+            const msg = err instanceof Error ? err.message : 'Could not upload laundry card photo.';
+            alert(msg);
         } finally {
             setUploadingCard(false);
             e.target.value = '';
@@ -312,7 +302,7 @@ export default function RecordPage() {
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = new Date().toLocaleDateString('en-CA');
         const existingToday = slips.find((s) => s.laundry_date === todayStr);
         if (existingToday) { setPendingUploadFile(file); setShowSameDayModal(true); }
         else { processUpload(file, 'new'); }
@@ -325,7 +315,7 @@ export default function RecordPage() {
             setUploadingSlip(true);
             setShowSameDayModal(false);
             const compressedBlob = await compressImage(file, 1280, 0.8);
-            const todayStr = new Date().toISOString().split('T')[0];
+            const todayStr = new Date().toLocaleDateString('en-CA');
             const fileName = `${userId}/${Date.now()}_slip.jpg`;
             const { error: uploadErr } = await supabase.storage
                 .from('laundry-slips').upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
@@ -484,7 +474,7 @@ export default function RecordPage() {
                             </span>
                             LIVE STATUS
                         </span>
-                        <span className="text-white/70 font-bold flex items-center gap-1">
+                        <span suppressHydrationWarning className="text-white/70 font-bold flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5 text-[#2DD4BF]" />
                             {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
@@ -642,7 +632,17 @@ export default function RecordPage() {
                             <p className="text-[11px] text-[#94A3B8]">Counter operations are running normally.</p>
                         </div>
                     ) : (
-                        <div ref={carouselRef} className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1">
+                        <div
+                            ref={carouselRef}
+                            onScroll={(e) => {
+                                const el = e.currentTarget;
+                                if (el.offsetWidth > 0) {
+                                    const index = Math.round(el.scrollLeft / (el.offsetWidth * 0.85));
+                                    setActiveSlide(index);
+                                }
+                            }}
+                            className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1"
+                        >
                             {announcements.map((ann) => {
                                 const isVerifiedByMe = ann.upvoters?.includes(userId || '');
                                 return (

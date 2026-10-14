@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  allowedDevOrigins: ['172.16.96.250', 'localhost:3001'],
   images: {
     remotePatterns: [
       {
