@@ -2,7 +2,7 @@
 
 ## 1. Project Overview & Scope
 * **Application**: JIIT Laundry Web PWA & Management Platform
-* **Target Audience**: Hostellers living in Jaypee Institute of Information Technology (JIIT) hostels (Sector 62 / Sector 128) and laundry administration/wardens.
+* **Target Audience**: Hostellers living in Jaypee Institute of Information Technology (JIIT) hostels (Sector 62 / Sector 128) 
 * **Core Problem Solved**: Eliminates lost/misplaced clothing, long queues at the basement counter, chaotic physical slip tracking, duplicate laundry numbers, and phone number scraping.
 * **Target Workspace**: `D:\Projects BTech\jiit-laundry`
 

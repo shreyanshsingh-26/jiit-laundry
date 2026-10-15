@@ -1,11 +1,11 @@
 **🧺 JIIT Laundry**
 
-A mobile-first Progressive Web App (PWA) built to make hostel laundry less of a headache for students and wardens at Jaypee Institute of Information Technology (JIIT).
+A mobile-first Progressive Web App (PWA) built to make hostel laundry less of a headache for students at Jaypee Institute of Information Technology (JIIT).
 
 JIIT Laundry digitizes physical laundry cards, eliminates misplaced slip receipts, sends lockscreen reminders when it’s time to drop off clothes, and includes a smart Lost & Found system to match misplaced clothes back to their owners.
 
 *✨ What It Does*
-*🛡️ Campus-Only Auth & Warden Routing*
+*🛡️ Campus-Only Auth Routing*
 Verified Student Login: Strictly locked to official @mail.jiit.ac.in Google accounts—personal emails get turned away automatically.
 
 *📋 Smooth Onboarding & Card Setup*

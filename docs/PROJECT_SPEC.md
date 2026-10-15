@@ -6,7 +6,7 @@
 ---
 
 ## 1. Executive Summary & Core Objective
-**JIIT Laundry** is a specialized, mobile-first Progressive Web App (PWA) tailored for Jaypee Institute of Information Technology (JIIT) hostel students, coupled with a dedicated Admin Control Portal for wardens/supervisors.
+**JIIT Laundry** is a specialized, mobile-first Progressive Web App (PWA) tailored for Jaypee Institute of Information Technology (JIIT) hostel students, coupled with a dedicated Admin Control Portalsupervisors.
 
 ### Core Problems Solved:
 1. **Lost Slips & Physical Tokens**: Eliminates lost paper laundry slips and tokens via a 14-day digital rolling slip gallery and permanent digital laundry cards.

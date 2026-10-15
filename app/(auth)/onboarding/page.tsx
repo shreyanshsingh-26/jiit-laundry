@@ -144,7 +144,7 @@ export default function OnboardingPage() {
                 .maybeSingle();
 
             if (existing) {
-                setErrorMessage(`Laundry #${cleanNumber} is already registered to another active student. Please check your card or contact the warden.`);
+                setErrorMessage(`Laundry #${cleanNumber} is already registered to another active student. Please check your card or contact the admin.`);
                 setSubmitting(false);
                 return;
             }
