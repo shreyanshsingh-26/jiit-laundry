@@ -1,9 +1,11 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { getWhatsAppUrl, openEmail } from '@/lib/platform-utils';
 import {
     Building2,
     User,
@@ -14,10 +16,16 @@ import {
     Loader2,
     BellRing,
     ShieldCheck,
-    ArrowRight
+    ArrowRight,
+    MessageCircle,
+    Mail,
+    HelpCircle,
 } from 'lucide-react';
 
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
+
+const ADMIN_EMAIL = 'jiitlaundry.help@gmail.com';
+const ADMIN_WA = '918586992630';
 
 const CYCLE_OPTIONS: { id: LaundryCycle; label: string; days: string; desc: string }[] = [
     {
@@ -47,6 +55,7 @@ export default function OnboardingPage() {
     const [initialLoading, setInitialLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [isConflictError, setIsConflictError] = useState(false);
     const [showSuccessToast, setShowSuccessToast] = useState(false);
 
     // Form State
@@ -91,7 +100,7 @@ export default function OnboardingPage() {
                 const rawName = user.user_metadata?.full_name || user.user_metadata?.name || '';
                 const cleanName = rawName.replace(/\s*\d+.*$/, '').trim();
                 setFullName(cleanName || rawName);
-            } catch (err) {
+            } catch (err: unknown) {
                 console.error('Auth check error:', err);
             } finally {
                 setInitialLoading(false);
@@ -107,10 +116,34 @@ export default function OnboardingPage() {
         whatsapp.replace(/\D/g, '').length === 10 &&
         laundryNumber.trim().length >= 1;
 
+    // Contact Admin Helpers
+    const handleWhatsAppConflict = () => {
+        const text =
+            `Hi Admin, I am trying to complete my onboarding on JIIT Laundry, ` +
+            `but my card #${laundryNumber.trim().toUpperCase()} is showing as already registered to someone else.\n\n` +
+            `• Student: ${fullName.trim()}\n` +
+            `• Email: ${email}\n` +
+            `• Mobile: +91${whatsapp.replace(/\D/g, '')}\n\n` +
+            `Please help resolve this number conflict so I can onboard.`;
+        window.open(getWhatsAppUrl(ADMIN_WA, text), '_blank');
+    };
+
+    const handleEmailConflict = () => {
+        const subject = `Laundry #${laundryNumber.trim().toUpperCase()} Already Registered - ${fullName.trim()}`;
+        const body =
+            `Hi Admin,\n\nI am trying to complete onboarding on JIIT Laundry, but my laundry card number #${laundryNumber.trim().toUpperCase()} is already registered to another student.\n\n` +
+            `Student Name: ${fullName.trim()}\n` +
+            `College Email: ${email}\n` +
+            `WhatsApp: +91${whatsapp.replace(/\D/g, '')}\n\n` +
+            `Please check the physical card allocation and clear this conflict.\n\nThank you,\n${fullName.trim()}`;
+        openEmail(ADMIN_EMAIL, subject, body);
+    };
+
     // Submit all details in one continuous flow
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMessage(null);
+        setIsConflictError(false);
 
         // 1. Validate Name
         if (!fullName.trim() || fullName.trim().length < 3) {
@@ -144,7 +177,8 @@ export default function OnboardingPage() {
                 .maybeSingle();
 
             if (existing) {
-                setErrorMessage(`Laundry #${cleanNumber} is already registered to another active student. Please check your card or contact the admin.`);
+                setIsConflictError(true);
+                setErrorMessage(`Laundry #${cleanNumber} is already registered to another active student in the system.`);
                 setSubmitting(false);
                 return;
             }
@@ -172,7 +206,7 @@ export default function OnboardingPage() {
                 throw profileError;
             }
 
-            // 6. Save Laundry Assignment (column is 'cycle', not 'laundry_cycle')
+            // 6. Save Laundry Assignment
             const { error: assignmentError } = await supabase.from('laundry_assignments').insert({
                 user_id: currentUserId,
                 laundry_number: cleanNumber,
@@ -184,16 +218,16 @@ export default function OnboardingPage() {
                 throw assignmentError;
             }
 
-            // 7. Smooth Top Toast Notification — auto-redirects in 3 seconds
+            // 7. Smooth Top Toast Notification — auto-redirects in 2.5 seconds
             setShowSuccessToast(true);
             setTimeout(() => {
                 router.replace('/record');
-            }, 3000);
+            }, 2500);
 
         } catch (err: unknown) {
             console.error('Submission error:', err);
             const errObj = err as Record<string, unknown>;
-            const msg = (errObj?.message as string) || (err instanceof Error ? err.message : JSON.stringify(err));
+            const msg = (errObj?.message as string) || (err instanceof Error ? err.message : 'An error occurred during onboarding.');
             setErrorMessage(msg);
             setSubmitting(false);
         }
@@ -213,7 +247,8 @@ export default function OnboardingPage() {
 
             {/* Floating Top Success Toast */}
             {showSuccessToast && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[92%] sm:w-auto p-3.5 rounded-2xl glass-panel border border-[#2DD4BF]/50 shadow-[0_10px_35px_rgba(45,212,191,0.3)] backdrop-blur-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[92%] sm:w-auto p-3.5 rounded-2xl border border-[#2DD4BF]/50 shadow-[0_10px_35px_rgba(45,212,191,0.3)] backdrop-blur-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300"
+                    style={{ background: 'linear-gradient(135deg, rgba(45,212,191,0.15) 0%, rgba(7,11,14,0.95) 100%)' }}>
                     <div className="w-8 h-8 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 flex items-center justify-center shrink-0">
                         <CheckCircle2 className="w-5 h-5 text-[#2DD4BF]" />
                     </div>
@@ -236,18 +271,18 @@ export default function OnboardingPage() {
             {/* Top Header */}
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-4">
                 <div className="flex items-center gap-3">
-                    <div className="relative w-10 h-10 rounded-2xl overflow-hidden glass-panel flex items-center justify-center p-0.5 border border-white/20 shadow-md shadow-[#2DD4BF]/15">
+                    <div className="relative w-10 h-10 rounded-2xl overflow-hidden flex items-center justify-center p-0.5 border border-white/20 shadow-md shadow-[#2DD4BF]/15 bg-white/[0.06] backdrop-blur-md">
                         <Image src="/logo.png" alt="JIIT Laundry Logo" fill className="object-cover rounded-[14px]" priority />
                     </div>
                     <div>
                         <h1 className="font-extrabold text-base tracking-wide text-white drop-shadow-sm">
                             JIIT Laundry
                         </h1>
-                        <p className="text-[10px] text-[#2DD4BF] font-mono tracking-wider font-semibold">STUDENT COMPANION</p>
+                        <p className="text-[10px] text-[#2DD4BF] font-mono tracking-wider font-semibold">STUDENT ONBOARDING</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full glass-pill text-[#2DD4BF] shadow-sm">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full border border-white/10 bg-white/[0.04] text-[#2DD4BF] shadow-sm backdrop-blur-md">
                     <Building2 className="w-3.5 h-3.5 text-[#2DD4BF]" />
                     <span>Hostel {new Date().getFullYear()}</span>
                 </div>
@@ -259,25 +294,57 @@ export default function OnboardingPage() {
                 {/* Intro Banner */}
                 <div className="space-y-1">
                     <h2 className="text-xl font-bold text-white tracking-tight">
-                        Link Your Laundry Number
+                        Link Your Laundry Card
                     </h2>
                     <p className="text-xs text-[#94A3B8] leading-relaxed">
                         Fill in your hostel laundry details once to enable smart drop-off tracking and lost clothing alerts.
                     </p>
                 </div>
 
-                {/* Error Banner */}
+                {/* Error Banner with Conflict Resolver */}
                 {errorMessage && (
-                    <div className="p-3.5 rounded-2xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 backdrop-blur-xl shadow-lg animate-in fade-in slide-in-from-top-2">
-                        <AlertCircle className="w-5 h-5 shrink-0 text-red-400 mt-0.5" />
-                        <p className="text-xs text-red-300 leading-relaxed">{errorMessage}</p>
+                    <div className="p-4 rounded-2xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs backdrop-blur-xl shadow-lg animate-in fade-in slide-in-from-top-2 space-y-3">
+                        <div className="flex items-start gap-2.5">
+                            <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
+                            <div className="space-y-1 flex-1">
+                                <p className="font-bold text-rose-300">Registration Blocked</p>
+                                <p className="text-xs text-rose-200/90 leading-relaxed">{errorMessage}</p>
+                            </div>
+                        </div>
+
+                        {/* If duplicate number conflict, show instant contact actions */}
+                        {isConflictError && (
+                            <div className="pt-2 border-t border-rose-500/25 space-y-2">
+                                <p className="text-[11px] text-white/80 font-medium">
+                                    Is this your genuine card number? Contact admin to resolve the clash:
+                                </p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleWhatsAppConflict}
+                                        className="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm"
+                                    >
+                                        <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                        <span>WhatsApp Admin</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleEmailConflict}
+                                        className="py-2 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/90 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm"
+                                    >
+                                        <Mail className="w-3.5 h-3.5 text-cyan-300" />
+                                        <span>Email Warden</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
 
                     {/* SECTION 1: Personal Details */}
-                    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden">
+                    <div className="rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden bg-white/[0.04] backdrop-blur-xl">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <User className="w-4 h-4 text-[#2DD4BF]" />
@@ -307,7 +374,7 @@ export default function OnboardingPage() {
                     </div>
 
                     {/* SECTION 2: WhatsApp Contact */}
-                    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden">
+                    <div className="rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/15 shadow-xl relative overflow-hidden bg-white/[0.04] backdrop-blur-xl">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <Phone className="w-4 h-4 text-[#2DD4BF]" />
@@ -333,7 +400,7 @@ export default function OnboardingPage() {
                     </div>
 
                     {/* SECTION 3: Laundry Number & Cycle */}
-                    <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4 border border-white/15 shadow-xl relative overflow-hidden">
+                    <div className="rounded-3xl p-5 sm:p-6 space-y-4 border border-white/15 shadow-xl relative overflow-hidden bg-white/[0.04] backdrop-blur-xl">
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
                         <div className="flex items-center gap-2 pb-1 border-b border-white/10">
                             <Hash className="w-4 h-4 text-[#2DD4BF]" />
@@ -388,7 +455,7 @@ export default function OnboardingPage() {
                     <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center gap-2.5 shadow-sm">
                         <BellRing className="w-4 h-4 text-amber-500 shrink-0" />
                         <span className="leading-relaxed text-amber-200/90">
-                            You will automatically receive a lockscreen notification at <strong className="text-amber-300">2:00 PM</strong> on your cycle days.
+                            You will automatically receive reminders at <strong className="text-amber-300">2:00 PM</strong> on your cycle days.
                         </span>
                     </div>
 
@@ -421,10 +488,20 @@ export default function OnboardingPage() {
                 </form>
             </main>
 
-            {/* Footer */}
-            <footer className="relative z-20 max-w-md w-full mx-auto text-center pt-2 pb-1 text-[11px] text-[#94A3B8]/80">
-                <div className="flex items-center justify-center gap-1.5 text-xs">
-                    <ShieldCheck className="w-4 h-4 text-[#2DD4BF]" />
+            {/* Footer with Contact Support Pill */}
+            <footer className="relative z-20 max-w-md w-full mx-auto text-center pt-2 pb-2 space-y-2 text-[11px] text-[#94A3B8]/80">
+                <div className="flex items-center justify-center gap-3">
+                    <button
+                        type="button"
+                        onClick={handleWhatsAppConflict}
+                        className="inline-flex items-center gap-1.5 text-xs text-[#2DD4BF] hover:text-white transition cursor-pointer"
+                    >
+                        <HelpCircle className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                        <span>Having trouble onboarding? Contact Admin</span>
+                    </button>
+                </div>
+                <div className="flex items-center justify-center gap-1.5 text-xs text-white/40">
+                    <ShieldCheck className="w-4 h-4 text-[#2DD4BF]/70" />
                     <span>Built for JIIT Hostellers</span>
                 </div>
             </footer>
