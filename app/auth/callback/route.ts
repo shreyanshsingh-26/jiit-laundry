@@ -10,12 +10,12 @@ export async function GET(request: Request) {
   const errorParam = requestUrl.searchParams.get('error');
   const errorDescription = requestUrl.searchParams.get('error_description');
 
-  // Read the actual browser host (e.g. 10.253.63.111:3000) instead of internal 0.0.0.0
+  // Read the actual browser host (e.g. 172.16.96.250:3001) instead of internal 0.0.0.0
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || requestUrl.host;
   const protocol = request.headers.get('x-forwarded-proto') || (request.url.startsWith('https') ? 'https' : 'http');
   const origin = `${protocol}://${host}`;
 
-  // If Supabase blocked the non-college email via our SQL trigger
+  // If Supabase blocked non-college email via SQL trigger
   if (errorParam || errorDescription) {
     console.warn('OAuth blocked by database trigger:', errorDescription || errorParam);
     return NextResponse.redirect(`${origin}/login?error=domain_restricted`);
@@ -54,32 +54,23 @@ export async function GET(request: Request) {
         .eq('id', user.id)
         .maybeSingle();
 
-      // Admin handling: Whitelisted admins bypass student onboarding and jump directly to /admin
+      // 3. Admin handling: Route to /admin/onboarding if first time, else /admin/dashboard
       if (isAdminWhitelisted) {
         if (!profile) {
-          await supabase.from('profiles').insert({
-            id: user.id,
-            full_name: user.user_metadata?.full_name || 'Admin',
-            email: email,
-            whatsapp_number: '0000000000',
-            role: 'admin',
-          });
-        } else if (profile.role !== 'admin') {
+          return NextResponse.redirect(`${origin}/admin/onboarding`);
+        }
+        if (profile.role !== 'admin') {
           await supabase.from('profiles').update({ role: 'admin' }).eq('id', user.id);
         }
         return NextResponse.redirect(`${origin}/admin/dashboard`);
       }
 
-      // 3. New student -> redirect to Onboarding Form
+      // 4. New student -> redirect to Onboarding Form
       if (!profile) {
         return NextResponse.redirect(`${origin}/onboarding`);
       }
 
-      // 4. Returning user
-      if (profile.role === 'admin') {
-        return NextResponse.redirect(`${origin}/admin/dashboard`);
-      }
-
+      // 5. Returning student user
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
