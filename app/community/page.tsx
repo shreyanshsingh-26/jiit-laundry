@@ -78,6 +78,13 @@ function formatWhatsAppUrl(number: string, studentName: string): string {
     return `https://wa.me/${clean}?text=${text}`;
 }
 
+const TABS = [
+    { name: 'Records', href: '/record', icon: FileText },
+    { name: 'Lost/Found', href: '/lost-found', icon: Search },
+    { name: 'Community', href: '/community', icon: MessageSquare },
+    { name: 'Profile', href: '/profile', icon: User },
+];
+
 export default function CommunityDirectoryPage() {
     const router = useRouter();
     const supabase = createClient();
@@ -92,9 +99,11 @@ export default function CommunityDirectoryPage() {
     useEffect(() => {
         async function fetchDirectory() {
             try {
+                // Filter out admin users so only genuine students show
                 const { data: profs, error: profErr } = await supabase
                     .from('profiles')
-                    .select('*');
+                    .select('*')
+                    .neq('role', 'admin');
                 if (profErr) throw profErr;
 
                 const { data: assigns, error: assignErr } = await supabase
@@ -144,7 +153,6 @@ export default function CommunityDirectoryPage() {
         }
     };
 
-    // Plain computed values — no useMemo (React Compiler handles this)
     const query = searchQuery.trim().toLowerCase();
 
     const filteredMembers = members.filter((m) => {
@@ -259,6 +267,10 @@ export default function CommunityDirectoryPage() {
             </div>
         );
     }
+
+    // Active tab in Community is index 2
+    const activeIndex = 2;
+    const centerPercent = activeIndex * 25 + 12.5; // 62.5%
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
@@ -453,27 +465,117 @@ export default function CommunityDirectoryPage() {
                 )}
             </main>
 
-            {/* BOTTOM NAVBAR */}
-            <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-sm">
-                <div className="rounded-full p-2 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-2xl flex items-center justify-around bg-white/[0.06]">
-                    <button onClick={() => router.push('/record')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <FileText className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Records</span>
-                    </button>
-                    <button onClick={() => router.push('/lost-found')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <Search className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Lost/Found</span>
-                    </button>
-                    <button onClick={() => router.push('/community')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/40 shadow-[0_0_15px_rgba(99,102,241,0.3)] cursor-pointer">
-                        <MessageSquare className="w-4 h-4" />
-                        <span className="text-[10px] font-bold">Community</span>
-                    </button>
-                    <button onClick={() => router.push('/profile')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <User className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Profile</span>
-                    </button>
+            {/* ====== CURVED NOTCH ACTIVE PILL BOTTOM NAVBAR ====== */}
+            <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none pb-[calc(env(safe-area-inset-bottom,0px)+12px)] px-4 flex justify-center">
+                <div className="relative w-full max-w-sm pointer-events-auto select-none">
+
+                    {/* 1. FLOATING ACTIVE CIRCLE (Neon Lime/Yellow) */}
+                    <div
+                        className="absolute -top-5 w-13 h-13 rounded-full transition-all duration-300 ease-out z-20 flex items-center justify-center -translate-x-1/2"
+                        style={{
+                            left: `${centerPercent}%`,
+                            background: 'linear-gradient(135deg, #d9f99d 0%, #a3e635 100%)',
+                            boxShadow: '0 0 24px rgba(163, 230, 53, 0.7), 0 4px 14px rgba(0,0,0,0.6)',
+                        }}
+                    >
+                        <MessageSquare className="w-5 h-5 text-black stroke-[2.8]" />
+                    </div>
+
+                    {/* 2. SVG CURVED SCOOP NOTCH FRAME */}
+                    <div className="relative w-full h-[62px] filter drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
+                        <svg
+                            className="w-full h-full"
+                            viewBox="0 0 400 64"
+                            preserveAspectRatio="none"
+                            fill="none"
+                        >
+                            <defs>
+                                <linearGradient id="navBorderGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
+                                    <stop offset="62.5%" stopColor="rgba(163,230,53,0.4)" />
+                                    <stop offset="100%" stopColor="rgba(255,255,255,0.18)" />
+                                </linearGradient>
+                                <linearGradient id="navBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stopColor="#141120" />
+                                    <stop offset="100%" stopColor="#08070E" />
+                                </linearGradient>
+                            </defs>
+
+                            {/* Center cx = activeIndex * 100 + 50 = 250 for Community */}
+                            <path
+                                d={`
+                                    M 24 0
+                                    L 204 0
+                                    Q 214 0 218 8
+                                    Q 228 32 250 32
+                                    Q 272 32 282 8
+                                    Q 286 0 296 0
+                                    L 376 0
+                                    Q 400 0 400 24
+                                    L 400 44
+                                    Q 400 64 376 64
+                                    L 24 64
+                                    Q 0 64 0 44
+                                    L 0 24
+                                    Q 0 0 24 0
+                                    Z
+                                `}
+                                fill="url(#navBgGrad)"
+                            />
+                            <path
+                                d={`
+                                    M 24 0
+                                    L 204 0
+                                    Q 214 0 218 8
+                                    Q 228 32 250 32
+                                    Q 272 32 282 8
+                                    Q 286 0 296 0
+                                    L 376 0
+                                    Q 400 0 400 24
+                                    L 400 44
+                                    Q 400 64 376 64
+                                    L 24 64
+                                    Q 0 64 0 44
+                                    L 0 24
+                                    Q 0 0 24 0
+                                    Z
+                                `}
+                                fill="none"
+                                stroke="url(#navBorderGrad)"
+                                strokeWidth="1.5"
+                            />
+                        </svg>
+
+                        {/* 3. ICONS & LABELS ROW */}
+                        <div className="absolute inset-0 grid grid-cols-4 items-center z-10 px-1">
+                            {TABS.map((tab, idx) => {
+                                const isActive = idx === activeIndex;
+                                const Icon = tab.icon;
+
+                                return (
+                                    <button
+                                        key={tab.name}
+                                        type="button"
+                                        onClick={() => router.push(tab.href)}
+                                        className="relative flex flex-col items-center justify-end h-full pb-2.5 outline-none cursor-pointer group select-none"
+                                    >
+                                        {isActive ? (
+                                            <span className="text-[10px] font-extrabold text-[#ccff00] tracking-wide animate-in fade-in duration-200">
+                                                {tab.name}
+                                            </span>
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-1 transition-transform group-active:scale-95 text-white/40 hover:text-white/80">
+                                                <Icon className="w-5 h-5 transition-colors" />
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
                 </div>
-            </nav>
+            </div>
         </div>
     );
 }

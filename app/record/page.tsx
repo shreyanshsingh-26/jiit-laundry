@@ -56,7 +56,6 @@ interface LaundrySlip {
     created_at: string;
 }
 
-
 interface LaundryAssignment {
     id?: string;
     laundry_number: string;
@@ -65,6 +64,13 @@ interface LaundryAssignment {
     status: string;
     card_image_url?: string | null;
 }
+
+const TABS = [
+    { name: 'Records', href: '/record', icon: FileText },
+    { name: 'Lost/Found', href: '/lost-found', icon: Search },
+    { name: 'Community', href: '/community', icon: MessageSquare },
+    { name: 'Profile', href: '/profile', icon: User },
+];
 
 async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob> {
     return new Promise((resolve, reject) => {
@@ -144,7 +150,6 @@ export default function RecordPage() {
                     .order('created_at', { ascending: false });
                 if (slipsData) setSlips(slipsData);
 
-                // ❌ Currently:
                 const todayIso = new Date().toISOString();
                 const { data: annData } = await supabase
                     .from('announcements')
@@ -153,11 +158,9 @@ export default function RecordPage() {
 
                 if (annData) {
                     const sorted = [...annData].sort((a, b) => {
-                        // 1. All Urgent notices come first
                         if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
                             return a.is_urgent ? -1 : 1;
                         }
-                        // 2. Newest first within each group
                         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
                     });
                     setAnnouncements(sorted);
@@ -188,7 +191,7 @@ export default function RecordPage() {
     const openMinutes = 16 * 60;       // 4:00 PM (960m)
     const closeMinutes = 18 * 60 + 30; // 6:30 PM (1110m)
 
-    // Pure real-time production logic
+    // Real-time slot logic
     const isCounterOpen = isTodayCycleDay && currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
     const isBeforeOpen = isTodayCycleDay && currentMinutes < openMinutes;
     const isAfterClose = isTodayCycleDay && currentMinutes > closeMinutes;
@@ -212,7 +215,6 @@ export default function RecordPage() {
     const closingMins = rawRemaining % 60;
     const closingCountdownText = closingHrs > 0 ? `${closingHrs}h ${closingMins}m left` : `${closingMins}m left`;
 
-    // 🌟 4-Side Glowing Razor Line Colors (Fades gracefully toward corners)
     const glowViaColor = isAfterClose
         ? 'via-red-400'
         : isBeforeOpen
@@ -251,7 +253,7 @@ export default function RecordPage() {
 
     const handleUpvote = async (ann: Announcement) => {
         if (!userId) return;
-        if (ann.created_by === userId) return; // 🚫 Block self-upvote
+        if (ann.created_by === userId) return;
         const alreadyUpvoted = ann.upvoters?.includes(userId);
         const newUpvoters = alreadyUpvoted
             ? (ann.upvoters || []).filter((id) => id !== userId)
@@ -279,14 +281,13 @@ export default function RecordPage() {
 
             const { data: urlData } = supabase.storage.from('laundry-cards').getPublicUrl(fileName);
 
-            // Save to database
             const { error: dbErr } = await supabase
                 .from('laundry_assignments')
                 .update({ card_image_url: urlData.publicUrl })
                 .eq('user_id', userId)
                 .eq('status', 'active');
 
-            if (dbErr) throw dbErr; // Catches any database or permission errors
+            if (dbErr) throw dbErr;
 
             setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
         } catch (err: unknown) {
@@ -397,6 +398,10 @@ export default function RecordPage() {
         );
     }
 
+    // Records is activeIndex = 0 (1st Tab)
+    const activeIndex = 0;
+    const centerPercent = activeIndex * 25 + 12.5; // 12.5%
+
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between pb-28 p-4 sm:p-6 relative overflow-x-hidden">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[340px] sm:w-[500px] h-[350px] bg-gradient-to-b from-[#2DD4BF]/12 via-[#0D9488]/5 to-transparent rounded-full blur-[100px] pointer-events-none z-0" />
@@ -432,9 +437,7 @@ export default function RecordPage() {
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
 
-                {/* ====================================================================== */}
-                {/* 1. LIVE STATUS HERO CARD WITH 4-SIDE RAZOR NEON GLOW LINES             */}
-                {/* ====================================================================== */}
+                {/* 1. LIVE STATUS HERO CARD WITH 4-SIDE RAZOR NEON GLOW LINES */}
                 <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
                     ${isAfterClose
                         ? 'border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.22)]'
@@ -447,20 +450,16 @@ export default function RecordPage() {
                                 : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
                     }`}>
 
-                    {/* ── 🌟 4-SIDE NEON GLOW LINES ── */}
-                    {/* Top Edge: Razor Line + Diffused Halo */}
+                    {/* 4-SIDE NEON GLOW LINES */}
                     <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
-                    {/* Bottom Edge: Razor Line + Diffused Halo */}
                     <div className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute bottom-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
-                    {/* Left Edge: Razor Line + Diffused Halo */}
                     <div className={`absolute top-0 bottom-0 left-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 bottom-0 left-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
-                    {/* Right Edge: Razor Line + Diffused Halo */}
                     <div className={`absolute top-0 bottom-0 right-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 bottom-0 right-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
@@ -493,7 +492,6 @@ export default function RecordPage() {
                                     Drop off your clothes before <strong className="text-white">6:30 PM</strong> today.
                                 </p>
 
-                                {/* Progress Bar: Inverted to Yellow -> Red when closing soon */}
                                 <div className="pt-1">
                                     <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
                                         <div
@@ -512,7 +510,6 @@ export default function RecordPage() {
                                     </div>
                                 </div>
 
-                                {/* ⚡ Compact 1-Line Hurry Up Alert */}
                                 {isClosingSoon && (
                                     <div className="mt-1 px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-between text-xs animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.25)]">
                                         <div className="flex items-center gap-1.5">
@@ -527,7 +524,7 @@ export default function RecordPage() {
                             </>
                         )}
 
-                        {/* 2. BEFORE 4:00 PM (COMPACT INLINE TIMER WITH CYAN GLOW) */}
+                        {/* 2. BEFORE 4:00 PM */}
                         {isBeforeOpen && (
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -537,13 +534,11 @@ export default function RecordPage() {
                                     Counter opens 4:00 PM – 6:30 PM. Drop off your laundry today!
                                 </p>
 
-                                {/* Compact inline timer row */}
                                 <div className="mt-1 px-3.5 py-2 rounded-2xl bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-between shadow-[0_0_15px_rgba(34,211,238,0.18)]">
                                     <span className="text-[11px] font-mono text-cyan-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
                                         <span>⏱</span> Laundry opens in :
                                     </span>
 
-                                    {/* Small Glowing Digit Tiles */}
                                     <div className="flex items-center gap-1.5">
                                         <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
                                             <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
@@ -565,7 +560,7 @@ export default function RecordPage() {
                             </>
                         )}
 
-                        {/* 3. CLOSED FOR TODAY (RED NEON GLOW) */}
+                        {/* 3. CLOSED FOR TODAY */}
                         {isAfterClose && (
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -843,23 +838,117 @@ export default function RecordPage() {
                 </div>
             </main>
 
-            {/* ====== NAVBAR ====== */}
-            <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-sm">
-                <div className="glass-panel rounded-full p-2 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-2xl flex items-center justify-around">
-                    <button onClick={() => router.push('/record')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full bg-teal-500/20 text-[#2DD4BF] border border-[#2DD4BF]/40 shadow-[0_0_15px_rgba(45,212,191,0.3)] cursor-pointer">
-                        <FileText className="w-4 h-4" /><span className="text-[10px] font-bold">Records</span>
-                    </button>
-                    <button onClick={() => router.push('/lost-found')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <Search className="w-4 h-4" /><span className="text-[10px] font-medium">Lost/Found</span>
-                    </button>
-                    <button onClick={() => router.push('/community')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <MessageSquare className="w-4 h-4" /><span className="text-[10px] font-medium">Community</span>
-                    </button>
-                    <button onClick={() => router.push('/profile')} className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer">
-                        <User className="w-4 h-4" /><span className="text-[10px] font-medium">Profile</span>
-                    </button>
+            {/* ====== CURVED NOTCH ACTIVE PILL BOTTOM NAVBAR ====== */}
+            <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none pb-[calc(env(safe-area-inset-bottom,0px)+12px)] px-4 flex justify-center">
+                <div className="relative w-full max-w-sm pointer-events-auto select-none">
+
+                    {/* 1. FLOATING ACTIVE CIRCLE (Records - 1st Tab) */}
+                    <div
+                        className="absolute -top-5 w-13 h-13 rounded-full transition-all duration-300 ease-out z-20 flex items-center justify-center -translate-x-1/2"
+                        style={{
+                            left: `${centerPercent}%`,
+                            background: 'linear-gradient(135deg, #d9f99d 0%, #a3e635 100%)',
+                            boxShadow: '0 0 24px rgba(163, 230, 53, 0.7), 0 4px 14px rgba(0,0,0,0.6)',
+                        }}
+                    >
+                        <FileText className="w-5 h-5 text-black stroke-[2.8]" />
+                    </div>
+
+                    {/* 2. SVG CURVED SCOOP NOTCH FRAME */}
+                    <div className="relative w-full h-[62px] filter drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
+                        <svg
+                            className="w-full h-full"
+                            viewBox="0 0 400 64"
+                            preserveAspectRatio="none"
+                            fill="none"
+                        >
+                            <defs>
+                                <linearGradient id="navBorderGradRecords" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
+                                    <stop offset="12.5%" stopColor="rgba(163,230,53,0.4)" />
+                                    <stop offset="100%" stopColor="rgba(255,255,255,0.18)" />
+                                </linearGradient>
+                                <linearGradient id="navBgGradRecords" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stopColor="#141120" />
+                                    <stop offset="100%" stopColor="#08070E" />
+                                </linearGradient>
+                            </defs>
+
+                            {/* Center cx = activeIndex * 100 + 50 = 50 for Records */}
+                            <path
+                                d={`
+                                    M 24 0
+                                    L 4 0
+                                    Q 14 0 18 8
+                                    Q 28 32 50 32
+                                    Q 72 32 82 8
+                                    Q 86 0 96 0
+                                    L 376 0
+                                    Q 400 0 400 24
+                                    L 400 44
+                                    Q 400 64 376 64
+                                    L 24 64
+                                    Q 0 64 0 44
+                                    L 0 24
+                                    Q 0 0 24 0
+                                    Z
+                                `}
+                                fill="url(#navBgGradRecords)"
+                            />
+                            <path
+                                d={`
+                                    M 24 0
+                                    L 4 0
+                                    Q 14 0 18 8
+                                    Q 28 32 50 32
+                                    Q 72 32 82 8
+                                    Q 86 0 96 0
+                                    L 376 0
+                                    Q 400 0 400 24
+                                    L 400 44
+                                    Q 400 64 376 64
+                                    L 24 64
+                                    Q 0 64 0 44
+                                    L 0 24
+                                    Q 0 0 24 0
+                                    Z
+                                `}
+                                fill="none"
+                                stroke="url(#navBorderGradRecords)"
+                                strokeWidth="1.5"
+                            />
+                        </svg>
+
+                        {/* 3. ICONS & LABELS ROW */}
+                        <div className="absolute inset-0 grid grid-cols-4 items-center z-10 px-1">
+                            {TABS.map((tab, idx) => {
+                                const isActive = idx === activeIndex;
+                                const Icon = tab.icon;
+
+                                return (
+                                    <button
+                                        key={tab.name}
+                                        type="button"
+                                        onClick={() => router.push(tab.href)}
+                                        className="relative flex flex-col items-center justify-end h-full pb-2.5 outline-none cursor-pointer group select-none"
+                                    >
+                                        {isActive ? (
+                                            <span className="text-[10px] font-extrabold text-[#ccff00] tracking-wide animate-in fade-in duration-200">
+                                                {tab.name}
+                                            </span>
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-1 transition-transform group-active:scale-95 text-white/40 hover:text-white/80">
+                                                <Icon className="w-5 h-5 transition-colors" />
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
                 </div>
-            </nav>
+            </div>
 
             {/* ====== MODALS ====== */}
             {slipToDelete && (
@@ -928,7 +1017,7 @@ export default function RecordPage() {
                         </div>
                         <div className="flex items-center gap-2">
                             <a href="/laundry-slip-format.pdf" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-xl glass-panel text-[11px] font-semibold text-white/80 hover:text-white flex items-center gap-1">
-                                <ExternalLink className="w-3 h-3 text-[#2DD4BF]" /><span>New Tab</span>
+                                <ExternalLink className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>New Tab</span>
                             </a>
                             <button onClick={() => setShowPdfPreview(false)} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
                         </div>
