@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
     User,
@@ -19,8 +20,6 @@ import {
     Share2,
     ZoomIn,
     Loader2,
-    MessageSquare,
-    Search,
     ExternalLink,
     X,
     CreditCard,
@@ -64,13 +63,6 @@ interface LaundryAssignment {
     status: string;
     card_image_url?: string | null;
 }
-
-const TABS = [
-    { name: 'Records', href: '/record', icon: FileText },
-    { name: 'Lost/Found', href: '/lost-found', icon: Search },
-    { name: 'Community', href: '/community', icon: MessageSquare },
-    { name: 'Profile', href: '/profile', icon: User },
-];
 
 async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob> {
     return new Promise((resolve, reject) => {
@@ -397,10 +389,6 @@ export default function RecordPage() {
             </div>
         );
     }
-
-    // Records is activeIndex = 0 (1st Tab)
-    const activeIndex = 0;
-    const centerPercent = activeIndex * 25 + 12.5; // 12.5%
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between pb-28 p-4 sm:p-6 relative overflow-x-hidden">
@@ -838,117 +826,7 @@ export default function RecordPage() {
                 </div>
             </main>
 
-            {/* ====== CURVED NOTCH ACTIVE PILL BOTTOM NAVBAR ====== */}
-            <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none pb-[calc(env(safe-area-inset-bottom,0px)+12px)] px-4 flex justify-center">
-                <div className="relative w-full max-w-sm pointer-events-auto select-none">
-
-                    {/* 1. FLOATING ACTIVE CIRCLE (Records - 1st Tab) */}
-                    <div
-                        className="absolute -top-5 w-13 h-13 rounded-full transition-all duration-300 ease-out z-20 flex items-center justify-center -translate-x-1/2"
-                        style={{
-                            left: `${centerPercent}%`,
-                            background: 'linear-gradient(135deg, #d9f99d 0%, #a3e635 100%)',
-                            boxShadow: '0 0 24px rgba(163, 230, 53, 0.7), 0 4px 14px rgba(0,0,0,0.6)',
-                        }}
-                    >
-                        <FileText className="w-5 h-5 text-black stroke-[2.8]" />
-                    </div>
-
-                    {/* 2. SVG CURVED SCOOP NOTCH FRAME */}
-                    <div className="relative w-full h-[62px] filter drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
-                        <svg
-                            className="w-full h-full"
-                            viewBox="0 0 400 64"
-                            preserveAspectRatio="none"
-                            fill="none"
-                        >
-                            <defs>
-                                <linearGradient id="navBorderGradRecords" x1="0%" y1="0%" x2="100%" y2="0%">
-                                    <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
-                                    <stop offset="12.5%" stopColor="rgba(163,230,53,0.4)" />
-                                    <stop offset="100%" stopColor="rgba(255,255,255,0.18)" />
-                                </linearGradient>
-                                <linearGradient id="navBgGradRecords" x1="0%" y1="0%" x2="0%" y2="100%">
-                                    <stop offset="0%" stopColor="#141120" />
-                                    <stop offset="100%" stopColor="#08070E" />
-                                </linearGradient>
-                            </defs>
-
-                            {/* Center cx = activeIndex * 100 + 50 = 50 for Records */}
-                            <path
-                                d={`
-                                    M 24 0
-                                    L 4 0
-                                    Q 14 0 18 8
-                                    Q 28 32 50 32
-                                    Q 72 32 82 8
-                                    Q 86 0 96 0
-                                    L 376 0
-                                    Q 400 0 400 24
-                                    L 400 44
-                                    Q 400 64 376 64
-                                    L 24 64
-                                    Q 0 64 0 44
-                                    L 0 24
-                                    Q 0 0 24 0
-                                    Z
-                                `}
-                                fill="url(#navBgGradRecords)"
-                            />
-                            <path
-                                d={`
-                                    M 24 0
-                                    L 4 0
-                                    Q 14 0 18 8
-                                    Q 28 32 50 32
-                                    Q 72 32 82 8
-                                    Q 86 0 96 0
-                                    L 376 0
-                                    Q 400 0 400 24
-                                    L 400 44
-                                    Q 400 64 376 64
-                                    L 24 64
-                                    Q 0 64 0 44
-                                    L 0 24
-                                    Q 0 0 24 0
-                                    Z
-                                `}
-                                fill="none"
-                                stroke="url(#navBorderGradRecords)"
-                                strokeWidth="1.5"
-                            />
-                        </svg>
-
-                        {/* 3. ICONS & LABELS ROW */}
-                        <div className="absolute inset-0 grid grid-cols-4 items-center z-10 px-1">
-                            {TABS.map((tab, idx) => {
-                                const isActive = idx === activeIndex;
-                                const Icon = tab.icon;
-
-                                return (
-                                    <button
-                                        key={tab.name}
-                                        type="button"
-                                        onClick={() => router.push(tab.href)}
-                                        className="relative flex flex-col items-center justify-end h-full pb-2.5 outline-none cursor-pointer group select-none"
-                                    >
-                                        {isActive ? (
-                                            <span className="text-[10px] font-extrabold text-[#ccff00] tracking-wide animate-in fade-in duration-200">
-                                                {tab.name}
-                                            </span>
-                                        ) : (
-                                            <div className="flex flex-col items-center gap-1 transition-transform group-active:scale-95 text-white/40 hover:text-white/80">
-                                                <Icon className="w-5 h-5 transition-colors" />
-                                            </div>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                </div>
-            </div>
+            <StudentNavbar activeTab="record" />
 
             {/* ====== MODALS ====== */}
             {slipToDelete && (

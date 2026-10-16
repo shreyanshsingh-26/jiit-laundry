@@ -4,12 +4,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
     User,
-    FileText,
     Search,
-    MessageSquare,
     AlertTriangle,
     Plus,
     Share2,
@@ -313,8 +312,7 @@ export default function LostFoundPage() {
                         </div>
                     </button>
 
-                    {/* Post Item Button — Emerald & Cyan Glass */}
-                                        {/* Post Item Button — Matching Cyan Glass */}
+                    {/* Post Item Button — Matching Cyan Glass */}
                     <button
                         onClick={() => router.push('/lost-found/create')}
                         className="py-3 px-3.5 rounded-2xl border border-cyan-500/30 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm"
@@ -426,53 +424,23 @@ export default function LostFoundPage() {
                 )}
             </main>
 
-       <div className="fixed bottom-24 right-5 z-40 pointer-events-none">
-    <button
-        onClick={() => router.push('/lost-found/create')}
-        className="pointer-events-auto px-4 py-2.5 rounded-full border border-cyan-300/60 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-[0_0_22px_rgba(6,182,212,0.5),0_6px_20px_rgba(0,0,0,0.5)] active:scale-95 transition cursor-pointer"
-        style={{
-            background: 'linear-gradient(135deg, #22d3ee 0%, #0284c7 100%)',
-            backdropFilter: 'blur(16px)',
-        }}
-    >
-        <Plus className="w-4 h-4 text-black stroke-[3]" />
-        <span>Create</span>
-    </button>
-</div>
+            {/* ====== FLOATING CREATE BUTTON ====== */}
+            <div className="fixed bottom-24 right-5 z-40 pointer-events-none">
+                <button
+                    onClick={() => router.push('/lost-found/create')}
+                    className="pointer-events-auto px-4 py-2.5 rounded-full border border-cyan-300/60 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-[0_0_22px_rgba(6,182,212,0.5),0_6px_20px_rgba(0,0,0,0.5)] active:scale-95 transition cursor-pointer"
+                    style={{
+                        background: 'linear-gradient(135deg, #22d3ee 0%, #0284c7 100%)',
+                        backdropFilter: 'blur(16px)',
+                    }}
+                >
+                    <Plus className="w-4 h-4 text-black stroke-[3]" />
+                    <span>Create</span>
+                </button>
+            </div>
 
-            {/* ====== BOTTOM NAVBAR ====== */}
-            <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-sm">
-                <div className="rounded-full p-2 border border-white/20 shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-2xl flex items-center justify-around bg-white/[0.06]">
-                    <button
-                        onClick={() => router.push('/record')}
-                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer"
-                    >
-                        <FileText className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Records</span>
-                    </button>
-                    <button
-                        onClick={() => router.push('/lost-found')}
-                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-[0_0_15px_rgba(6,182,212,0.3)] cursor-pointer"
-                    >
-                        <Search className="w-4 h-4" />
-                        <span className="text-[10px] font-bold">Lost/Found</span>
-                    </button>
-                    <button
-                        onClick={() => router.push('/community')}
-                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer"
-                    >
-                        <MessageSquare className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Community</span>
-                    </button>
-                    <button
-                        onClick={() => router.push('/profile')}
-                        className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-white/50 hover:text-white transition cursor-pointer"
-                    >
-                        <User className="w-4 h-4" />
-                        <span className="text-[10px] font-medium">Profile</span>
-                    </button>
-                </div>
-            </nav>
+            {/* ====== ULTRA-PREMIUM FLOATING NAVBAR ====== */}
+            <StudentNavbar activeTab="lost-found" />
 
             {/* ====== FULL SCREEN IMAGE ZOOM MODAL ====== */}
             {zoomImage && (
