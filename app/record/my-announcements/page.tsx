@@ -1,8 +1,10 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     ArrowLeft,
     Zap,
@@ -14,7 +16,9 @@ import {
     X,
     ShieldAlert,
     CheckCircle2,
-    AlertTriangle
+    ThumbsUp,
+    Radio,
+    Calendar,
 } from 'lucide-react';
 
 interface Announcement {
@@ -29,13 +33,16 @@ interface Announcement {
     expires_at: string;
 }
 
+type TabMode = 'active' | 'past';
+
 export default function MyAnnouncementsPage() {
     const router = useRouter();
     const supabase = createClient();
 
     const [loading, setLoading] = useState(true);
-    const [userId, setUserId] = useState<string | null>(null);
     const [notices, setNotices] = useState<Announcement[]>([]);
+    const [tab, setTab] = useState<TabMode>('active');
+    const [now] = useState(() => Date.now());
 
     // 🗑️ Delete Confirmation Modal State
     const [noticeToDelete, setNoticeToDelete] = useState<Announcement | null>(null);
@@ -49,31 +56,49 @@ export default function MyAnnouncementsPage() {
     const [savingEdit, setSavingEdit] = useState(false);
 
     useEffect(() => {
+        let isMounted = true;
+
         async function loadMyNotices() {
             try {
-                const { data: { user } } = await supabase.auth.getUser();
+                const {
+                    data: { user },
+                } = await supabase.auth.getUser();
                 if (!user) {
                     router.replace('/login');
                     return;
                 }
-                setUserId(user.id);
 
-                const { data } = await supabase
+                const { data, error } = await supabase
                     .from('announcements')
                     .select('*')
                     .eq('created_by', user.id)
                     .order('created_at', { ascending: false });
 
-                if (data) setNotices(data);
-            } catch (err) {
-                console.error('Error fetching my notices:', err);
+                if (error) {
+                    console.error('Error fetching notices:', error.message);
+                    return;
+                }
+
+                if (data && isMounted) setNotices(data as Announcement[]);
+            } catch (err: unknown) {
+                const message = err instanceof Error ? err.message : 'Unknown error';
+                console.error('Error fetching my notices:', message);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         }
 
-        loadMyNotices();
+        void loadMyNotices();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
+
+    // Split notices by active vs expired
+    const activeNotices = notices.filter((n) => new Date(n.expires_at).getTime() > now);
+    const pastNotices = notices.filter((n) => new Date(n.expires_at).getTime() <= now);
+    const totalUpvotes = notices.reduce((acc, n) => acc + (n.upvotes_count || 0), 0);
 
     // Open Edit Modal
     const handleOpenEdit = (ann: Announcement) => {
@@ -109,9 +134,10 @@ export default function MyAnnouncementsPage() {
                 )
             );
             setNoticeToEdit(null);
-        } catch (err: any) {
-            console.error('Failed to update announcement:', err);
-            alert(err.message || 'Could not update announcement.');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Could not update announcement.';
+            console.error('Failed to update announcement:', message);
+            alert(message);
         } finally {
             setSavingEdit(false);
         }
@@ -133,9 +159,10 @@ export default function MyAnnouncementsPage() {
             // Remove locally
             setNotices((prev) => prev.filter((item) => item.id !== noticeToDelete.id));
             setNoticeToDelete(null);
-        } catch (err: any) {
-            console.error('Failed to delete announcement:', err);
-            alert(err.message || 'Failed to delete announcement.');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Failed to delete announcement.';
+            console.error('Failed to delete announcement:', message);
+            alert(message);
         } finally {
             setDeleting(false);
         }
@@ -150,10 +177,15 @@ export default function MyAnnouncementsPage() {
         );
     }
 
+    const currentList = tab === 'active' ? activeNotices : pastNotices;
+
     return (
-        <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] p-4 sm:p-6 relative overflow-x-hidden pb-16">
+        <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] p-4 sm:p-6 relative overflow-x-hidden pb-28">
+            {/* Ambient Background Aura */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[340px] sm:w-[500px] h-[300px] bg-amber-500/10 rounded-full blur-[100px] pointer-events-none z-0" />
+
             <div className="max-w-md w-full mx-auto space-y-4 relative z-10">
-                {/* Header */}
+                {/* ── HEADER ── */}
                 <header className="flex items-center justify-between pb-2 border-b border-white/10">
                     <button
                         onClick={() => router.push('/record')}
@@ -177,79 +209,142 @@ export default function MyAnnouncementsPage() {
                     </button>
                 </header>
 
-                {/* Notices List */}
-                {notices.length === 0 ? (
-                    <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center space-y-3 mt-6">
+                {/* ── TOP STATS RIBBON ── */}
+                <div className="grid grid-cols-3 gap-2">
+                    <div className="p-3 rounded-2xl glass-panel border border-white/10 text-center space-y-0.5">
+                        <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Total</span>
+                        <p className="text-lg font-black text-white font-mono">{notices.length}</p>
+                    </div>
+
+                    <div className="p-3 rounded-2xl glass-panel border border-teal-500/30 text-center space-y-0.5 bg-teal-500/[0.04]">
+                        <span className="text-[10px] text-[#2DD4BF] font-mono uppercase">Verified</span>
+                        <p className="text-lg font-black text-[#2DD4BF] font-mono flex items-center justify-center gap-1">
+                            <ThumbsUp className="w-3.5 h-3.5" />
+                            <span>{totalUpvotes}</span>
+                        </p>
+                    </div>
+
+                    <div className="p-3 rounded-2xl glass-panel border border-amber-500/30 text-center space-y-0.5 bg-amber-500/[0.04]">
+                        <span className="text-[10px] text-amber-400 font-mono uppercase">Live</span>
+                        <p className="text-lg font-black text-amber-400 font-mono flex items-center justify-center gap-1">
+                            <Radio className="w-3.5 h-3.5 animate-pulse" />
+                            <span>{activeNotices.length}</span>
+                        </p>
+                    </div>
+                </div>
+
+                {/* ── TAB SELECTOR (Live vs Past Archive) ── */}
+                <div className="flex items-center gap-2 p-1 rounded-2xl bg-white/[0.03] border border-white/10">
+                    <button
+                        onClick={() => setTab('active')}
+                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${tab === 'active'
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                                : 'text-white/50 hover:text-white border border-transparent'
+                            }`}
+                    >
+                        <Radio className="w-3.5 h-3.5" />
+                        <span>Live on Board ({activeNotices.length})</span>
+                    </button>
+
+                    <button
+                        onClick={() => setTab('past')}
+                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${tab === 'past'
+                                ? 'bg-white/15 text-white border border-white/25 shadow-sm'
+                                : 'text-white/50 hover:text-white border border-transparent'
+                            }`}
+                    >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Past Archive ({pastNotices.length})</span>
+                    </button>
+                </div>
+
+                {/* ── NOTICES LIST ── */}
+                {currentList.length === 0 ? (
+                    <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center space-y-3 mt-4">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
                             <Zap className="w-6 h-6" />
                         </div>
                         <div className="space-y-1">
-                            <p className="text-sm font-bold text-white">No notices posted yet</p>
-                            <p className="text-xs text-[#94A3B8]">
-                                When you post queue updates or alerts, you can manage and edit them here.
+                            <p className="text-sm font-bold text-white">
+                                {tab === 'active' ? 'No active notices right now' : 'No past notices in history'}
+                            </p>
+                            <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
+                                {tab === 'active'
+                                    ? 'Post queue updates or counter alerts to help your hostel batch.'
+                                    : 'Notices you post will automatically archive here once they expire.'}
                             </p>
                         </div>
-                        <button
-                            onClick={() => router.push('/record/create-announcement')}
-                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer"
-                        >
-                            <PlusCircle className="w-4 h-4" />
-                            <span>Post Your First Notice</span>
-                        </button>
+                        {tab === 'active' && (
+                            <button
+                                onClick={() => router.push('/record/create-announcement')}
+                                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer"
+                            >
+                                <PlusCircle className="w-4 h-4" />
+                                <span>Post Your First Notice</span>
+                            </button>
+                        )}
                     </div>
                 ) : (
                     <div className="space-y-3">
-                        {notices.map((ann) => {
-                            const isExpired = new Date(ann.expires_at) < new Date();
-                            const formattedDate = new Date(ann.created_at).toLocaleTimeString([], {
+                        {currentList.map((ann) => {
+                            const isLive = new Date(ann.expires_at).getTime() > now;
+                            const formattedTime = new Date(ann.created_at).toLocaleTimeString([], {
                                 hour: '2-digit',
                                 minute: '2-digit',
+                            });
+                            const formattedDate = new Date(ann.created_at).toLocaleDateString([], {
+                                month: 'short',
+                                day: 'numeric',
                             });
 
                             return (
                                 <div
                                     key={ann.id}
-                                    className="glass-panel rounded-2xl p-4 border border-white/15 space-y-3 shadow-lg relative overflow-hidden"
+                                    className={`glass-panel rounded-2xl p-4 border space-y-3 shadow-lg relative overflow-hidden transition ${isLive ? 'border-white/15' : 'border-white/5 opacity-75'
+                                        }`}
                                 >
                                     {/* Left Accent Stripe */}
                                     <div
-                                        className={`absolute top-0 left-0 bottom-0 w-1.5 ${
-                                            ann.is_urgent ? 'bg-red-500' : 'bg-amber-400'
-                                        }`}
+                                        className={`absolute top-0 left-0 bottom-0 w-1.5 ${isLive
+                                                ? ann.is_urgent
+                                                    ? 'bg-red-500'
+                                                    : 'bg-amber-400'
+                                                : 'bg-white/20'
+                                            }`}
                                     />
 
                                     {/* Card Header */}
                                     <div className="flex items-center justify-between text-[11px] pl-1.5">
                                         <div className="flex items-center gap-2">
                                             <span
-                                                className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
-                                                    ann.is_urgent
+                                                className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${ann.is_urgent
                                                         ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                                                         : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                }`}
+                                                    }`}
                                             >
                                                 {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
                                             </span>
                                             <span
-                                                className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                                                    isExpired
-                                                        ? 'bg-white/5 text-white/40'
-                                                        : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                                }`}
+                                                className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${isLive
+                                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                        : 'bg-white/5 text-white/40'
+                                                    }`}
                                             >
-                                                {isExpired ? 'Expired' : 'Live on Board'}
+                                                {isLive ? 'Live on Board' : 'Expired'}
                                             </span>
                                         </div>
 
-                                        {/* Action Buttons: Edit & Delete */}
+                                        {/* Action Buttons: Edit & Delete (Active Only) or Delete (Past) */}
                                         <div className="flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => handleOpenEdit(ann)}
-                                                className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition active:scale-90 cursor-pointer"
-                                                title="Edit notice"
-                                            >
-                                                <Edit3 className="w-3.5 h-3.5" />
-                                            </button>
+                                            {isLive && (
+                                                <button
+                                                    onClick={() => handleOpenEdit(ann)}
+                                                    className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition active:scale-90 cursor-pointer"
+                                                    title="Edit notice"
+                                                >
+                                                    <Edit3 className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => setNoticeToDelete(ann)}
                                                 className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-red-400 hover:text-red-300 transition active:scale-90 cursor-pointer"
@@ -274,12 +369,15 @@ export default function MyAnnouncementsPage() {
 
                                     {/* Footer Info */}
                                     <div className="flex items-center justify-between pt-2 pl-1.5 border-t border-white/10 text-[11px] text-[#94A3B8]">
-                                        <span className="flex items-center gap-1">
+                                        <span className="flex items-center gap-1 font-mono text-[10px]">
                                             <Clock className="w-3 h-3 text-[#2DD4BF]" />
-                                            <span>Posted at {formattedDate}</span>
+                                            <span>
+                                                {formattedDate} · {formattedTime}
+                                            </span>
                                         </span>
-                                        <span className="font-mono text-[#2DD4BF] font-semibold">
-                                            👍 {ann.upvotes_count} verified
+                                        <span className="font-mono text-[#2DD4BF] font-semibold flex items-center gap-1">
+                                            <ThumbsUp className="w-3 h-3" />
+                                            <span>{ann.upvotes_count} verified</span>
                                         </span>
                                     </div>
                                 </div>
@@ -287,6 +385,9 @@ export default function MyAnnouncementsPage() {
                         })}
                     </div>
                 )}
+
+                {/* ── BOTTOM NAVBAR ── */}
+                <StudentNavbar activeTab="record" />
 
                 {/* ====================================================================== */}
                 {/* 🗑️ APP-STYLE DELETE CONFIRMATION MODAL                                  */}
@@ -334,7 +435,7 @@ export default function MyAnnouncementsPage() {
                 )}
 
                 {/* ====================================================================== */}
-                {/* ✏️ APP-STYLE EDIT NOTICE MODAL (Title + Message + Urgent Toggle)        */}
+                {/* ✏️ APP-STYLE EDIT NOTICE MODAL                                          */}
                 {/* ====================================================================== */}
                 {noticeToEdit && (
                     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
@@ -380,22 +481,20 @@ export default function MyAnnouncementsPage() {
                                 {/* Edit Urgent Toggle */}
                                 <div
                                     onClick={() => setEditIsUrgent(!editIsUrgent)}
-                                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                                        editIsUrgent
+                                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${editIsUrgent
                                             ? 'bg-red-500/15 border-red-500/40 text-red-200'
                                             : 'bg-white/[0.03] border-white/10 text-white/70'
-                                    }`}
+                                        }`}
                                 >
                                     <span className="text-xs font-bold flex items-center gap-1.5">
                                         <ShieldAlert className="w-3.5 h-3.5" />
                                         <span>Mark as Urgent Notice</span>
                                     </span>
                                     <div
-                                        className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                            editIsUrgent
+                                        className={`w-4 h-4 rounded border flex items-center justify-center ${editIsUrgent
                                                 ? 'bg-red-500 border-red-400 text-white'
                                                 : 'border-white/30'
-                                        }`}
+                                            }`}
                                     >
                                         {editIsUrgent && <CheckCircle2 className="w-3 h-3" />}
                                     </div>
