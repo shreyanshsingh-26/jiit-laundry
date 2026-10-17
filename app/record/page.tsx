@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import NotificationDrawer from '@/app/components/NotificationDrawer';
 import {
     Bell,
     User,
@@ -116,6 +117,7 @@ export default function RecordPage() {
     const [deletingSlip, setDeletingSlip] = useState(false);
     const [uploadingSlip, setUploadingSlip] = useState(false);
     const [uploadingCard, setUploadingCard] = useState(false);
+    const [showNotifications, setShowNotifications] = useState(false);
 
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
@@ -413,7 +415,12 @@ export default function RecordPage() {
                     <button onClick={() => router.push('/report')} className="px-2.5 py-1.5 rounded-full glass-panel border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shadow-sm">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
-                    <button onClick={() => alert('Notification Center coming soon!')} className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer">
+                    {/* ====== BELL BUTTON (WIRED TO NOTIFICATION DRAWER) ====== */}
+                    <button
+                        onClick={() => setShowNotifications(true)}
+                        className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
+                        title="Open Notifications"
+                    >
                         <Bell className="w-4 h-4 text-[#2DD4BF]" />
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
                     </button>
@@ -826,7 +833,14 @@ export default function RecordPage() {
                 </div>
             </main>
 
+            {/* ====== BOTTOM NAVBAR ====== */}
             <StudentNavbar activeTab="record" />
+
+            {/* ====== NOTIFICATION CENTER DRAWER ====== */}
+            <NotificationDrawer
+                isOpen={showNotifications}
+                onClose={() => setShowNotifications(false)}
+            />
 
             {/* ====== MODALS ====== */}
             {slipToDelete && (
