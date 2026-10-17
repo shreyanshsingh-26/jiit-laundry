@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
+import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
 import {
     Bell,
     User,
@@ -117,7 +118,10 @@ export default function RecordPage() {
     const [deletingSlip, setDeletingSlip] = useState(false);
     const [uploadingSlip, setUploadingSlip] = useState(false);
     const [uploadingCard, setUploadingCard] = useState(false);
+
+    // 🔔 Drawers & PWA Modal States
     const [showNotifications, setShowNotifications] = useState(false);
+    const [showPwaModal, setShowPwaModal] = useState(false);
 
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
@@ -376,9 +380,9 @@ export default function RecordPage() {
     };
 
     const handleShare = async (title: string, text: string, url: string) => {
-        if (navigator.share) {
+        if (typeof navigator !== 'undefined' && navigator.share) {
             try { await navigator.share({ title, text, url }); } catch { }
-        } else {
+        } else if (typeof window !== 'undefined') {
             window.open(`https://wa.me/?text=${encodeURIComponent(`${text}: ${url}`)}`, '_blank');
         }
     };
@@ -826,7 +830,7 @@ export default function RecordPage() {
                         <a href="/laundry-slip-format.pdf" download="JIIT_Official_Laundry_Slip.pdf" className="py-3 px-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-98 transition">
                             <Download className="w-3.5 h-3.5" /><span>Download</span>
                         </a>
-                        <button onClick={() => handleShare('JIIT Laundry Slip PDF', 'Official JIIT Hostel Laundry Voucher slip format', `${window.location.origin}/laundry-slip-format.pdf`)} className="py-3 px-2 rounded-xl glass-panel border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 hover:border-white/30 transition cursor-pointer">
+                        <button onClick={() => handleShare('JIIT Laundry Slip PDF', 'Official JIIT Hostel Laundry Voucher slip format', `${typeof window !== 'undefined' ? window.location.origin : ''}/laundry-slip-format.pdf`)} className="py-3 px-2 rounded-xl glass-panel border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 hover:border-white/30 transition cursor-pointer">
                             <Share2 className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Share</span>
                         </button>
                     </div>
@@ -840,6 +844,13 @@ export default function RecordPage() {
             <NotificationDrawer
                 isOpen={showNotifications}
                 onClose={() => setShowNotifications(false)}
+                onOpenPwaModal={() => setShowPwaModal(true)}
+            />
+
+            {/* ====== PWA INSTALL BANNER & WALKTHROUGH MODAL ====== */}
+            <PwaInstallPrompt
+                forceOpen={showPwaModal}
+                onCloseForce={() => setShowPwaModal(false)}
             />
 
             {/* ====== MODALS ====== */}
