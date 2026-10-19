@@ -13,9 +13,7 @@ import {
     RotateCcw,
     X,
     Tag,
-    Clock,
     Plus,
-    ExternalLink,
 } from 'lucide-react';
 
 interface MyPost {
@@ -97,9 +95,9 @@ export default function MyLostFoundPostsPage() {
             setPosts((prev) =>
                 prev.map((p) => (p.id === post.id ? { ...p, status: newStatus } : p))
             );
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Error updating status:', err);
-            alert(err.message || 'Could not update status');
+            alert((err as Error).message || 'Could not update status');
         } finally {
             setTogglingId(null);
         }
@@ -148,9 +146,9 @@ export default function MyLostFoundPostsPage() {
                 )
             );
             setPostToEdit(null);
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Error saving post:', err);
-            alert(err.message || 'Could not update listing');
+            alert((err as Error).message || 'Could not update listing');
         } finally {
             setUpdating(false);
         }
@@ -179,9 +177,9 @@ export default function MyLostFoundPostsPage() {
 
             setPosts((prev) => prev.filter((p) => p.id !== postToDelete.id));
             setPostToDelete(null);
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Error deleting post:', err);
-            alert(err.message || 'Could not delete post');
+            alert((err as Error).message || 'Could not delete post');
         } finally {
             setDeleting(false);
         }
@@ -214,7 +212,6 @@ export default function MyLostFoundPostsPage() {
                         <h1 className="text-sm font-extrabold text-white">My Listings</h1>
                         <p className="text-[10px] text-[#2DD4BF] font-mono font-medium">MANAGE YOUR POSTS</p>
                     </div>
-                    {/* Create Button — Blue Glass Pill */}
                     {/* Create Button — Glowing Blue Glass */}
                     <button
                         onClick={() => router.push('/lost-found/create')}

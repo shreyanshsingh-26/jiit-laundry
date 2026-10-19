@@ -85,24 +85,8 @@ export async function updateSession(request: NextRequest) {
 
     // If hitting /login or root:
     if (isAuthRoute || pathname === '/') {
-      url.pathname = isAdmin ? '/admin/dashboard' : '/record';
+      url.pathname = isAdmin ? '/admin' : '/record';
       return NextResponse.redirect(url);
-    }
-
-    // ─── ADMIN USER: BLOCK FROM STUDENT PAGES ───
-    if (isAdmin) {
-      const isStudentPage =
-        pathname.startsWith('/record') ||
-        pathname.startsWith('/lost-found') ||
-        pathname.startsWith('/community') ||
-        pathname.startsWith('/profile') ||
-        pathname.startsWith('/report') ||
-        pathname === '/onboarding';
-
-      if (isStudentPage) {
-        url.pathname = '/admin/dashboard';
-        return NextResponse.redirect(url);
-      }
     }
 
     // ─── STUDENT USER: BLOCK FROM ADMIN PAGES ───

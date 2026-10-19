@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         } else if (profile.role !== 'admin') {
           await supabase.from('profiles').update({ role: 'admin' }).eq('id', user.id);
         }
-        return NextResponse.redirect(`${origin}/admin/dashboard`);
+        return NextResponse.redirect(`${origin}/admin`);
       }
 
       // ── STUDENT ──

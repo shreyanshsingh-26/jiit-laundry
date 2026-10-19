@@ -148,10 +148,44 @@ export default function RecordPage() {
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
                 if (assignData) setAssignment(assignData);
 
+                // ── 14-Day Rolling Auto-Purge (Storage + Database) ──
+                const nowIso = new Date().toISOString();
+
+                // 1. Find expired slips older than 14 days
+                const { data: expiredSlips } = await supabase
+                    .from('laundry_slips')
+                    .select('id, file_path')
+                    .eq('user_id', user.id)
+                    .lt('expires_at', nowIso);
+
+                if (expiredSlips && expiredSlips.length > 0) {
+                    const filePaths: string[] = [];
+                    const expiredIds: string[] = [];
+                    for (const s of expiredSlips) {
+                        if (s.file_path) filePaths.push(s.file_path);
+                        if (s.id) expiredIds.push(s.id);
+                    }
+
+                    // 2. Physically remove image files from storage bucket
+                    if (filePaths.length > 0) {
+                        await supabase.storage.from('laundry-slips').remove(filePaths);
+                    }
+
+                    // 3. Delete database records
+                    if (expiredIds.length > 0) {
+                        await supabase.from('laundry_slips').delete().in('id', expiredIds);
+                    }
+                }
+
+                // 4. Fetch only active slips within the 14-day rolling window
                 const { data: slipsData } = await supabase
-                    .from('laundry_slips').select('*').eq('user_id', user.id)
+                    .from('laundry_slips')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .gt('expires_at', nowIso)
                     .order('laundry_date', { ascending: false })
                     .order('created_at', { ascending: false });
+
                 if (slipsData) setSlips(slipsData);
 
                 const todayIso = new Date().toISOString();
