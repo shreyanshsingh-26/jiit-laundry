@@ -1,23 +1,35 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
+const ADMIN_EMAILS = [
+  'shreyxnshsingh@gmail.com',
+  'jiitpool@gmail.com',
+  'jiitlaundry.help@gmail.com',
+];
+
+function isUserAdmin(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  const envEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return ADMIN_EMAILS.includes(clean) || envEmails.includes(clean);
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get('code');
-  const next = requestUrl.searchParams.get('next') ?? '/record';
 
-  // Catch any auth error or database trigger rejection from Supabase
   const errorParam = requestUrl.searchParams.get('error');
   const errorDescription = requestUrl.searchParams.get('error_description');
 
-  // Read the actual browser host (e.g. 172.16.96.250:3001) instead of internal 0.0.0.0
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || requestUrl.host;
   const protocol = request.headers.get('x-forwarded-proto') || (request.url.startsWith('https') ? 'https' : 'http');
   const origin = `${protocol}://${host}`;
 
-  // If Supabase blocked non-college email via SQL trigger
   if (errorParam || errorDescription) {
-    console.warn('OAuth blocked by database trigger:', errorDescription || errorParam);
+    console.warn('OAuth provider error:', errorDescription || errorParam);
     return NextResponse.redirect(`${origin}/login?error=domain_restricted`);
   }
 
@@ -32,49 +44,46 @@ export async function GET(request: Request) {
 
     if (data.user) {
       const user = data.user;
-      const email = user.email || '';
-      const adminEmails = (process.env.ADMIN_EMAILS || '')
-        .split(',')
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean);
+      const email = (user.email || '').toLowerCase().trim();
+      const isJiit = email.endsWith('@mail.jiit.ac.in');
+      const isAdmin = isUserAdmin(email);
 
-      const isJiitEmail = email.toLowerCase().endsWith('@mail.jiit.ac.in');
-      const isAdminWhitelisted = adminEmails.includes(email.toLowerCase());
-
-      // 1. Strict Domain Verification
-      if (!isJiitEmail && !isAdminWhitelisted) {
+      // Domain Gate
+      if (!isJiit && !isAdmin) {
         await supabase.auth.signOut();
         return NextResponse.redirect(`${origin}/login?error=domain_restricted`);
       }
 
-      // 2. Query Profile
+      // Check profile
       const { data: profile } = await supabase
         .from('profiles')
         .select('id, role')
         .eq('id', user.id)
         .maybeSingle();
 
-      // 3. Admin handling: Route to /admin/onboarding if first time, else /admin/dashboard
-      if (isAdminWhitelisted) {
+      // ── ADMIN ──
+      if (isAdmin) {
         if (!profile) {
-          return NextResponse.redirect(`${origin}/admin/onboarding`);
-        }
-        if (profile.role !== 'admin') {
+          await supabase.from('profiles').insert({
+            id: user.id,
+            email: email,
+            full_name: 'JIIT Laundry Desk',
+            role: 'admin',
+          });
+        } else if (profile.role !== 'admin') {
           await supabase.from('profiles').update({ role: 'admin' }).eq('id', user.id);
         }
         return NextResponse.redirect(`${origin}/admin/dashboard`);
       }
 
-      // 4. New student -> redirect to Onboarding Form
+      // ── STUDENT ──
       if (!profile) {
         return NextResponse.redirect(`${origin}/onboarding`);
       }
 
-      // 5. Returning student user
-      return NextResponse.redirect(`${origin}${next}`);
+      return NextResponse.redirect(`${origin}/record`);
     }
   }
 
-  // Auth error fallback
   return NextResponse.redirect(`${origin}/login?error=auth_failed`);
 }

@@ -5,8 +5,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
-import NotificationDrawer from '@/app/components/NotificationDrawer';
-import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
 import {
     Bell,
     User,
@@ -22,12 +20,12 @@ import {
     Share2,
     ZoomIn,
     Loader2,
-    ExternalLink,
     X,
     CreditCard,
     Zap,
     Trash2,
     AlertTriangle,
+    ShieldAlert,
 } from 'lucide-react';
 
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
@@ -66,6 +64,13 @@ interface LaundryAssignment {
     card_image_url?: string | null;
 }
 
+interface CounterOverride {
+    id?: string;
+    is_override: boolean;
+    reason?: string;
+    updated_at?: string;
+}
+
 async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -98,30 +103,21 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<
 export default function RecordPage() {
     const router = useRouter();
     const supabase = createClient();
-
     const [loading, setLoading] = useState(true);
     const [userId, setUserId] = useState<string | null>(null);
     const [assignment, setAssignment] = useState<LaundryAssignment | null>(null);
     const [slips, setSlips] = useState<LaundrySlip[]>([]);
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-
+    const [counterOverride, setCounterOverride] = useState<CounterOverride | null>(null);
     const [now, setNow] = useState(new Date());
-    const [activeSlide, setActiveSlide] = useState(0);
     const carouselRef = useRef<HTMLDivElement>(null);
-
     const [zoomImage, setZoomImage] = useState<string | null>(null);
-    const [zoomScale, setZoomScale] = useState(1);
-    const [showPdfPreview, setShowPdfPreview] = useState(false);
     const [showSameDayModal, setShowSameDayModal] = useState(false);
     const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
     const [slipToDelete, setSlipToDelete] = useState<LaundrySlip | null>(null);
     const [deletingSlip, setDeletingSlip] = useState(false);
     const [uploadingSlip, setUploadingSlip] = useState(false);
     const [uploadingCard, setUploadingCard] = useState(false);
-
-    // 🔔 Drawers & PWA Modal States
-    const [showNotifications, setShowNotifications] = useState(false);
-    const [showPwaModal, setShowPwaModal] = useState(false);
 
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
@@ -132,6 +128,16 @@ export default function RecordPage() {
                 const { data: { user } } = await supabase.auth.getUser();
                 if (!user) { router.replace('/login'); return; }
                 setUserId(user.id);
+
+                const ADMIN_EMAILS = [
+                    'shreyxnshsingh@gmail.com',
+                    'jiitpool@gmail.com',
+                    'jiitlaundry.help@gmail.com',
+                ];
+                if (ADMIN_EMAILS.includes((user.email || '').toLowerCase().trim())) {
+                    router.replace('/admin');
+                    return;
+                }
 
                 const { data: profData } = await supabase
                     .from('profiles').select('*').eq('id', user.id).maybeSingle();
@@ -153,7 +159,6 @@ export default function RecordPage() {
                     .from('announcements')
                     .select('*')
                     .gt('expires_at', todayIso);
-
                 if (annData) {
                     const sorted = [...annData].sort((a, b) => {
                         if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
@@ -163,15 +168,45 @@ export default function RecordPage() {
                     });
                     setAnnouncements(sorted);
                 }
+
+                // Load active Counter Override
+                const { data: overrideData } = await supabase
+                    .from('counter_overrides')
+                    .select('*')
+                    .order('updated_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (overrideData) {
+                    setCounterOverride(overrideData as CounterOverride);
+                }
             } catch (err) {
                 console.error('Error loading record data:', err);
             } finally {
                 setLoading(false);
             }
         }
+
         loadData();
         const timer = setInterval(() => setNow(new Date()), 30000);
-        return () => clearInterval(timer);
+
+        // Realtime subscription to counter_overrides
+        const channel = supabase
+            .channel('public:counter_overrides')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'counter_overrides' },
+                (payload) => {
+                    if (payload.new) {
+                        setCounterOverride(payload.new as CounterOverride);
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            clearInterval(timer);
+            supabase.removeChannel(channel);
+        };
     }, [router, supabase]);
 
     const cycleDaysMap: Record<LaundryCycle, { days: number[]; label: string }> = {
@@ -185,14 +220,17 @@ export default function RecordPage() {
     const todayDay = now.getDay();
     const isTodayCycleDay = cycleInfo.days.includes(todayDay);
 
+    const isCounterOverridden = Boolean(counterOverride?.is_override);
+    const overrideReason = counterOverride?.reason || 'Counter closed by hostel administration today.';
+
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
     const openMinutes = 16 * 60;       // 4:00 PM (960m)
     const closeMinutes = 18 * 60 + 30; // 6:30 PM (1110m)
 
-    // Real-time slot logic
-    const isCounterOpen = isTodayCycleDay && currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
-    const isBeforeOpen = isTodayCycleDay && currentMinutes < openMinutes;
-    const isAfterClose = isTodayCycleDay && currentMinutes > closeMinutes;
+    // Real-time slot logic (when NOT overridden)
+    const isCounterOpen = !isCounterOverridden && isTodayCycleDay && currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
+    const isBeforeOpen = !isCounterOverridden && isTodayCycleDay && currentMinutes < openMinutes;
+    const isAfterClose = !isCounterOverridden && isTodayCycleDay && currentMinutes > closeMinutes;
 
     // Opening Countdown (Before 4:00 PM)
     const rawOpenDiff = Math.max(0, openMinutes - currentMinutes);
@@ -203,7 +241,6 @@ export default function RecordPage() {
     const rawElapsed = Math.max(0, currentMinutes - openMinutes);
     const rawRemaining = Math.max(0, closeMinutes - currentMinutes);
     const isClosingSoon = isCounterOpen && rawRemaining <= 30;
-
     const totalSlotMinutes = closeMinutes - openMinutes;
     const counterProgress = !isCounterOpen
         ? 0
@@ -213,29 +250,35 @@ export default function RecordPage() {
     const closingMins = rawRemaining % 60;
     const closingCountdownText = closingHrs > 0 ? `${closingHrs}h ${closingMins}m left` : `${closingMins}m left`;
 
-    const glowViaColor = isAfterClose
-        ? 'via-red-400'
-        : isBeforeOpen
-            ? 'via-cyan-300'
-            : isCounterOpen
-                ? (isClosingSoon ? 'via-red-400' : 'via-fuchsia-400')
-                : 'via-[#2DD4BF]';
+    const glowViaColor = isCounterOverridden
+        ? 'via-rose-500'
+        : isAfterClose
+            ? 'via-red-400'
+            : isBeforeOpen
+                ? 'via-cyan-300'
+                : isCounterOpen
+                    ? (isClosingSoon ? 'via-red-400' : 'via-fuchsia-400')
+                    : 'via-[#2DD4BF]';
 
-    const statusTextColor = isAfterClose
-        ? '#f87171'
-        : isBeforeOpen
-            ? '#22d3ee'
-            : isCounterOpen
-                ? (isClosingSoon ? '#f87171' : '#e879f9')
-                : '#2DD4BF';
+    const statusTextColor = isCounterOverridden
+        ? '#fb7185'
+        : isAfterClose
+            ? '#f87171'
+            : isBeforeOpen
+                ? '#22d3ee'
+                : isCounterOpen
+                    ? (isClosingSoon ? '#f87171' : '#e879f9')
+                    : '#2DD4BF';
 
-    const statusDotClass = isAfterClose
-        ? 'bg-red-500 shadow-[0_0_8px_#ef4444]'
-        : isBeforeOpen
-            ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
-            : isCounterOpen
-                ? (isClosingSoon ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-fuchsia-400 shadow-[0_0_8px_#e879f9]')
-                : 'bg-sky-400';
+    const statusDotClass = isCounterOverridden
+        ? 'bg-rose-500 shadow-[0_0_10px_#f43f5e]'
+        : isAfterClose
+            ? 'bg-red-500 shadow-[0_0_8px_#ef4444]'
+            : isBeforeOpen
+                ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                : isCounterOpen
+                    ? (isClosingSoon ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-fuchsia-400 shadow-[0_0_8px_#e879f9]')
+                    : 'bg-sky-400';
 
     let nextCycleDayName = 'Upcoming cycle';
     const days = cycleInfo.days;
@@ -257,9 +300,11 @@ export default function RecordPage() {
             ? (ann.upvoters || []).filter((id) => id !== userId)
             : [...(ann.upvoters || []), userId];
         const newCount = alreadyUpvoted ? Math.max(0, ann.upvotes_count - 1) : ann.upvotes_count + 1;
+
         setAnnouncements((prev) =>
             prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: newCount, upvoters: newUpvoters } : item))
         );
+
         try {
             await supabase.from('announcements')
                 .update({ upvotes_count: newCount, upvoters: newUpvoters }).eq('id', ann.id);
@@ -278,13 +323,11 @@ export default function RecordPage() {
             if (uploadErr) throw uploadErr;
 
             const { data: urlData } = supabase.storage.from('laundry-cards').getPublicUrl(fileName);
-
             const { error: dbErr } = await supabase
                 .from('laundry_assignments')
                 .update({ card_image_url: urlData.publicUrl })
                 .eq('user_id', userId)
                 .eq('status', 'active');
-
             if (dbErr) throw dbErr;
 
             setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
@@ -319,10 +362,12 @@ export default function RecordPage() {
             const { error: uploadErr } = await supabase.storage
                 .from('laundry-slips').upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
             if (uploadErr) throw uploadErr;
+
             const { data: urlData } = supabase.storage.from('laundry-slips').getPublicUrl(fileName);
             const publicUrl = urlData.publicUrl;
             const expDate = new Date();
             expDate.setDate(expDate.getDate() + 14);
+
             if (mode === 'replace') {
                 const existingToday = slips.find((s) => s.laundry_date === todayStr);
                 if (existingToday) {
@@ -415,13 +460,13 @@ export default function RecordPage() {
                         <p className="text-[9px] text-[#2DD4BF] font-mono font-semibold tracking-wider">HOSTEL {new Date().getFullYear()}</p>
                     </div>
                 </div>
+
                 <div className="flex items-center gap-2">
                     <button onClick={() => router.push('/report')} className="px-2.5 py-1.5 rounded-full glass-panel border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shadow-sm">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
-                    {/* ====== BELL BUTTON (WIRED TO NOTIFICATION DRAWER) ====== */}
                     <button
-                        onClick={() => setShowNotifications(true)}
+                        onClick={() => alert('Notifications Drawer coming next!')}
                         className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
                         title="Open Notifications"
                     >
@@ -435,30 +480,27 @@ export default function RecordPage() {
             </header>
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
-
-                {/* 1. LIVE STATUS HERO CARD WITH 4-SIDE RAZOR NEON GLOW LINES */}
+                {/* ====== 1. LIVE STATUS HERO CARD WITH 4-SIDE RAZOR NEON GLOW LINES ====== */}
                 <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
-                    ${isAfterClose
-                        ? 'border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.22)]'
-                        : isBeforeOpen
-                            ? 'border-cyan-400/30 shadow-[0_0_30px_rgba(34,211,238,0.22)]'
-                            : isCounterOpen
-                                ? isClosingSoon
-                                    ? 'border-red-500/35 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
-                                    : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
-                                : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
+                    ${isCounterOverridden
+                        ? 'border-rose-500/40 shadow-[0_0_35px_rgba(244,63,94,0.25)] bg-rose-950/20'
+                        : isAfterClose
+                            ? 'border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.22)]'
+                            : isBeforeOpen
+                                ? 'border-cyan-400/30 shadow-[0_0_30px_rgba(34,211,238,0.22)]'
+                                : isCounterOpen
+                                    ? isClosingSoon
+                                        ? 'border-red-500/35 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
+                                        : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
+                                    : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
                     }`}>
-
                     {/* 4-SIDE NEON GLOW LINES */}
                     <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-
                     <div className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute bottom-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-
                     <div className={`absolute top-0 bottom-0 left-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 bottom-0 left-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-
                     <div className={`absolute top-0 bottom-0 right-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                     <div className={`absolute top-0 bottom-0 right-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
@@ -466,11 +508,12 @@ export default function RecordPage() {
                     <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
                         <span className="uppercase tracking-widest font-bold flex items-center gap-1.5" style={{ color: statusTextColor }}>
                             <span className="relative flex h-2 w-2">
+                                {isCounterOverridden && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />}
                                 {isCounterOpen && <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isClosingSoon ? 'bg-red-400' : 'bg-fuchsia-400'}`} />}
                                 {isBeforeOpen && <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-60" />}
                                 <span className={`relative inline-flex rounded-full h-2 w-2 ${statusDotClass}`} />
                             </span>
-                            LIVE STATUS
+                            {isCounterOverridden ? 'SPECIAL NOTICE' : 'LIVE STATUS'}
                         </span>
                         <span suppressHydrationWarning className="text-white/70 font-bold flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5 text-[#2DD4BF]" />
@@ -480,9 +523,27 @@ export default function RecordPage() {
 
                     {/* Scenario Body */}
                     <div className="pt-3 pb-1 space-y-2 relative z-10">
-
-                        {/* 1. COUNTER OPEN NOW */}
-                        {isCounterOpen && (
+                        {/* 0. COUNTER OVERRIDE ACTIVE (CLOSED TODAY) */}
+                        {isCounterOverridden ? (
+                            <>
+                                <h2 className="text-xl font-black text-rose-300 flex items-center gap-2">
+                                    <span className="text-rose-500 animate-pulse">●</span> Counter Closed Today
+                                </h2>
+                                <p className="text-xs text-rose-200/90 leading-relaxed font-medium">
+                                    The laundry counter is closed today. No drop-offs or collections.
+                                </p>
+                                <div className="mt-2 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 space-y-1.5 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300">
+                                        <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                                        <span>Update: {overrideReason}</span>
+                                    </div>
+                                    <p className="text-[11px] text-zinc-300 leading-normal">
+                                        Save a trip down to the basement! Regular counter operations will resume on your next scheduled turn ({nextCycleDayName}).
+                                    </p>
+                                </div>
+                            </>
+                        ) : isCounterOpen ? (
+                            /* 1. COUNTER OPEN NOW */
                             <>
                                 <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
                                     <span className={isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-400'}>●</span> Counter Open Now
@@ -490,7 +551,6 @@ export default function RecordPage() {
                                 <p className="text-xs text-[#94A3B8] leading-relaxed">
                                     Drop off your clothes before <strong className="text-white">6:30 PM</strong> today.
                                 </p>
-
                                 <div className="pt-1">
                                     <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
                                         <div
@@ -508,7 +568,6 @@ export default function RecordPage() {
                                         </span>
                                     </div>
                                 </div>
-
                                 {isClosingSoon && (
                                     <div className="mt-1 px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-between text-xs animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.25)]">
                                         <div className="flex items-center gap-1.5">
@@ -521,10 +580,8 @@ export default function RecordPage() {
                                     </div>
                                 )}
                             </>
-                        )}
-
-                        {/* 2. BEFORE 4:00 PM */}
-                        {isBeforeOpen && (
+                        ) : isBeforeOpen ? (
+                            /* 2. BEFORE 4:00 PM */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-cyan-400">●</span> Opens Today at 4:00 PM
@@ -532,12 +589,10 @@ export default function RecordPage() {
                                 <p className="text-xs text-[#94A3B8]">
                                     Counter opens 4:00 PM – 6:30 PM. Drop off your laundry today!
                                 </p>
-
                                 <div className="mt-1 px-3.5 py-2 rounded-2xl bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-between shadow-[0_0_15px_rgba(34,211,238,0.18)]">
                                     <span className="text-[11px] font-mono text-cyan-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
                                         <span>⏱</span> Laundry opens in :
                                     </span>
-
                                     <div className="flex items-center gap-1.5">
                                         <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
                                             <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
@@ -545,9 +600,7 @@ export default function RecordPage() {
                                             </span>
                                             <span className="text-[9px] text-cyan-300 font-mono ml-0.5">h</span>
                                         </div>
-
                                         <span className="text-sm font-black text-cyan-400/80 animate-pulse">:</span>
-
                                         <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
                                             <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
                                                 {openingMinsVal.toString().padStart(2, '0')}
@@ -557,10 +610,8 @@ export default function RecordPage() {
                                     </div>
                                 </div>
                             </>
-                        )}
-
-                        {/* 3. CLOSED FOR TODAY */}
-                        {isAfterClose && (
+                        ) : isAfterClose ? (
+                            /* 3. CLOSED FOR TODAY */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
@@ -575,10 +626,8 @@ export default function RecordPage() {
                                     </p>
                                 </div>
                             </>
-                        )}
-
-                        {/* 4. NON-CYCLE DAY */}
-                        {!isCounterOpen && !isBeforeOpen && !isAfterClose && (
+                        ) : (
+                            /* 4. NON-CYCLE DAY */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-sky-400">●</span> Next Drop-off: {nextCycleDayName}
@@ -593,7 +642,13 @@ export default function RecordPage() {
                         <span className="px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
                             {cycleInfo.label} Cycle
                         </span>
-                        <span className="text-[11px] text-[#94A3B8]">Counter: 4:00 – 6:30 PM</span>
+                        <span className="text-[11px] font-mono text-[#94A3B8]">
+                            {isCounterOverridden ? (
+                                <span className="text-rose-400 font-bold">Suspended Today</span>
+                            ) : (
+                                'Counter: 4:00 – 6:30 PM'
+                            )}
+                        </span>
                     </div>
                 </div>
 
@@ -628,13 +683,6 @@ export default function RecordPage() {
                     ) : (
                         <div
                             ref={carouselRef}
-                            onScroll={(e) => {
-                                const el = e.currentTarget;
-                                if (el.offsetWidth > 0) {
-                                    const index = Math.round(el.scrollLeft / (el.offsetWidth * 0.85));
-                                    setActiveSlide(index);
-                                }
-                            }}
                             className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1"
                         >
                             {announcements.map((ann) => {
@@ -673,13 +721,6 @@ export default function RecordPage() {
                             })}
                         </div>
                     )}
-                    {announcements.length > 1 && (
-                        <div className="flex justify-center items-center gap-1.5 pt-1">
-                            {announcements.slice(0, 5).map((_, idx) => (
-                                <div key={idx} className={`h-1.5 rounded-full transition-all duration-200 ${activeSlide === idx ? 'w-5 bg-[#2DD4BF]' : 'w-1.5 bg-white/20'}`} />
-                            ))}
-                        </div>
-                    )}
                 </div>
 
                 {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD ====== */}
@@ -696,6 +737,7 @@ export default function RecordPage() {
                             <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
                         </div>
                     </div>
+
                     <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
                         <div className="space-y-0.5">
                             <span className="text-[10px] text-[#94A3B8] font-mono tracking-widest uppercase">Laundry Number</span>
@@ -708,9 +750,10 @@ export default function RecordPage() {
                             <p className="text-xs font-bold text-[#2DD4BF] font-mono">{cycleInfo.label}</p>
                         </div>
                     </div>
+
                     {assignment?.card_image_url ? (
                         <div className="space-y-2.5">
-                            <div onClick={() => { setZoomImage(assignment.card_image_url!); setZoomScale(1); }} className="relative w-full h-40 rounded-2xl overflow-hidden bg-black/60 border border-teal-500/30 group cursor-pointer shadow-lg">
+                            <div onClick={() => { setZoomImage(assignment.card_image_url!); }} className="relative w-full h-40 rounded-2xl overflow-hidden bg-black/60 border border-teal-500/30 group cursor-pointer shadow-lg">
                                 <img src={assignment.card_image_url} alt="Physical Laundry Card" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[2px]">
                                     <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to inspect card</span>
@@ -785,27 +828,28 @@ export default function RecordPage() {
                                                 <span>{formattedDate} · {formattedTime}</span>
                                             </div>
                                             <div className="flex items-center gap-1.5">
-                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/15 text-[#2DD4BF] border border-teal-500/25">{slip.slip_label || 'Slip'}</span>
-                                                <button onClick={() => setSlipToDelete(slip)} className="w-7 h-7 rounded-lg bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400 hover:text-red-300 hover:bg-red-500/20 active:scale-90 transition cursor-pointer">
-                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/15 border border-[#2DD4BF]/30 text-[#2DD4BF]">
+                                                    {slip.slip_label || 'Main Slip'}
+                                                </span>
+                                                <button onClick={() => setSlipToDelete(slip)} className="w-6 h-6 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center transition active:scale-90">
+                                                    <Trash2 className="w-3 h-3" />
                                                 </button>
                                             </div>
                                         </div>
-                                        <div onClick={() => { setZoomImage(slip.file_url); setZoomScale(1); }} className="relative w-full h-44 rounded-2xl overflow-hidden bg-black/40 border border-white/10 group cursor-pointer">
-                                            <img src={slip.file_url} alt="Laundry voucher slip" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                                            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[2px]">
-                                                <ZoomIn className="w-4 h-4" /><span>Tap to zoom voucher</span>
+
+                                        <div onClick={() => setZoomImage(slip.file_url)} className="relative w-full h-44 rounded-2xl overflow-hidden bg-black/60 border border-white/10 cursor-pointer group">
+                                            <img src={slip.file_url} alt="Slip Photo" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[1px]">
+                                                <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to view slip</span>
                                             </div>
                                         </div>
-                                        <div className="grid grid-cols-3 gap-2 pt-1">
-                                            <button onClick={() => slipInputRef.current?.click()} className="py-2.5 px-2 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                                <Camera className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Replace</span>
+
+                                        <div className="grid grid-cols-2 gap-2 pt-1">
+                                            <button onClick={() => handleDownload(slip.file_url, `JIIT_Slip_${slip.laundry_date}.jpg`)} className="py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                                <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save to Phone</span>
                                             </button>
-                                            <button onClick={() => handleDownload(slip.file_url, `JIIT_LaundrySlip_${slip.laundry_date}.jpg`)} className="py-2.5 px-2 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                                <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save</span>
-                                            </button>
-                                            <button onClick={() => handleShare('Hostel Laundry Slip', `My JIIT Laundry Slip for ${formattedDate}`, slip.file_url)} className="py-2.5 px-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                                <Share2 className="w-3.5 h-3.5" /><span>Share</span>
+                                            <button onClick={() => handleShare('Hostel Laundry Slip', `My Laundry Slip for ${formattedDate}`, slip.file_url)} className="py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                                <Share2 className="w-3.5 h-3.5" /><span>Share Slip</span>
                                             </button>
                                         </div>
                                     </div>
@@ -814,128 +858,82 @@ export default function RecordPage() {
                         </div>
                     )}
                 </div>
-
-                {/* ====== 5. PDF SECTION ====== */}
-                <div className="glass-panel rounded-3xl p-5 border border-white/15 space-y-3 mt-4 text-center">
-                    <div className="space-y-1">
-                        <h4 className="text-sm font-bold text-white flex items-center justify-center gap-1.5">
-                            <FileText className="w-4 h-4 text-[#2DD4BF]" /><span>Official Laundry Slip Format</span>
-                        </h4>
-                        <p className="text-xs text-[#94A3B8]">Out of pages? Download and print the 4-per-page A4 laundry slip.</p>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                        <button onClick={() => setShowPdfPreview(true)} className="py-3 px-2 rounded-xl glass-panel border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 hover:border-[#2DD4BF]/50 transition cursor-pointer">
-                            <ExternalLink className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Preview</span>
-                        </button>
-                        <a href="/laundry-slip-format.pdf" download="JIIT_Official_Laundry_Slip.pdf" className="py-3 px-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-98 transition">
-                            <Download className="w-3.5 h-3.5" /><span>Download</span>
-                        </a>
-                        <button onClick={() => handleShare('JIIT Laundry Slip PDF', 'Official JIIT Hostel Laundry Voucher slip format', `${typeof window !== 'undefined' ? window.location.origin : ''}/laundry-slip-format.pdf`)} className="py-3 px-2 rounded-xl glass-panel border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 hover:border-white/30 transition cursor-pointer">
-                            <Share2 className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Share</span>
-                        </button>
-                    </div>
-                </div>
             </main>
 
-            {/* ====== BOTTOM NAVBAR ====== */}
-            <StudentNavbar activeTab="record" />
-
-            {/* ====== NOTIFICATION CENTER DRAWER ====== */}
-            <NotificationDrawer
-                isOpen={showNotifications}
-                onClose={() => setShowNotifications(false)}
-                onOpenPwaModal={() => setShowPwaModal(true)}
-            />
-
-            {/* ====== PWA INSTALL BANNER & WALKTHROUGH MODAL ====== */}
-            <PwaInstallPrompt
-                forceOpen={showPwaModal}
-                onCloseForce={() => setShowPwaModal(false)}
-            />
-
-            {/* ====== MODALS ====== */}
-            {slipToDelete && (
-                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-                    <div className="glass-panel w-full max-w-sm rounded-3xl p-5 border border-red-500/35 space-y-4 shadow-[0_15px_40px_rgba(239,68,68,0.2)] text-center animate-in zoom-in-95 duration-200">
-                        <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center mx-auto text-red-400"><Trash2 className="w-6 h-6" /></div>
-                        <div className="space-y-1">
-                            <h3 className="text-base font-extrabold text-white">Delete Laundry Slip?</h3>
-                            <p className="text-xs text-[#94A3B8] leading-relaxed">This will permanently delete this voucher photo from storage and remove it from your 14-day history.</p>
-                        </div>
-                        <div className="space-y-2 pt-2">
-                            <button onClick={confirmDeleteSlip} disabled={deletingSlip} className="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-98 transition shadow-lg cursor-pointer">
-                                {deletingSlip ? (<><Loader2 className="w-4 h-4 animate-spin" /><span>Deleting from cloud...</span></>) : (<><Trash2 className="w-3.5 h-3.5" /><span>Yes, Permanently Delete</span></>)}
+            {/* ====== SAME DAY MODAL ====== */}
+            {showSameDayModal && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">
+                    <div className="max-w-sm w-full glass-panel rounded-3xl p-5 border border-white/20 space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                <Clock className="w-4 h-4 text-[#2DD4BF]" /> Existing Slip Found Today
+                            </h3>
+                            <button onClick={() => setShowSameDayModal(false)} className="text-white/60 hover:text-white">
+                                <X className="w-4 h-4" />
                             </button>
-                            <button onClick={() => setSlipToDelete(null)} disabled={deletingSlip} className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-medium text-xs hover:bg-white/10 transition cursor-pointer">Cancel</button>
+                        </div>
+                        <p className="text-xs text-[#94A3B8] leading-relaxed">
+                            You already have a slip logged for today. Would you like to overwrite it or save this as an additional slip?
+                        </p>
+                        <div className="space-y-2">
+                            <button onClick={() => pendingUploadFile && processUpload(pendingUploadFile, 'replace')} className="w-full py-2.5 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold hover:bg-teal-500/30 transition">
+                                Replace Today&apos;s Existing Slip
+                            </button>
+                            <button onClick={() => pendingUploadFile && processUpload(pendingUploadFile, 'additional')} className="w-full py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-white text-xs font-bold hover:bg-white/[0.1] transition">
+                                Keep Both (Add as Extra Slip)
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {showSameDayModal && pendingUploadFile && (
-                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="glass-panel w-full max-w-sm rounded-3xl p-5 border border-white/20 space-y-4 shadow-2xl text-center">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center mx-auto text-amber-400"><Camera className="w-6 h-6" /></div>
+            {/* ====== DELETE CONFIRM MODAL ====== */}
+            {slipToDelete && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">
+                    <div className="max-w-sm w-full glass-panel rounded-3xl p-5 border border-red-500/30 space-y-4 text-center">
+                        <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto text-red-400">
+                            <Trash2 className="w-6 h-6" />
+                        </div>
                         <div className="space-y-1">
-                            <h3 className="text-sm font-bold text-white">Slip Already Exists Today</h3>
-                            <p className="text-xs text-[#94A3B8] leading-relaxed">You already have a voucher logged for today. Overwrite it or attach an additional voucher?</p>
+                            <h3 className="text-sm font-bold text-white">Delete Laundry Slip?</h3>
+                            <p className="text-xs text-[#94A3B8]">
+                                This will remove the slip dated <strong className="text-white">{slipToDelete.laundry_date}</strong> from your cloud vault.
+                            </p>
                         </div>
-                        <div className="space-y-2 pt-2">
-                            <button onClick={() => processUpload(pendingUploadFile, 'replace')} className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs active:scale-98 transition shadow-md cursor-pointer">Replace Existing Slip</button>
-                            <button onClick={() => processUpload(pendingUploadFile, 'additional')} className="w-full py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white font-semibold text-xs active:scale-98 transition cursor-pointer">Add as Additional Slip</button>
-                            <button onClick={() => { setShowSameDayModal(false); setPendingUploadFile(null); }} className="w-full py-2 text-xs text-[#94A3B8] hover:text-white cursor-pointer">Cancel</button>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                            <button onClick={() => setSlipToDelete(null)} disabled={deletingSlip} className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold">
+                                Cancel
+                            </button>
+                            <button onClick={confirmDeleteSlip} disabled={deletingSlip} className="py-2.5 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                                {deletingSlip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <span>Delete</span>}
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
+            {/* ====== FULLSCREEN ZOOM MODAL ====== */}
             {zoomImage && (
-                <div className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4">
-                    <div className="flex items-center justify-between text-white z-10">
-                        <span className="text-xs font-mono text-[#94A3B8]">Zoom: {Math.round(zoomScale * 100)}%</span>
-                        <div className="flex items-center gap-3">
-                            <button onClick={() => setZoomScale((p) => Math.min(p + 0.3, 3))} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white cursor-pointer">+</button>
-                            <button onClick={() => setZoomScale((p) => Math.max(p - 0.3, 1))} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white cursor-pointer">-</button>
-                            <button onClick={() => setZoomImage(null)} className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white cursor-pointer"><X className="w-5 h-5" /></button>
-                        </div>
+                <div className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 animate-in fade-in">
+                    <div className="flex items-center justify-between relative z-10 pt-2">
+                        <span className="text-xs text-white/60 font-mono">Image Preview</span>
+                        <button onClick={() => setZoomImage(null)} className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition">
+                            <X className="w-5 h-5" />
+                        </button>
                     </div>
-                    <div className="flex-1 flex items-center justify-center overflow-auto p-2">
-                        <div style={{ transform: `scale(${zoomScale})` }} className="w-full max-w-md h-[60vh] transition-transform duration-150 flex items-center justify-center">
-                            <img src={zoomImage} alt="Enlarged" className="max-h-full max-w-full object-contain rounded-xl" />
-                        </div>
+                    <div className="flex-1 flex items-center justify-center p-2 overflow-auto">
+                        <img src={zoomImage} alt="Fullscreen View" className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl" />
                     </div>
-                    <div className="text-center text-[11px] text-[#94A3B8] pb-2 font-mono">Use +/- to inspect voucher stamp & details</div>
+                    <div className="flex items-center justify-center pb-4">
+                        <button onClick={() => handleDownload(zoomImage, 'JIIT_Laundry_Doc.jpg')} className="px-5 py-2.5 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold flex items-center gap-2">
+                            <Download className="w-4 h-4" /><span>Download Original</span>
+                        </button>
+                    </div>
                 </div>
             )}
 
-            {showPdfPreview && (
-                <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col justify-between p-3 sm:p-5 animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                        <div className="flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-[#2DD4BF]" />
-                            <div>
-                                <h3 className="text-xs font-bold text-white">Official Laundry Slip Voucher</h3>
-                                <p className="text-[10px] text-[#94A3B8] font-mono">4-VOUCHER PRINTABLE SHEET</p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <a href="/laundry-slip-format.pdf" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-xl glass-panel text-[11px] font-semibold text-white/80 hover:text-white flex items-center gap-1">
-                                <ExternalLink className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>New Tab</span>
-                            </a>
-                            <button onClick={() => setShowPdfPreview(false)} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
-                        </div>
-                    </div>
-                    <div className="flex-1 my-3 rounded-2xl overflow-hidden bg-white border border-white/15">
-                        <iframe src="/laundry-slip-format.pdf#toolbar=0" className="w-full h-full border-none" title="Official Laundry Slip" />
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                        <a href="/laundry-slip-format.pdf" download="JIIT_Official_Laundry_Slip.pdf" className="flex-1 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-98 transition">
-                            <Download className="w-3.5 h-3.5" /><span>Save to Device</span>
-                        </a>
-                        <button onClick={() => setShowPdfPreview(false)} className="py-3 px-5 rounded-xl glass-panel border border-white/20 text-white font-semibold text-xs active:scale-98 transition cursor-pointer">Close</button>
-                    </div>
-                </div>
-            )}
+            {/* Student Bottom Navigation Bar */}
+            <StudentNavbar activeTab="record" />
         </div>
     );
 }

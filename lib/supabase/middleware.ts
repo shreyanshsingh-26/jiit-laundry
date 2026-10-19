@@ -1,6 +1,22 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const ADMIN_EMAILS = [
+  'shreyxnshsingh@gmail.com',
+  'jiitpool@gmail.com',
+  'jiitlaundry.help@gmail.com',
+];
+
+function isUserAdmin(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  const envEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return ADMIN_EMAILS.includes(clean) || envEmails.includes(clean);
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -29,7 +45,6 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh auth session
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -37,61 +52,62 @@ export async function updateSession(request: NextRequest) {
   const url = request.nextUrl.clone();
   const pathname = url.pathname;
 
-  // Public / Auth routes
   const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/auth');
   const isStaticRoute =
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
-    pathname.includes('.') || // static assets like logo.png
+    pathname.includes('.') ||
     pathname === '/favicon.ico';
 
   if (isStaticRoute) {
     return supabaseResponse;
   }
 
-  // 1. If NOT logged in and trying to access app pages -> Redirect to /login
+  // 1. Not logged in -> send to /login
   if (!user && !isAuthRoute) {
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }
 
-  // 2. If logged in, check Domain & Admin Whitelist Rules
+  // 2. Logged in user handling
   if (user) {
-    const email = user.email || '';
-    const adminEmails = (process.env.ADMIN_EMAILS || '')
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    const email = (user.email || '').toLowerCase().trim();
+    const isJiit = email.endsWith('@mail.jiit.ac.in');
+    const isAdmin = isUserAdmin(email);
 
-    const isJiitEmail = email.toLowerCase().endsWith('@mail.jiit.ac.in');
-    const isAdminWhitelisted = adminEmails.includes(email.toLowerCase());
-
-    // Domain Gate: Must be @mail.jiit.ac.in OR in ADMIN_EMAILS
-    if (!isJiitEmail && !isAdminWhitelisted) {
+    // Domain Gate: block personal gmail unless whitelisted admin
+    if (!isJiit && !isAdmin) {
       await supabase.auth.signOut();
       url.pathname = '/login';
       url.searchParams.set('error', 'domain_restricted');
       return NextResponse.redirect(url);
     }
 
-    // If logged in and on /login -> route to app
-    if (isAuthRoute) {
-      url.pathname = '/record';
+    // If hitting /login or root:
+    if (isAuthRoute || pathname === '/') {
+      url.pathname = isAdmin ? '/admin/dashboard' : '/record';
       return NextResponse.redirect(url);
     }
 
-    // Admin Route Protection: /admin requires admin privileges
-    if (pathname.startsWith('/admin')) {
-      // Query profiles for role or check whitelist
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    // ─── ADMIN USER: BLOCK FROM STUDENT PAGES ───
+    if (isAdmin) {
+      const isStudentPage =
+        pathname.startsWith('/record') ||
+        pathname.startsWith('/lost-found') ||
+        pathname.startsWith('/community') ||
+        pathname.startsWith('/profile') ||
+        pathname.startsWith('/report') ||
+        pathname === '/onboarding';
 
-      const isAdmin = profile?.role === 'admin' || isAdminWhitelisted;
+      if (isStudentPage) {
+        url.pathname = '/admin/dashboard';
+        return NextResponse.redirect(url);
+      }
+    }
 
-      if (!isAdmin) {
+    // ─── STUDENT USER: BLOCK FROM ADMIN PAGES ───
+    if (!isAdmin) {
+      if (pathname.startsWith('/admin')) {
         url.pathname = '/record';
         return NextResponse.redirect(url);
       }
