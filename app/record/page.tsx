@@ -345,17 +345,37 @@ export default function RecordPage() {
         } catch (err) { console.error('Error updating upvote:', err); }
     };
 
-    const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+       const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !userId) return;
         try {
             setUploadingCard(true);
+
+            // 1. Purge any previous card photos in this student's folder
+            try {
+                const { data: existingFiles } = await supabase.storage
+                    .from('laundry-cards')
+                    .list(userId);
+
+                if (existingFiles && existingFiles.length > 0) {
+                    const filesToDelete = existingFiles.map((f) => `${userId}/${f.name}`);
+                    await supabase.storage
+                        .from('laundry-cards')
+                        .remove(filesToDelete);
+                }
+            } catch (cleanupErr) {
+                console.warn('Could not remove old card file:', cleanupErr);
+            }
+
+            // 2. Compress & Upload new card photo
             const compressedBlob = await compressImage(file, 1280, 0.85);
             const fileName = `${userId}/physical_card_${Date.now()}.jpg`;
             const { error: uploadErr } = await supabase.storage
-                .from('laundry-cards').upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
+                .from('laundry-cards')
+                .upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
             if (uploadErr) throw uploadErr;
 
+            // 3. Update active laundry assignment in DB
             const { data: urlData } = supabase.storage.from('laundry-cards').getPublicUrl(fileName);
             const { error: dbErr } = await supabase
                 .from('laundry_assignments')
@@ -374,7 +394,7 @@ export default function RecordPage() {
             e.target.value = '';
         }
     };
-
+    
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
