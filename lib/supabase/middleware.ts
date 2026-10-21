@@ -7,6 +7,12 @@ const ADMIN_EMAILS = [
   'jiitlaundry.help@gmail.com',
 ];
 
+// Whitelisted test student accounts
+const TEST_STUDENT_EMAILS = [
+  'kush.singh3470@gmail.com',
+  'shreyansh.3470@gmail.com',
+];
+
 function isUserAdmin(email: string | null | undefined): boolean {
   if (!email) return false;
   const clean = email.toLowerCase().trim();
@@ -15,6 +21,12 @@ function isUserAdmin(email: string | null | undefined): boolean {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
   return ADMIN_EMAILS.includes(clean) || envEmails.includes(clean);
+}
+
+function isTestStudent(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  return TEST_STUDENT_EMAILS.includes(clean);
 }
 
 export async function updateSession(request: NextRequest) {
@@ -74,9 +86,10 @@ export async function updateSession(request: NextRequest) {
     const email = (user.email || '').toLowerCase().trim();
     const isJiit = email.endsWith('@mail.jiit.ac.in');
     const isAdmin = isUserAdmin(email);
+    const isAllowedTester = isTestStudent(email);
 
-    // Domain Gate: block personal gmail unless whitelisted admin
-    if (!isJiit && !isAdmin) {
+    // Domain Gate: allow JIIT college emails OR Admins OR Whitelisted Test Students
+    if (!isJiit && !isAdmin && !isAllowedTester) {
       await supabase.auth.signOut();
       url.pathname = '/login';
       url.searchParams.set('error', 'domain_restricted');

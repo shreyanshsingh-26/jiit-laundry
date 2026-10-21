@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
     ArrowLeft,
-    CreditCard,
+    Repeat,
     Zap,
     Search,
     Clock,
@@ -21,11 +21,12 @@ import {
     ExternalLink,
     ShieldAlert,
     Calendar,
-    Sparkles,
+    Smartphone,
+    CreditCard,
 } from 'lucide-react';
 
 type ReportCategory =
-    | 'card_issue'
+    | 'wrong_cycle'
     | 'fake_notice'
     | 'spam_post'
     | 'counter_closed'
@@ -36,7 +37,7 @@ interface CategoryOption {
     id: ReportCategory;
     label: string;
     sublabel: string;
-    icon: typeof CreditCard;
+    icon: typeof Bug;
     color: string;
     border: string;
     bg: string;
@@ -44,10 +45,10 @@ interface CategoryOption {
 
 const CATEGORIES: CategoryOption[] = [
     {
-        id: 'card_issue',
-        label: 'Card/Cycle Issue',
-        sublabel: 'Wrong Laundry number or cycle',
-        icon: CreditCard,
+        id: 'wrong_cycle',
+        label: 'Wrong Cycle / Card',
+        sublabel: 'Fix assigned cycle or tag #',
+        icon: Repeat,
         color: 'text-amber-400',
         border: 'border-amber-500/40',
         bg: 'bg-amber-500/10',
@@ -55,7 +56,7 @@ const CATEGORIES: CategoryOption[] = [
     {
         id: 'fake_notice',
         label: 'Fake Notice',
-        sublabel: 'Prank or wrong info',
+        sublabel: 'Prank or wrong notice in app',
         icon: Zap,
         color: 'text-rose-400',
         border: 'border-rose-500/40',
@@ -73,7 +74,7 @@ const CATEGORIES: CategoryOption[] = [
     {
         id: 'counter_closed',
         label: 'Counter Closed',
-        sublabel: 'Locked or staff absent',
+        sublabel: 'Locked during open hours',
         icon: Clock,
         color: 'text-fuchsia-400',
         border: 'border-fuchsia-500/40',
@@ -81,8 +82,8 @@ const CATEGORIES: CategoryOption[] = [
     },
     {
         id: 'app_glitch',
-        label: 'App Glitch',
-        sublabel: 'Bug or upload stuck',
+        label: 'App Bug / Glitch',
+        sublabel: 'Crash, upload stuck, broken',
         icon: Bug,
         color: 'text-emerald-400',
         border: 'border-emerald-500/40',
@@ -91,13 +92,46 @@ const CATEGORIES: CategoryOption[] = [
     {
         id: 'suggestion',
         label: 'Suggestion',
-        sublabel: 'New feature or idea',
+        sublabel: 'New feature or app idea',
         icon: Lightbulb,
         color: 'text-amber-300',
         border: 'border-amber-400/40',
         bg: 'bg-amber-400/10',
     },
 ];
+
+const STATUS_CONFIG: Record<string, { label: string; dot: string; pill: string }> = {
+    open: {
+        label: 'Open Ticket',
+        dot: 'bg-amber-400',
+        pill: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+    },
+    in_review: {
+        label: 'In Review',
+        dot: 'bg-sky-400 animate-pulse',
+        pill: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+    },
+    in_progress: {
+        label: 'In Review',
+        dot: 'bg-sky-400 animate-pulse',
+        pill: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+    },
+    resolved: {
+        label: 'Resolved',
+        dot: 'bg-emerald-400',
+        pill: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300',
+    },
+    pending: {
+        label: 'Pending',
+        dot: 'bg-amber-400',
+        pill: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+    },
+    rejected: {
+        label: 'Closed',
+        dot: 'bg-rose-400',
+        pill: 'bg-rose-500/15 border-rose-500/30 text-rose-300',
+    },
+};
 
 interface ReportItem {
     id: string;
@@ -108,9 +142,27 @@ interface ReportItem {
     incident_date?: string;
     image_url?: string;
     image_urls?: string[];
-    status: 'open' | 'in_progress' | 'resolved' | 'pending' | 'rejected';
+    status: 'open' | 'in_review' | 'in_progress' | 'resolved' | 'pending' | 'rejected';
     admin_response?: string | null;
     created_at: string;
+}
+
+function getDeviceInfo(): string {
+    try {
+        const ua = navigator.userAgent;
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+        const isAndroid = /Android/i.test(ua);
+        const isSafari = /Safari/i.test(ua) && !/Chrome/i.test(ua);
+        const isChrome = /Chrome/i.test(ua);
+        const isFirefox = /Firefox/i.test(ua);
+        const isPWA = window.matchMedia('(display-mode: standalone)').matches;
+        const os = isIOS ? 'iOS' : isAndroid ? 'Android' : 'Desktop';
+        const browser = isSafari ? 'Safari' : isChrome ? 'Chrome' : isFirefox ? 'Firefox' : 'Browser';
+        const mode = isPWA ? 'PWA' : 'Web';
+        return os + ' ' + browser + ' • ' + mode;
+    } catch {
+        return 'Unknown Device';
+    }
 }
 
 async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob> {
@@ -124,15 +176,9 @@ async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<
                 let width = img.width;
                 let height = img.height;
                 if (width > height) {
-                    if (width > maxDim) {
-                        height = Math.round((height * maxDim) / width);
-                        width = maxDim;
-                    }
+                    if (width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; }
                 } else {
-                    if (height > maxDim) {
-                        width = Math.round((width * maxDim) / height);
-                        height = maxDim;
-                    }
+                    if (height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; }
                 }
                 const canvas = document.createElement('canvas');
                 canvas.width = width;
@@ -140,7 +186,11 @@ async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<
                 const ctx = canvas.getContext('2d');
                 if (!ctx) return resolve(file);
                 ctx.drawImage(img, 0, 0, width, height);
-                canvas.toBlob((blob) => (blob ? resolve(blob) : resolve(file)), 'image/jpeg', quality);
+                canvas.toBlob(
+                    (blob) => (blob ? resolve(blob) : resolve(file)),
+                    'image/jpeg',
+                    quality
+                );
             };
             img.onerror = () => reject(new Error('Failed to compress image'));
         };
@@ -157,12 +207,23 @@ export default function ReportPage() {
     const [studentName, setStudentName] = useState('');
     const [laundryNumber, setLaundryNumber] = useState('');
     const [cycle, setCycle] = useState('');
+    const [cardImageUrl, setCardImageUrl] = useState<string | null>(null);
 
     const [activeTab, setActiveTab] = useState<'create' | 'history'>('create');
     const [reports, setReports] = useState<ReportItem[]>([]);
 
-    // Form inputs
-    const [category, setCategory] = useState<ReportCategory>('card_issue');
+    // Category with lazy initializer
+    const [category, setCategory] = useState<ReportCategory>(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const catParam = params.get('category') as ReportCategory | null;
+            if (catParam && CATEGORIES.some((c) => c.id === catParam)) {
+                return catParam;
+            }
+        }
+        return 'wrong_cycle';
+    });
+
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [incidentDate, setIncidentDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -172,35 +233,42 @@ export default function ReportPage() {
     const [submitSuccessTicket, setSubmitSuccessTicket] = useState<string | null>(null);
 
     const isSuggestion = category === 'suggestion';
+    const isWrongCycle = category === 'wrong_cycle';
+    const hasPhotoUpload = !isSuggestion && !isWrongCycle;
+    const hasDate = !isSuggestion && !isWrongCycle;
+    const hasDeviceInfo = category === 'app_glitch';
+
+    // Validation: Title must have at least 5 letters. Description is OPTIONAL!
+    const isTitleValid = title.trim().length >= 5;
+    const isFormValid = isTitleValid;
+
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        async function loadProfileAndReports() {
+        async function loadData() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
-                if (!user) {
-                    router.replace('/login');
-                    return;
-                }
+                if (!user) { router.replace('/login'); return; }
                 setUserId(user.id);
 
                 const { data: profile } = await supabase
                     .from('profiles')
-                    .select('name')
+                    .select('full_name')
                     .eq('id', user.id)
                     .maybeSingle();
-                if (profile?.name) setStudentName(profile.name);
+                if (profile?.full_name) setStudentName(profile.full_name);
 
                 const { data: assign } = await supabase
                     .from('laundry_assignments')
-                    .select('laundry_number, cycle_days, cycle')
+                    .select('laundry_number, cycle_days, card_image_url')
                     .eq('user_id', user.id)
                     .eq('status', 'active')
                     .maybeSingle();
 
                 if (assign) {
                     setLaundryNumber(assign.laundry_number || '');
-                    setCycle(assign.cycle_days || assign.cycle || '');
+                    setCycle(assign.cycle_days || '');
+                    if (assign.card_image_url) setCardImageUrl(assign.card_image_url);
                 }
 
                 const { data: reportsData } = await supabase
@@ -209,20 +277,19 @@ export default function ReportPage() {
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false });
 
-                if (reportsData) setReports(reportsData);
+                if (reportsData) setReports(reportsData as ReportItem[]);
             } catch (err) {
-                console.error('Error loading reports data:', err);
+                console.error('Error loading report page:', err);
             } finally {
                 setLoading(false);
             }
         }
-        loadProfileAndReports();
+        void loadData();
     }, [router, supabase]);
 
     const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
         if (files.length === 0) return;
-
         const combined = [...selectedImages, ...files].slice(0, 2);
         setSelectedImages(combined);
         setImagePreviews(combined.map((f) => URL.createObjectURL(f)));
@@ -230,29 +297,35 @@ export default function ReportPage() {
     };
 
     const removeImage = (index: number) => {
-        const nextImages = selectedImages.filter((_, i) => i !== index);
-        setSelectedImages(nextImages);
-        setImagePreviews(nextImages.map((f) => URL.createObjectURL(f)));
+        const next = selectedImages.filter((_, i) => i !== index);
+        setSelectedImages(next);
+        setImagePreviews(next.map((f) => URL.createObjectURL(f)));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!userId || !title.trim() || !description.trim()) return;
+        if (!userId || !isFormValid) return;
 
         try {
             setSubmitting(true);
-            const uploadedUrls: string[] = [];
 
-            // Only upload photos if not suggestion
-            if (!isSuggestion) {
+            // Append device tag for app_glitch only
+            const deviceTag = hasDeviceInfo ? getDeviceInfo() : null;
+            let finalDescription = description.trim();
+            if (deviceTag) {
+                finalDescription = finalDescription
+                    ? finalDescription + '\n\n[Device: ' + deviceTag + ']'
+                    : '[Device: ' + deviceTag + ']';
+            }
+
+            const uploadedUrls: string[] = [];
+            if (hasPhotoUpload) {
                 for (const file of selectedImages) {
                     const compressed = await compressImage(file, 1200, 0.85);
-                    const fileName = `${userId}/${Date.now()}_report_${Math.random().toString(36).substring(7)}.jpg`;
-
+                    const fileName = userId + '/' + Date.now() + '_report_' + Math.random().toString(36).substring(7) + '.jpg';
                     const { error: uploadError } = await supabase.storage
                         .from('report-images')
                         .upload(fileName, compressed, { contentType: 'image/jpeg' });
-
                     if (!uploadError) {
                         const { data } = supabase.storage.from('report-images').getPublicUrl(fileName);
                         if (data?.publicUrl) uploadedUrls.push(data.publicUrl);
@@ -269,8 +342,8 @@ export default function ReportPage() {
                     cycle: cycle || null,
                     category,
                     title: title.trim(),
-                    description: description.trim(),
-                    incident_date: isSuggestion ? new Date().toISOString().split('T')[0] : incidentDate,
+                    description: finalDescription,
+                    incident_date: hasDate ? incidentDate : new Date().toISOString().split('T')[0],
                     image_url: uploadedUrls[0] || null,
                     image_urls: uploadedUrls,
                     status: 'open',
@@ -281,12 +354,15 @@ export default function ReportPage() {
             if (insertError) throw insertError;
 
             if (newReport) {
-                setReports((prev) => [newReport, ...prev]);
-                setSubmitSuccessTicket(newReport.ticket_id || `REP-${Math.floor(1000 + Math.random() * 9000)}`);
+                setReports((prev) => [newReport as ReportItem, ...prev]);
+                setSubmitSuccessTicket(
+                    newReport.ticket_id || 'REP-' + Math.floor(1000 + Math.random() * 9000)
+                );
             }
 
             setTitle('');
             setDescription('');
+            setIncidentDate(new Date().toISOString().split('T')[0]);
             setSelectedImages([]);
             setImagePreviews([]);
         } catch (err: unknown) {
@@ -300,26 +376,26 @@ export default function ReportPage() {
 
     const handleWhatsAppEscalate = (ticketId?: string, repTitle?: string) => {
         const text = ticketId
-            ? `Hi Admin, I have submitted report #${ticketId} regarding "${repTitle || 'Grievance'}". (Laundry #${laundryNumber || 'N/A'}). Could you please check?`
-            : `Hi Admin, I am student #${laundryNumber || 'N/A'} and I need assistance from the Laundry Desk.`;
-        window.open(`https://wa.me/918586992630?text=${encodeURIComponent(text)}`, '_blank');
+            ? 'Hi Admin, I submitted app support ticket #' + ticketId + ' regarding "' + (repTitle || 'App Issue') + '". Laundry #' + (laundryNumber || 'N/A') + '. Please check.'
+            : 'Hi Admin, I need help with the JIIT Laundry app. My laundry number is #' + (laundryNumber || 'N/A') + '.';
+        window.open('https://wa.me/918586992630?text=' + encodeURIComponent(text), '_blank');
     };
 
     if (loading) {
         return (
             <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
                 <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
-                <p className="text-xs text-[#94A3B8] font-mono">Loading Grievance Desk...</p>
+                <p className="text-xs text-[#94A3B8] font-mono">Loading Support Desk...</p>
             </div>
         );
     }
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] p-4 sm:p-6 pb-24 relative overflow-x-hidden">
-            {/* Top Glowing Ambient Aura */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[340px] sm:w-[500px] h-[300px] bg-gradient-to-b from-amber-500/12 via-orange-500/5 to-transparent rounded-full blur-[100px] pointer-events-none z-0" />
 
             <div className="max-w-md w-full mx-auto space-y-4 relative z-10">
+
                 {/* Header */}
                 <header className="flex items-center justify-between pb-1">
                     <button
@@ -333,62 +409,65 @@ export default function ReportPage() {
                             <ShieldAlert className="w-4 h-4 text-amber-400" />
                             Help & Feedback Desk
                         </h1>
-                        <p className="text-[10px] text-[#94A3B8] font-mono">STUDENT GRIEVANCE REDRESSAL</p>
+                        <p className="text-[10px] text-[#94A3B8] font-mono">STUDENT APP SUPPORT</p>
                     </div>
                     <div className="w-9" />
                 </header>
 
-                {/* 🚨 Emergency WhatsApp Card */}
-                <div className="rounded-2xl p-3.5 bg-gradient-to-r from-emerald-950/40 via-emerald-900/20 to-transparent border border-emerald-500/30 shadow-[0_4px_20px_rgba(16,185,129,0.1)] flex items-center justify-between gap-3">
+                {/* WhatsApp Banner */}
+                <div className="rounded-2xl p-3.5 bg-gradient-to-r from-emerald-950/40 via-emerald-900/20 to-transparent border border-emerald-500/30 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400">
                             <MessageSquare className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
                             <p className="text-xs font-bold text-white truncate">Need Immediate Help?</p>
-                            <p className="text-[10px] text-emerald-300/80 truncate">Direct WhatsApp Escalation Desk</p>
+                            <p className="text-[10px] text-emerald-300/80 truncate">Direct WhatsApp to App Admin</p>
                         </div>
                     </div>
                     <button
                         onClick={() => handleWhatsAppEscalate()}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1 transition active:scale-95 shadow-md shadow-emerald-500/20 shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1 transition active:scale-95 shrink-0 cursor-pointer"
                     >
                         <span>Chat</span>
                         <ExternalLink className="w-3 h-3" />
                     </button>
                 </div>
 
-                {/* Tabs Switcher */}
+                {/* Tabs */}
                 <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.03] border border-white/10">
                     <button
                         onClick={() => { setActiveTab('create'); setSubmitSuccessTicket(null); }}
-                        className={`py-2 text-xs font-bold rounded-xl transition ${activeTab === 'create'
-                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
-                            : 'text-[#94A3B8] hover:text-white'
-                            }`}
+                        className={`py-2 text-xs font-bold rounded-xl transition ${
+                            activeTab === 'create'
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
+                                : 'text-[#94A3B8] hover:text-white'
+                        }`}
                     >
                         File a Report
                     </button>
                     <button
                         onClick={() => setActiveTab('history')}
-                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${activeTab === 'history'
-                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
-                            : 'text-[#94A3B8] hover:text-white'
-                            }`}
+                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
+                            activeTab === 'history'
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
+                                : 'text-[#94A3B8] hover:text-white'
+                        }`}
                     >
-                        <span>My Reports</span>
+                        <span>My Tickets</span>
                         {reports.length > 0 && (
-                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-black/40 text-white">
+                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-black/40 text-white">
                                 {reports.length}
                             </span>
                         )}
                     </button>
                 </div>
 
-                {/* TAB 1: FILE A REPORT / SUGGESTION */}
+                {/* ====== TAB 1: FILE A REPORT ====== */}
                 {activeTab === 'create' && (
                     <div className="glass-panel rounded-3xl p-5 border border-white/10 space-y-4">
                         {submitSuccessTicket ? (
+                            /* Success State */
                             <div className="py-8 text-center space-y-3 animate-in zoom-in-95 duration-200">
                                 <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)]">
                                     <CheckCircle2 className="w-8 h-8" />
@@ -398,18 +477,18 @@ export default function ReportPage() {
                                         #{submitSuccessTicket}
                                     </span>
                                     <h3 className="text-base font-extrabold text-white pt-1">
-                                        {isSuggestion ? 'Suggestion Sent!' : 'Report Logged Successfully'}
+                                        {isSuggestion ? 'Suggestion Sent!' : 'Ticket Logged Successfully'}
                                     </h3>
                                     <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
                                         {isSuggestion
-                                            ? 'Thanks for helping improve the hostel laundry experience. Our team will review your idea!'
-                                            : 'Your ticket has been dispatched to the Admin Moderation Desk.'}
+                                            ? 'Thanks for helping improve the app! Your idea has been sent to the developer.'
+                                            : 'Your ticket has been dispatched to the Admin Desk. You will be notified when it is reviewed.'}
                                     </p>
                                 </div>
                                 <div className="pt-2 flex flex-col gap-2">
                                     {!isSuggestion && (
                                         <button
-                                            onClick={() => handleWhatsAppEscalate(submitSuccessTicket, 'Report')}
+                                            onClick={() => handleWhatsAppEscalate(submitSuccessTicket, title)}
                                             className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition cursor-pointer"
                                         >
                                             <MessageSquare className="w-4 h-4 fill-current" />
@@ -421,13 +500,15 @@ export default function ReportPage() {
                                         onClick={() => setActiveTab('history')}
                                         className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-semibold text-xs hover:bg-white/10 transition cursor-pointer"
                                     >
-                                        Track in My Reports
+                                        Track in My Tickets →
                                     </button>
                                 </div>
                             </div>
                         ) : (
+                            /* Form */
                             <form onSubmit={handleSubmit} className="space-y-4">
-                                {/* 2x3 Balanced Grid: Single-Line Logo + Title */}
+
+                                {/* Category Grid - Clean height, no truncation */}
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                                         <span>Select Category</span>
@@ -437,30 +518,27 @@ export default function ReportPage() {
                                         {CATEGORIES.map((cat) => {
                                             const Icon = cat.icon;
                                             const isSelected = category === cat.id;
-
                                             return (
                                                 <button
                                                     key={cat.id}
                                                     type="button"
                                                     onClick={() => setCategory(cat.id)}
-                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between cursor-pointer ${isSelected
-                                                        ? `${cat.bg} ${cat.border} ring-1 ring-amber-400/50 shadow-md`
-                                                        : 'bg-white/[0.02] border-white/10 hover:border-white/20'
-                                                        }`}
+                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between min-h-[55px] cursor-pointer ${
+                                                        isSelected
+                                                            ? cat.bg + ' ' + cat.border + ' ring-1 ring-amber-400/50 shadow-md'
+                                                            : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                                                    }`}
                                                 >
-                                                    {/* Single Line: Icon + Title + Active Dot */}
                                                     <div className="flex items-center gap-2 w-full min-w-0">
-                                                        <Icon className={`w-4 h-4 shrink-0 ${cat.color}`} />
-                                                        <span className="text-xs font-bold text-white truncate">
+                                                        <Icon className={'w-4 h-4 shrink-0 ' + cat.color} />
+                                                        <span className="text-xs font-bold text-white leading-tight">
                                                             {cat.label}
                                                         </span>
                                                         {isSelected && (
                                                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 ml-auto shrink-0 animate-pulse" />
                                                         )}
                                                     </div>
-
-                                                    {/* Subtitle */}
-                                                    <p className="text-[10px] text-[#94A3B8] truncate mt-1">
+                                                    <p className="text-[10px] text-[#94A3B8] leading-tight mt-1.5">
                                                         {cat.sublabel}
                                                     </p>
                                                 </button>
@@ -469,22 +547,84 @@ export default function ReportPage() {
                                     </div>
                                 </div>
 
-                                {/* Title */}
+                                {/* Wrong Cycle: show current assignment card */}
+                                {isWrongCycle && (
+                                    <div className="p-3.5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-2">
+                                        <p className="text-[10px] font-mono text-amber-400 font-bold uppercase">
+                                            Your Current Laundry Assignment
+                                        </p>
+                                        <div className="flex items-center gap-3">
+                                            <div className="space-y-0.5">
+                                                <p className="text-xs text-[#94A3B8]">
+                                                    Laundry Tag:{' '}
+                                                    <span className="font-bold text-amber-400 font-mono">
+                                                        {laundryNumber ? '#' + laundryNumber : 'Not assigned'}
+                                                    </span>
+                                                </p>
+                                                <p className="text-xs text-[#94A3B8]">
+                                                    Cycle:{' '}
+                                                    <span className="font-bold text-white">
+                                                        {cycle || 'Not assigned'}
+                                                    </span>
+                                                </p>
+                                            </div>
+                                            {cardImageUrl && (
+                                                <a
+                                                    href={cardImageUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="ml-auto w-16 h-16 rounded-xl overflow-hidden border border-amber-500/30 bg-black/40 hover:opacity-80 transition shrink-0"
+                                                >
+                                                    <img
+                                                        src={cardImageUrl}
+                                                        alt="Your Laundry Card"
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                </a>
+                                            )}
+                                            {!cardImageUrl && (
+                                                <div className="ml-auto w-16 h-16 rounded-xl border border-amber-500/20 bg-white/[0.03] flex items-center justify-center shrink-0">
+                                                    <CreditCard className="w-6 h-6 text-amber-500/40" />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <p className="text-[10px] text-[#94A3B8]">
+                                            State the correct number or cycle you want to be assigned.
+                                            Admin will verify and update it.
+                                        </p>
+                                    </div>
+                                )}
+
+                                                                {/* Title with wrapper and mandatory star */}
                                 <div className="space-y-1.5">
                                     <div className="flex justify-between items-center text-xs">
-                                        <label className="font-bold text-white">
-                                            {isSuggestion ? 'Suggestion Summary' : 'Title / Brief Summary'}
+                                        <label className="font-bold text-white flex items-center gap-1.5">
+                                            <span>{isSuggestion ? 'Suggestion Summary' : 'Title / Summary'}</span>
+                                            <span className="text-amber-400 font-bold">*</span>
+                                            <span className="text-[10px] font-mono text-[#94A3B8]">
+                                                (Min 5 characters)
+                                            </span>
                                         </label>
-                                        <span className="text-[10px] font-mono text-[#94A3B8]">{title.length}/60</span>
+                                        <span className={`text-[10px] font-mono font-bold ${isTitleValid ? 'text-emerald-400' : 'text-amber-400'}`}>
+                                            {title.length}/60
+                                        </span>
                                     </div>
                                     <input
                                         type="text"
                                         maxLength={60}
                                         required
                                         placeholder={
-                                            isSuggestion
-                                                ? 'e.g. Add notification sound or auto-reminders'
-                                                : 'e.g. Someone took my card number #1042'
+                                            isWrongCycle
+                                                ? 'e.g. I selected wrong cycle, correct is Tue/Fri'
+                                                : isSuggestion
+                                                ? 'e.g. Add notification sound for cycle reminders'
+                                                : category === 'fake_notice'
+                                                ? 'e.g. Notice about holiday counter is a prank'
+                                                : category === 'spam_post'
+                                                ? 'e.g. Fake lost item posted with random image'
+                                                : category === 'counter_closed'
+                                                ? 'e.g. App shows counter open but it was locked'
+                                                : 'e.g. Slip upload stuck at 99% on Safari'
                                         }
                                         value={title}
                                         onChange={(e) => setTitle(e.target.value)}
@@ -492,8 +632,8 @@ export default function ReportPage() {
                                     />
                                 </div>
 
-                                {/* Incident Date (Only for issue reports, hidden for suggestions) */}
-                                {!isSuggestion && (
+                                {/* Date of Incident */}
+                                {hasDate && (
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-bold text-white flex items-center gap-1.5">
                                             <Calendar className="w-3.5 h-3.5 text-amber-400" />
@@ -509,22 +649,30 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                {/* Description */}
+                                {/* Description - OPTIONAL */}
                                 <div className="space-y-1.5">
                                     <div className="flex justify-between items-center text-xs">
                                         <label className="font-bold text-white">
-                                            {isSuggestion ? 'Details / Idea Explanation' : 'Detailed Explanation'}
+                                            {isSuggestion ? 'Explain Your Idea' : 'Detailed Description'}
+                                            <span className="text-[10px] font-normal text-[#94A3B8] ml-1.5">(Optional)</span>
                                         </label>
                                         <span className="text-[10px] font-mono text-[#94A3B8]">{description.length}/350</span>
                                     </div>
                                     <textarea
                                         rows={3}
                                         maxLength={350}
-                                        required
                                         placeholder={
-                                            isSuggestion
-                                                ? 'Share your idea, improvement, or what would make laundry easier...'
-                                                : 'Describe what happened, card numbers, or what went wrong...'
+                                            isWrongCycle
+                                                ? 'e.g. My physical laundry card says Tue/Fri but the app assigned Mon/Thu. Please correct to Tue/Fri.'
+                                                : isSuggestion
+                                                ? 'Share your idea or what would make the app better...'
+                                                : category === 'fake_notice'
+                                                ? 'Describe which notice is fake, who posted it, and what the correct info is...'
+                                                : category === 'spam_post'
+                                                ? 'Describe the spam post, what item it claims, and why it looks fake...'
+                                                : category === 'counter_closed'
+                                                ? 'What time did you go? Was the counter door locked? Was staff absent?'
+                                                : 'Describe what happened, what you tapped, and what the app showed...'
                                         }
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
@@ -532,13 +680,23 @@ export default function ReportPage() {
                                     />
                                 </div>
 
-                                {/* Evidence Photo Upload (HIDDEN FOR SUGGESTIONS) */}
-                                {!isSuggestion && (
+                                {/* Device info notice */}
+                                {hasDeviceInfo && (
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.02] border border-white/5">
+                                        <Smartphone className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                                        <p className="text-[10px] text-[#94A3B8]">
+                                            Your device & browser info will be auto-attached to help diagnose the issue.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Photo Upload */}
+                                {hasPhotoUpload && (
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-center text-xs">
                                             <label className="font-bold text-white flex items-center gap-1.5">
                                                 <Camera className="w-3.5 h-3.5 text-amber-400" />
-                                                Evidence Photos (Optional)
+                                                Screenshot / Evidence (Optional)
                                             </label>
                                             <span className="text-[10px] font-mono text-[#94A3B8]">
                                                 {selectedImages.length}/2 photos
@@ -556,7 +714,10 @@ export default function ReportPage() {
 
                                         <div className="grid grid-cols-2 gap-2">
                                             {imagePreviews.map((url, idx) => (
-                                                <div key={idx} className="relative h-28 rounded-xl overflow-hidden border border-white/20 bg-black/40 group">
+                                                <div
+                                                    key={idx}
+                                                    className="relative h-28 rounded-xl overflow-hidden border border-white/20 bg-black/40 group"
+                                                >
                                                     <img src={url} alt="Evidence preview" className="w-full h-full object-cover" />
                                                     <button
                                                         type="button"
@@ -567,7 +728,6 @@ export default function ReportPage() {
                                                     </button>
                                                 </div>
                                             ))}
-
                                             {selectedImages.length < 2 && (
                                                 <button
                                                     type="button"
@@ -582,26 +742,25 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                {/* Adaptive Submit Button */}
+                                {/* Submit Button - Warm Amber/Orange gradient */}
                                 <button
                                     type="submit"
-                                    disabled={submitting}
-                                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 font-black text-xs tracking-wide flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(245,158,11,0.3)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-98 transition disabled:opacity-50 cursor-pointer"
+                                    disabled={!isFormValid || submitting}
+                                    className={`w-full py-3.5 rounded-2xl font-black text-xs tracking-wide flex items-center justify-center gap-2 transition ${
+                                        !isFormValid || submitting
+                                            ? 'bg-white/[0.04] border border-white/10 text-white/30 cursor-not-allowed shadow-none'
+                                            : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-98 cursor-pointer'
+                                    }`}
                                 >
                                     {submitting ? (
                                         <>
                                             <Loader2 className="w-4 h-4 animate-spin" />
-                                            <span>{isSuggestion ? 'Sending Suggestion...' : 'Submitting Report...'}</span>
-                                        </>
-                                    ) : isSuggestion ? (
-                                        <>
-                                            <Sparkles className="w-4 h-4" />
-                                            <span>Send Suggestion</span>
+                                            <span>{isSuggestion ? 'Submitting Suggestion...' : 'Submitting Ticket...'}</span>
                                         </>
                                     ) : (
                                         <>
                                             <Send className="w-4 h-4" />
-                                            <span>Submit Report</span>
+                                            <span>{isSuggestion ? 'Submit Suggestion' : 'Submit Ticket'}</span>
                                         </>
                                     )}
                                 </button>
@@ -610,7 +769,7 @@ export default function ReportPage() {
                     </div>
                 )}
 
-                {/* TAB 2: MY REPORTS HISTORY */}
+                {/* ====== TAB 2: MY TICKETS ====== */}
                 {activeTab === 'history' && (
                     <div className="space-y-3">
                         {reports.length === 0 ? (
@@ -618,18 +777,23 @@ export default function ReportPage() {
                                 <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
                                     <CheckCircle2 className="w-6 h-6" />
                                 </div>
-                                <h3 className="text-sm font-bold text-white">No Reports Filed</h3>
+                                <h3 className="text-sm font-bold text-white">No Tickets Yet</h3>
                                 <p className="text-xs text-[#94A3B8]">
-                                    You don&apos;t have any active or previous grievances registered with the desk.
+                                    You have not filed any support tickets yet. Use &quot;File a Report&quot; if you face an app issue.
                                 </p>
                             </div>
                         ) : (
                             reports.map((rep) => {
                                 const matchedCat = CATEGORIES.find((c) => c.id === rep.category) || CATEGORIES[0];
                                 const CatIcon = matchedCat.icon;
+                                const statusInfo = STATUS_CONFIG[rep.status] || STATUS_CONFIG.open;
 
-                                const isResolved = rep.status === 'resolved';
-                                const isInProgress = rep.status === 'in_progress';
+                                const deviceTag = rep.description.includes('[Device:')
+                                    ? (rep.description.split('[Device:')[1] || '').replace(']', '').trim()
+                                    : '';
+                                const displayDescription = rep.description.includes('\n\n[Device:')
+                                    ? rep.description.split('\n\n[Device:')[0].trim()
+                                    : rep.description;
 
                                 return (
                                     <div
@@ -638,8 +802,8 @@ export default function ReportPage() {
                                     >
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-1.5">
-                                                <div className={`p-1 rounded-lg ${matchedCat.bg} ${matchedCat.color}`}>
-                                                    <CatIcon className="w-3.5 h-3.5" />
+                                                <div className={'p-1 rounded-lg ' + matchedCat.bg}>
+                                                    <CatIcon className={'w-3.5 h-3.5 ' + matchedCat.color} />
                                                 </div>
                                                 <span className="text-xs font-bold text-white">{matchedCat.label}</span>
                                                 {rep.ticket_id && (
@@ -648,26 +812,28 @@ export default function ReportPage() {
                                                     </span>
                                                 )}
                                             </div>
-
-                                            <span
-                                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border flex items-center gap-1 ${isResolved
-                                                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                    : isInProgress
-                                                        ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
-                                                        : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                                                    }`}
-                                            >
-                                                <span className={`w-1.5 h-1.5 rounded-full ${isResolved ? 'bg-emerald-400' : isInProgress ? 'bg-sky-400 animate-pulse' : 'bg-amber-400'}`} />
-                                                {isResolved ? 'Resolved' : isInProgress ? 'In Review' : 'Open Ticket'}
+                                            <span className={'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border flex items-center gap-1 ' + statusInfo.pill}>
+                                                <span className={'w-1.5 h-1.5 rounded-full ' + statusInfo.dot} />
+                                                {statusInfo.label}
                                             </span>
                                         </div>
 
                                         <div className="space-y-1">
-                                            {rep.title && <h4 className="text-sm font-extrabold text-white">{rep.title}</h4>}
-                                            <p className="text-xs text-[#94A3B8] leading-relaxed">{rep.description}</p>
+                                            {rep.title && (
+                                                <h4 className="text-sm font-extrabold text-white">{rep.title}</h4>
+                                            )}
+                                            <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                                {displayDescription}
+                                            </p>
                                         </div>
 
-                                        {/* Evidence Photos */}
+                                        {deviceTag && (
+                                            <div className="flex items-center gap-1.5 text-[10px] text-[#94A3B8] font-mono">
+                                                <Smartphone className="w-3 h-3" />
+                                                <span>{deviceTag}</span>
+                                            </div>
+                                        )}
+
                                         {(rep.image_url || (rep.image_urls && rep.image_urls.length > 0)) && (
                                             <div className="flex gap-2 pt-1">
                                                 {(rep.image_urls || [rep.image_url!]).map((url, i) => (
@@ -684,17 +850,17 @@ export default function ReportPage() {
                                             </div>
                                         )}
 
-                                        {/* Admin Response Note */}
                                         {rep.admin_response && (
-                                            <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1">
-                                                <p className="text-[10px] font-mono text-[#2DD4BF] font-bold uppercase flex items-center gap-1">
-                                                    <span>🛡️ Desk Resolution Note:</span>
+                                            <div className="p-3 rounded-xl bg-[#0D9488]/10 border border-[#2DD4BF]/20 space-y-1">
+                                                <p className="text-[10px] font-mono text-[#2DD4BF] font-bold uppercase">
+                                                    🛡️ Admin Response
                                                 </p>
-                                                <p className="text-xs text-white/90 italic">&quot;{rep.admin_response}&quot;</p>
+                                                <p className="text-xs text-white/90 italic leading-relaxed">
+                                                    &quot;{rep.admin_response}&quot;
+                                                </p>
                                             </div>
                                         )}
 
-                                        {/* Footer */}
                                         <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[10px] text-[#94A3B8] font-mono">
                                             <span>Filed: {new Date(rep.created_at).toLocaleDateString()}</span>
                                             {rep.category !== 'suggestion' && (
@@ -703,7 +869,7 @@ export default function ReportPage() {
                                                     className="text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1 cursor-pointer"
                                                 >
                                                     <MessageSquare className="w-3 h-3" />
-                                                    <span>WhatsApp Desk</span>
+                                                    <span>WhatsApp Admin</span>
                                                 </button>
                                             )}
                                         </div>

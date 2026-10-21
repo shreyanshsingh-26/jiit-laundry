@@ -333,7 +333,7 @@ export default function OnboardingPage() {
                                         className="py-2 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white/90 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm"
                                     >
                                         <Mail className="w-3.5 h-3.5 text-cyan-300" />
-                                        <span>Email Warden</span>
+                                        <span>Email Admin</span>
                                     </button>
                                 </div>
                             </div>

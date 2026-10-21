@@ -7,6 +7,12 @@ const ADMIN_EMAILS = [
   'jiitlaundry.help@gmail.com',
 ];
 
+// Test student accounts allowed to bypass domain check (treated as Students)
+const TEST_STUDENT_EMAILS = [
+  'kush.singh3470@gmail.com',
+  'shreyansh.3470@gmail.com',
+];
+
 function isUserAdmin(email: string | null | undefined): boolean {
   if (!email) return false;
   const clean = email.toLowerCase().trim();
@@ -15,6 +21,12 @@ function isUserAdmin(email: string | null | undefined): boolean {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
   return ADMIN_EMAILS.includes(clean) || envEmails.includes(clean);
+}
+
+function isTestStudent(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  return TEST_STUDENT_EMAILS.includes(clean);
 }
 
 export async function GET(request: Request) {
@@ -47,9 +59,10 @@ export async function GET(request: Request) {
       const email = (user.email || '').toLowerCase().trim();
       const isJiit = email.endsWith('@mail.jiit.ac.in');
       const isAdmin = isUserAdmin(email);
+      const isAllowedTester = isTestStudent(email);
 
-      // Domain Gate
-      if (!isJiit && !isAdmin) {
+      // Domain Gate: Allows JIIT college emails OR Admins OR Test Student emails
+      if (!isJiit && !isAdmin && !isAllowedTester) {
         await supabase.auth.signOut();
         return NextResponse.redirect(`${origin}/login?error=domain_restricted`);
       }
@@ -76,7 +89,7 @@ export async function GET(request: Request) {
         return NextResponse.redirect(`${origin}/admin`);
       }
 
-      // ── STUDENT ──
+      // ── STUDENT (Includes JIIT emails & Allowed Test Students) ──
       if (!profile) {
         return NextResponse.redirect(`${origin}/onboarding`);
       }
