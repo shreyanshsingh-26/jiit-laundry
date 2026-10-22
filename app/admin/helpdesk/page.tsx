@@ -494,10 +494,10 @@ export default function ModHelpdeskPage() {
     // Helpers to parse title and description cleanly
     const parsedTitle = selectedReport
         ? selectedReport.subject ||
-          selectedReport.title ||
-          (selectedReport.description?.startsWith('[') && selectedReport.description.includes(']')
-              ? selectedReport.description.substring(1, selectedReport.description.indexOf(']')).trim()
-              : '')
+        selectedReport.title ||
+        (selectedReport.description?.startsWith('[') && selectedReport.description.includes(']')
+            ? selectedReport.description.substring(1, selectedReport.description.indexOf(']')).trim()
+            : '')
         : '';
 
     const parsedDescription = selectedReport
@@ -509,11 +509,13 @@ export default function ModHelpdeskPage() {
     // Collect all proof images
     const reportImages = selectedReport
         ? (selectedReport.image_urls && selectedReport.image_urls.length > 0
-              ? selectedReport.image_urls
-              : selectedReport.image_url
-                  ? [selectedReport.image_url]
-                  : []
-          ).filter(Boolean)
+            ? selectedReport.image_urls
+            : selectedReport.image_url
+                ? selectedReport.image_url.includes(',')
+                    ? selectedReport.image_url.split(',').map((u: string) => u.trim())
+                    : [selectedReport.image_url]
+                : []
+        ).filter(Boolean)
         : [];
 
     return (
@@ -1110,13 +1112,12 @@ export default function ModHelpdeskPage() {
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div className="flex items-center gap-3">
                                 <div
-                                    className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-                                        statusToConfirm === 'resolved'
+                                    className={`w-10 h-10 rounded-xl flex items-center justify-center border ${statusToConfirm === 'resolved'
                                             ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                                             : statusToConfirm === 'in_review'
                                                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                                                 : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                                    }`}
+                                        }`}
                                 >
                                     {statusToConfirm === 'resolved' ? (
                                         <CheckCircle2 className="w-5 h-5" />
@@ -1153,13 +1154,12 @@ export default function ModHelpdeskPage() {
                             <div className="flex items-center justify-between text-[#94A3B8]">
                                 <span>Target Status:</span>
                                 <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
-                                        statusToConfirm === 'resolved'
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${statusToConfirm === 'resolved'
                                             ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                                             : statusToConfirm === 'in_review'
                                                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                                                 : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                                    }`}
+                                        }`}
                                 >
                                     {statusToConfirm.replace('_', ' ').toUpperCase()}
                                 </span>
@@ -1213,13 +1213,12 @@ export default function ModHelpdeskPage() {
                                     }
                                 }}
                                 disabled={updatingStatus}
-                                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                                    statusToConfirm === 'resolved'
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${statusToConfirm === 'resolved'
                                         ? 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]'
                                         : statusToConfirm === 'in_review'
                                             ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.3)]'
                                             : 'bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]'
-                                }`}
+                                    }`}
                             >
                                 {updatingStatus ? (
                                     <>

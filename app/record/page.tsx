@@ -795,11 +795,11 @@ export default function RecordPage() {
                             </button>
                             {isTodayCycleDay ? (
                                 <button onClick={() => router.push('/record/create-announcement')} className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer">
-                                    <PlusCircle className="w-3 h-3" /><span>+ Post</span>
+                                    <PlusCircle className="w-3 h-3" /><span> Post</span>
                                 </button>
                             ) : (
                                 <div className="px-2 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-white/30 text-[10px] font-medium flex items-center gap-1 cursor-not-allowed">
-                                    <PlusCircle className="w-3 h-3" /><span>+ Post</span>
+                                    <PlusCircle className="w-3 h-3" /><span> Post</span>
                                 </div>
                             )}
                         </div>

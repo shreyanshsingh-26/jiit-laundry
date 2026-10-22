@@ -24,6 +24,11 @@ import {
     Smartphone,
     CreditCard,
     Flag,
+    RefreshCw,
+    ZoomIn,
+    Tag,
+    FileText,
+    ShieldCheck,
 } from 'lucide-react';
 
 type ReportCategory =
@@ -101,36 +106,42 @@ const CATEGORIES: CategoryOption[] = [
     },
 ];
 
-const STATUS_CONFIG: Record<string, { label: string; dot: string; pill: string }> = {
+const STATUS_CONFIG: Record<string, { label: string; dot: string; pill: string; step: number }> = {
     open: {
         label: 'Open Ticket',
         dot: 'bg-amber-400',
         pill: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+        step: 1,
     },
     in_review: {
         label: 'In Review',
         dot: 'bg-sky-400 animate-pulse',
         pill: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+        step: 2,
     },
     in_progress: {
         label: 'In Review',
         dot: 'bg-sky-400 animate-pulse',
         pill: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+        step: 2,
     },
     resolved: {
         label: 'Resolved',
         dot: 'bg-emerald-400',
         pill: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300',
+        step: 3,
     },
     pending: {
         label: 'Pending',
         dot: 'bg-amber-400',
         pill: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
+        step: 1,
     },
     rejected: {
         label: 'Closed',
         dot: 'bg-rose-400',
         pill: 'bg-rose-500/15 border-rose-500/30 text-rose-300',
+        step: 3,
     },
 };
 
@@ -139,7 +150,7 @@ interface ReportItem {
     ticket_id?: string;
     category: ReportCategory;
     title?: string;
-    subject?: string; // <--- ADD THIS LINE
+    subject?: string;
     description: string;
     incident_date?: string;
     image_url?: string;
@@ -167,44 +178,70 @@ function getDeviceInfo(): string {
     }
 }
 
-async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = document.createElement('img');
-            img.src = event.target?.result as string;
-            img.onload = () => {
+async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob | File> {
+    // If file is already small (< 500KB), don't waste CPU compressing it
+    if (file.size < 500 * 1024) {
+        return file;
+    }
+
+    return new Promise((resolve) => {
+        let objectUrl = '';
+        try {
+            objectUrl = URL.createObjectURL(file);
+        } catch {
+            return resolve(file);
+        }
+
+        const img = new Image();
+        img.src = objectUrl;
+
+        img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            try {
                 let width = img.width;
                 let height = img.height;
                 if (width > height) {
-                    if (width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; }
+                    if (width > maxDim) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    }
                 } else {
-                    if (height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; }
+                    if (height > maxDim) {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
                 }
+
                 const canvas = document.createElement('canvas');
                 canvas.width = width;
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) return resolve(file);
+
                 ctx.drawImage(img, 0, 0, width, height);
                 canvas.toBlob(
                     (blob) => (blob ? resolve(blob) : resolve(file)),
                     'image/jpeg',
                     quality
                 );
-            };
-            img.onerror = () => reject(new Error('Failed to compress image'));
+            } catch {
+                resolve(file);
+            }
         };
-        reader.onerror = () => reject(new Error('Failed to read file'));
+
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            // On any decode error, gracefully return raw file instead of crashing!
+            resolve(file);
+        };
     });
 }
-
 export default function ReportPage() {
     const router = useRouter();
     const supabase = createClient();
 
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [userId, setUserId] = useState<string | null>(null);
     const [studentName, setStudentName] = useState('');
     const [laundryNumber, setLaundryNumber] = useState('');
@@ -213,6 +250,23 @@ export default function ReportPage() {
 
     const [activeTab, setActiveTab] = useState<'create' | 'history'>('create');
     const [reports, setReports] = useState<ReportItem[]>([]);
+
+    // Track last seen time for unread response badge (Derived state - NO setState in effect!)
+    const [lastSeenReportsAt, setLastSeenReportsAt] = useState<number>(() => {
+        if (typeof window !== 'undefined') {
+            return Number(localStorage.getItem('last_seen_reports_at') || '0');
+        }
+        return 0;
+    });
+
+    const hasUnreadResponse =
+        activeTab !== 'history' &&
+        reports.some(
+            (r) => r.admin_response && new Date(r.created_at).getTime() > lastSeenReportsAt
+        );
+
+    // Zoom Image modal state
+    const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
     // URL parameter reading on load
     const [category, setCategory] = useState<ReportCategory>(() => {
@@ -272,7 +326,6 @@ export default function ReportPage() {
     const isSuggestion = category === 'suggestion';
     const isWrongCycle = category === 'wrong_cycle';
 
-    // Photo upload is available for ALL problem categories (including wrong_cycle)
     const hasPhotoUpload = !isSuggestion;
     const hasDate = !isSuggestion;
     const hasDeviceInfo = category === 'app_glitch';
@@ -282,11 +335,18 @@ export default function ReportPage() {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    // Initial Data Fetch on mount (clean React effect with isMounted pattern)
     useEffect(() => {
-        async function loadData() {
+        let isMounted = true;
+
+        async function initPage() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
-                if (!user) { router.replace('/login'); return; }
+                if (!isMounted) return;
+                if (!user) {
+                    router.replace('/login');
+                    return;
+                }
                 setUserId(user.id);
 
                 const { data: profile } = await supabase
@@ -294,6 +354,8 @@ export default function ReportPage() {
                     .select('full_name')
                     .eq('id', user.id)
                     .maybeSingle();
+
+                if (!isMounted) return;
                 if (profile?.full_name) setStudentName(profile.full_name);
 
                 const { data: assign } = await supabase
@@ -303,6 +365,7 @@ export default function ReportPage() {
                     .eq('status', 'active')
                     .maybeSingle();
 
+                if (!isMounted) return;
                 if (assign) {
                     setLaundryNumber(assign.laundry_number || '');
                     setCycle(assign.cycle_days || '');
@@ -315,15 +378,87 @@ export default function ReportPage() {
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false });
 
+                if (!isMounted) return;
                 if (reportsData) setReports(reportsData as ReportItem[]);
             } catch (err) {
                 console.error('Error loading report page:', err);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         }
-        void loadData();
+
+        void initPage();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
+
+    // Manual Refresh Trigger (Executed strictly on user click, NOT in an effect)
+    const handleManualRefresh = async () => {
+        if (!userId) return;
+        try {
+            setRefreshing(true);
+            const { data: reportsData } = await supabase
+                .from('reports')
+                .select('*')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false });
+
+            if (reportsData) setReports(reportsData as ReportItem[]);
+        } catch (err) {
+            console.error('Manual refresh error:', err);
+        } finally {
+            setRefreshing(false);
+        }
+    };
+
+    // ⚡ Realtime Channel: Listen for Admin Status Changes & Replies live
+    useEffect(() => {
+        if (!userId) return;
+
+        const channel = supabase
+            .channel(`student_tickets_${userId}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'reports',
+                    filter: `user_id=eq.${userId}`,
+                },
+                (payload) => {
+                    if (payload.eventType === 'UPDATE') {
+                        const updated = payload.new as ReportItem;
+                        setReports((prev) =>
+                            prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+                        );
+                    } else if (payload.eventType === 'INSERT') {
+                        const inserted = payload.new as ReportItem;
+                        setReports((prev) => [inserted, ...prev]);
+                    } else if (payload.eventType === 'DELETE') {
+                        const deleted = payload.old as { id: string };
+                        setReports((prev) => prev.filter((r) => r.id !== deleted.id));
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            void supabase.removeChannel(channel);
+        };
+    }, [userId, supabase]);
+
+    const handleOpenHistoryTab = () => {
+        setActiveTab('history');
+        const now = Date.now();
+        setLastSeenReportsAt(now);
+        try {
+            localStorage.setItem('last_seen_reports_at', now.toString());
+        } catch {
+            // localStorage unavailable
+        }
+    };
 
     const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
@@ -358,21 +493,25 @@ export default function ReportPage() {
             const uploadedUrls: string[] = [];
             if (hasPhotoUpload && selectedImages.length > 0) {
                 for (const file of selectedImages) {
-                    const compressed = await compressImage(file, 1200, 0.85);
-                    const fileName = `${userId}/${Date.now()}_report_${Math.random().toString(36).substring(7)}.jpg`;
-                    const { error: uploadError } = await supabase.storage
-                        .from('report-images')
-                        .upload(fileName, compressed, { contentType: 'image/jpeg' });
-                    if (!uploadError) {
-                        const { data } = supabase.storage.from('report-images').getPublicUrl(fileName);
-                        if (data?.publicUrl) uploadedUrls.push(data.publicUrl);
-                    } else {
-                        console.warn('Image upload error:', uploadError);
+                    try {
+                        const compressed = await compressImage(file, 1200, 0.85);
+                        const fileName = `${userId}/${Date.now()}_report_${Math.random().toString(36).substring(7)}.jpg`;
+                        const { error: uploadError } = await supabase.storage
+                            .from('report-images')
+                            .upload(fileName, compressed, { contentType: 'image/jpeg' });
+                        if (!uploadError) {
+                            const { data } = supabase.storage.from('report-images').getPublicUrl(fileName);
+                            if (data?.publicUrl) uploadedUrls.push(data.publicUrl);
+                        } else {
+                            console.warn('Image upload error:', uploadError);
+                        }
+                    } catch (imgErr) {
+                        console.warn('Skipping problematic image:', imgErr);
                     }
                 }
             }
 
-            // Rich description with title included at the top
+            // Rich description with title included at top for legacy systems
             const richDescription = title.trim()
                 ? `[${title.trim()}]\n\n${finalDescription || 'No additional details provided.'}`
                 : finalDescription;
@@ -390,7 +529,11 @@ export default function ReportPage() {
             if (laundryNumber) reportPayload.laundry_number = laundryNumber;
             if (cycle) reportPayload.cycle = cycle;
             if (hasDate) reportPayload.incident_date = incidentDate;
-            if (uploadedUrls[0]) reportPayload.image_url = uploadedUrls[0];
+            if (uploadedUrls.length > 0) {
+    reportPayload.image_url = uploadedUrls[0];
+    // Attach all URLs so admin side can display multiple photos
+    (reportPayload as Record<string, unknown>).image_urls = uploadedUrls;
+}
 
             let { data: newReport, error: insertError } = await supabase
                 .from('reports')
@@ -398,17 +541,17 @@ export default function ReportPage() {
                 .select()
                 .maybeSingle();
 
-            // Resilient fallback: If database schema lacks the new columns, insert with base columns
+            // Resilient fallback: If database schema lacks new columns
             if (insertError && insertError.message?.includes('column')) {
                 console.warn('Retrying with standard base columns:', insertError.message);
                 const basePayload = {
-                    user_id: userId,
-                    category,
-                    subject: title.trim(),
-                    description: richDescription,
-                    image_url: uploadedUrls[0] || null,
-                    status: 'open',
-                };
+    user_id: userId,
+    category,
+    subject: title.trim(),
+    description: richDescription,
+    image_url: uploadedUrls.join(','), // comma-separated so both images are kept even if column is text
+    status: 'open',
+};
                 const retry = await supabase.from('reports').insert(basePayload).select().maybeSingle();
                 newReport = retry.data;
                 insertError = retry.error;
@@ -479,11 +622,12 @@ export default function ReportPage() {
 
             <div className="max-w-md w-full mx-auto space-y-4 relative z-10">
 
-                {/* Header */}
+                {/* Header with Back Button, Center Title, and Top-Right Refresh Button */}
                 <header className="flex items-center justify-between pb-1">
                     <button
                         onClick={() => router.back()}
                         className="w-9 h-9 rounded-xl glass-panel border border-white/10 flex items-center justify-center text-white/80 hover:text-white active:scale-95 transition cursor-pointer"
+                        title="Back"
                     >
                         <ArrowLeft className="w-4 h-4" />
                     </button>
@@ -494,11 +638,20 @@ export default function ReportPage() {
                         </h1>
                         <p className="text-[10px] text-[#94A3B8] font-mono">STUDENT APP SUPPORT</p>
                     </div>
-                    <div className="w-9" />
+                    {/* Top Right Refresh Button to reload status */}
+                    <button
+                        type="button"
+                        onClick={() => void handleManualRefresh()}
+                        disabled={refreshing}
+                        className="w-9 h-9 rounded-xl glass-panel border border-white/10 flex items-center justify-center text-white/80 hover:text-white hover:border-amber-400/40 active:scale-95 transition cursor-pointer disabled:opacity-50"
+                        title="Refresh ticket status"
+                    >
+                        <RefreshCw className={`w-4 h-4 text-amber-400 ${refreshing ? 'animate-spin' : ''}`} />
+                    </button>
                 </header>
 
                 {/* WhatsApp Banner */}
-                <div className="rounded-2xl p-3.5 bg-gradient-to-r from-emerald-950/40 via-emerald-900/20 to-transparent border border-emerald-500/30 flex items-center justify-between gap-3">
+                <div className="rounded-2xl p-3.5 bg-gradient-to-r from-emerald-950/40 via-emerald-900/20 to-transparent border border-emerald-500/30 flex items-center justify-between gap-3 shadow-sm">
                     <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400">
                             <MessageSquare className="w-4 h-4" />
@@ -522,23 +675,30 @@ export default function ReportPage() {
                     <button
                         onClick={() => { setActiveTab('create'); setSubmitSuccessTicket(null); }}
                         className={`py-2 text-xs font-bold rounded-xl transition ${activeTab === 'create'
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
-                                : 'text-[#94A3B8] hover:text-white'
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
+                            : 'text-[#94A3B8] hover:text-white'
                             }`}
                     >
                         File a Report
                     </button>
                     <button
-                        onClick={() => setActiveTab('history')}
-                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${activeTab === 'history'
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
-                                : 'text-[#94A3B8] hover:text-white'
+                        onClick={handleOpenHistoryTab}
+                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 relative ${activeTab === 'history'
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
+                            : 'text-[#94A3B8] hover:text-white'
                             }`}
                     >
                         <span>My Tickets</span>
                         {reports.length > 0 && (
                             <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-black/40 text-white">
                                 {reports.length}
+                            </span>
+                        )}
+                        {/* 🔔 Pulsing glow dot if an admin replied and student hasn't opened history yet */}
+                        {hasUnreadResponse && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#070B0E]"></span>
                             </span>
                         )}
                     </button>
@@ -578,7 +738,7 @@ export default function ReportPage() {
                                         </button>
                                     )}
                                     <button
-                                        onClick={() => setActiveTab('history')}
+                                        onClick={handleOpenHistoryTab}
                                         className="w-full py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-semibold text-xs hover:bg-white/10 transition cursor-pointer"
                                     >
                                         Track in My Tickets →
@@ -634,8 +794,8 @@ export default function ReportPage() {
                                                     type="button"
                                                     onClick={() => setCategory(cat.id)}
                                                     className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between min-h-[55px] cursor-pointer ${isSelected
-                                                            ? cat.bg + ' ' + cat.border + ' ring-1 ring-amber-400/50 shadow-md'
-                                                            : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                                                        ? cat.bg + ' ' + cat.border + ' ring-1 ring-amber-400/50 shadow-md'
+                                                        : 'bg-white/[0.02] border-white/10 hover:border-white/20'
                                                         }`}
                                                 >
                                                     <div className="flex items-center gap-2 w-full min-w-0">
@@ -856,8 +1016,8 @@ export default function ReportPage() {
                                     type="submit"
                                     disabled={!isFormValid || submitting}
                                     className={`w-full py-3.5 rounded-2xl font-black text-xs tracking-wide flex items-center justify-center gap-2 transition ${!isFormValid || submitting
-                                            ? 'bg-white/[0.04] border border-white/10 text-white/30 cursor-not-allowed shadow-none'
-                                            : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-98 cursor-pointer'
+                                        ? 'bg-white/[0.04] border border-white/10 text-white/30 cursor-not-allowed shadow-none'
+                                        : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-98 cursor-pointer'
                                         }`}
                                 >
                                     {submitting ? (
@@ -880,6 +1040,21 @@ export default function ReportPage() {
                 {/* ====== TAB 2: MY TICKETS ====== */}
                 {activeTab === 'history' && (
                     <div className="space-y-3">
+                        {/* Sub-header with sync status and manual refresh button */}
+                        <div className="flex items-center justify-between px-1 text-xs">
+                            <span className="text-[#94A3B8] font-mono text-[11px]">
+                                Tracking {reports.length} {reports.length === 1 ? 'ticket' : 'tickets'}
+                            </span>
+                            <button
+                                onClick={() => void handleManualRefresh()}
+                                disabled={refreshing}
+                                className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-mono text-[11px] font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                            >
+                                <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+                                <span>{refreshing ? 'Syncing...' : 'Sync Status'}</span>
+                            </button>
+                        </div>
+
                         {reports.length === 0 ? (
                             <div className="glass-panel rounded-3xl p-8 border border-white/10 text-center space-y-2">
                                 <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
@@ -896,85 +1071,175 @@ export default function ReportPage() {
                                 const CatIcon = matchedCat.icon;
                                 const statusInfo = STATUS_CONFIG[rep.status] || STATUS_CONFIG.open;
 
-                                const deviceTag = rep.description.includes('[Device:')
-                                    ? (rep.description.split('[Device:')[1] || '').replace(']', '').trim()
-                                    : '';
-                                const displayDescription = rep.description.includes('\n\n[Device:')
-                                    ? rep.description.split('\n\n[Device:')[0].trim()
-                                    : rep.description;
+                                // Clean title and description separation
+                                const rawDesc = rep.description || '';
+                                const cleanDescription = rawDesc.startsWith('[') && rawDesc.includes(']')
+                                    ? rawDesc.substring(rawDesc.indexOf(']') + 1).replace(/^(\r\n|\n)+/, '').trim()
+                                    : rawDesc;
+
+                                const finalDesc = cleanDescription.includes('\n\n[Device:')
+                                    ? cleanDescription.split('\n\n[Device:')[0].trim()
+                                    : cleanDescription.replace(/\[Device:[^\]]*\]/g, '').trim();
+
+                                const displayTitle = rep.subject || rep.title || (
+                                    rawDesc.startsWith('[') && rawDesc.includes(']')
+                                        ? rawDesc.substring(1, rawDesc.indexOf(']')).trim()
+                                        : ''
+                                );
+
+                                const images = (
+                                    rep.image_urls && rep.image_urls.length > 0
+                                        ? rep.image_urls
+                                        : rep.image_url
+                                            ? [rep.image_url]
+                                            : []
+                                ).filter(Boolean);
 
                                 return (
                                     <div
                                         key={rep.id}
-                                        className="glass-panel rounded-2xl p-4 border border-white/10 space-y-3 shadow-lg"
+                                        className="glass-panel rounded-3xl p-4 sm:p-5 border border-white/10 space-y-3.5 shadow-xl transition hover:border-white/20"
                                     >
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className={'p-1 rounded-lg ' + matchedCat.bg}>
-                                                    <CatIcon className={'w-3.5 h-3.5 ' + matchedCat.color} />
+                                        {/* Card Top: Category Icon + Title + Status Badge */}
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <div className={'p-1.5 rounded-xl shrink-0 ' + matchedCat.bg + ' border ' + matchedCat.border}>
+                                                    <CatIcon className={'w-4 h-4 ' + matchedCat.color} />
                                                 </div>
-                                                <span className="text-xs font-bold text-white">{matchedCat.label}</span>
-                                                {rep.ticket_id && (
-                                                    <span className="text-[10px] font-mono text-[#94A3B8]">
-                                                        #{rep.ticket_id}
+                                                <div className="min-w-0">
+                                                    <span className="text-[10px] font-mono uppercase font-bold text-[#94A3B8] block">
+                                                        {matchedCat.label}
                                                     </span>
-                                                )}
+                                                    {rep.ticket_id && (
+                                                        <span className="text-[11px] font-mono text-amber-300 font-bold">
+                                                            #{rep.ticket_id}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
-                                            <span className={'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border flex items-center gap-1 ' + statusInfo.pill}>
+
+                                            {/* Status Badge */}
+                                            <span className={'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border flex items-center gap-1.5 shrink-0 ' + statusInfo.pill}>
                                                 <span className={'w-1.5 h-1.5 rounded-full ' + statusInfo.dot} />
-                                                {statusInfo.label}
+                                                <span>{statusInfo.label}</span>
                                             </span>
                                         </div>
 
-                                        <div className="space-y-1">
-                                            {(rep.subject || rep.title) && (
-    <h4 className="text-sm font-extrabold text-white">{rep.subject || rep.title}</h4>
-)}
-                                            <p className="text-xs text-[#94A3B8] leading-relaxed">
-                                                {displayDescription}
-                                            </p>
+                                        {/* 3-Step Lifecycle Visual Indicator */}
+                                        <div className="p-2.5 rounded-2xl bg-white/[0.02] border border-white/5 space-y-1.5">
+                                            <div className="flex items-center justify-between text-[10px] font-mono">
+                                                <span className={statusInfo.step >= 1 ? 'text-amber-400 font-bold' : 'text-white/30'}>
+                                                    1. Submitted
+                                                </span>
+                                                <span className={statusInfo.step >= 2 ? 'text-sky-400 font-bold' : 'text-white/30'}>
+                                                    2. In Review
+                                                </span>
+                                                <span className={statusInfo.step >= 3 ? 'text-emerald-400 font-bold' : 'text-white/30'}>
+                                                    3. Resolved ✓
+                                                </span>
+                                            </div>
+                                            <div className="w-full h-1.5 rounded-full bg-white/5 overflow-hidden flex">
+                                                <div className={`h-full transition-all duration-500 ${statusInfo.step === 1
+                                                    ? 'w-1/3 bg-amber-400'
+                                                    : statusInfo.step === 2
+                                                        ? 'w-2/3 bg-sky-400'
+                                                        : 'w-full bg-emerald-400'
+                                                    }`} />
+                                            </div>
                                         </div>
 
-                                        {deviceTag && (
-                                            <div className="flex items-center gap-1.5 text-[10px] text-[#94A3B8] font-mono">
-                                                <Smartphone className="w-3 h-3" />
-                                                <span>{deviceTag}</span>
+                                        {/* Distinct Ticket Title Box */}
+                                        {displayTitle && (
+                                            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1">
+                                                <div className="flex items-center gap-1.5 text-amber-400">
+                                                    <Tag className="w-3 h-3" />
+                                                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider">
+                                                        Ticket Title / Subject
+                                                    </span>
+                                                </div>
+                                                <h4 className="text-sm font-extrabold text-white leading-snug">
+                                                    {displayTitle}
+                                                </h4>
                                             </div>
                                         )}
 
-                                        {(rep.image_url || (rep.image_urls && rep.image_urls.length > 0)) && (
-                                            <div className="flex gap-2 pt-1">
-                                                {(rep.image_urls || [rep.image_url!]).map((url, i) => (
-                                                    <a
-                                                        key={i}
-                                                        href={url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="w-16 h-16 rounded-xl overflow-hidden border border-white/20 bg-black/40 hover:opacity-80 transition"
-                                                    >
-                                                        <img src={url} alt="Evidence" className="w-full h-full object-cover" />
-                                                    </a>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {rep.admin_response && (
-                                            <div className="p-3 rounded-xl bg-[#0D9488]/10 border border-[#2DD4BF]/20 space-y-1">
-                                                <p className="text-[10px] font-mono text-[#2DD4BF] font-bold uppercase">
-                                                    🛡️ Admin Response
+                                        {/* Distinct Detailed Description Box */}
+                                        {finalDesc && (
+                                            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1">
+                                                <div className="flex items-center gap-1.5 text-[#94A3B8]">
+                                                    <FileText className="w-3 h-3" />
+                                                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider">
+                                                        Issue Description
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap">
+                                                    {finalDesc}
                                                 </p>
-                                                <p className="text-xs text-white/90 italic leading-relaxed">
+                                            </div>
+                                        )}
+
+                                        {/* Attached Evidence Thumbnails with Zoom */}
+                                        {images.length > 0 && (
+                                            <div className="space-y-1.5">
+                                                <span className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold block">
+                                                    Attached Evidence ({images.length} {images.length === 1 ? 'photo' : 'photos'}):
+                                                </span>
+                                                <div className="flex gap-2">
+                                                    {images.map((url, i) => (
+                                                        <div
+                                                            key={i}
+                                                            onClick={() => setZoomedImage(url)}
+                                                            className="relative w-20 h-20 rounded-2xl overflow-hidden border border-white/20 bg-black/40 hover:opacity-90 transition cursor-pointer group"
+                                                        >
+                                                            <img
+                                                                src={url}
+                                                                alt={`Proof ${i + 1}`}
+                                                                className="w-full h-full object-cover group-hover:scale-105 transition"
+                                                            />
+                                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition">
+                                                                <ZoomIn className="w-4 h-4" />
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Official Admin Response Box */}
+                                        {rep.admin_response ? (
+                                            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-teal-950/40 via-emerald-950/20 to-transparent border border-teal-500/30 space-y-1.5 shadow-[0_0_15px_rgba(45,212,191,0.08)]">
+                                                <div className="flex items-center justify-between">
+                                                    <p className="text-[10px] font-mono text-teal-300 font-bold uppercase flex items-center gap-1.5">
+                                                        <ShieldCheck className="w-3.5 h-3.5 text-teal-400" />
+                                                        <span>Official Admin Response</span>
+                                                    </p>
+                                                    {rep.status === 'resolved' && (
+                                                        <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                                                            ✓ Resolved
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-white/95 italic leading-relaxed pl-1 border-l-2 border-teal-500/50">
                                                     &quot;{rep.admin_response}&quot;
                                                 </p>
                                             </div>
+                                        ) : (
+                                            <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] text-[#94A3B8] flex items-center gap-2">
+                                                <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                                <span>Awaiting admin review. You will receive an in-app alert when resolved.</span>
+                                            </div>
                                         )}
 
-                                        <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[10px] text-[#94A3B8] font-mono">
-                                            <span>Filed: {new Date(rep.created_at).toLocaleDateString()}</span>
+                                        {/* Footer: Date & WhatsApp Button */}
+                                        <div className="flex items-center justify-between pt-2.5 border-t border-white/10 text-[10px] text-[#94A3B8] font-mono">
+                                            <div className="flex items-center gap-1.5">
+                                                <Calendar className="w-3 h-3 text-[#94A3B8]" />
+                                                <span>Filed: {new Date(rep.created_at).toLocaleDateString()}</span>
+                                            </div>
                                             {rep.category !== 'suggestion' && (
                                                 <button
-                                                    onClick={() => handleWhatsAppEscalate(rep.ticket_id, rep.title)}
-                                                    className="text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1 cursor-pointer"
+                                                    onClick={() => handleWhatsAppEscalate(rep.ticket_id, displayTitle || rep.title)}
+                                                    className="px-2.5 py-1 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-semibold flex items-center gap-1 transition cursor-pointer"
                                                 >
                                                     <MessageSquare className="w-3 h-3" />
                                                     <span>WhatsApp Admin</span>
@@ -988,6 +1253,29 @@ export default function ReportPage() {
                     </div>
                 )}
             </div>
+
+            {/* ====== IMAGE ZOOM MODAL ====== */}
+            {zoomedImage && (
+                <div
+                    onClick={() => setZoomedImage(null)}
+                    className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer animate-in fade-in"
+                >
+                    <div className="relative max-w-sm max-h-[85vh]">
+                        <img
+                            src={zoomedImage}
+                            alt="Zoomed Evidence"
+                            className="max-h-[80vh] w-auto rounded-2xl object-contain border border-white/20 shadow-2xl"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setZoomedImage(null)}
+                            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black transition"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
