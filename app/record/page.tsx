@@ -26,6 +26,7 @@ import {
     Trash2,
     AlertTriangle,
     ShieldAlert,
+    Flag,
 } from 'lucide-react';
 
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
@@ -123,6 +124,24 @@ export default function RecordPage() {
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
 
+    // Fetch announcements helper function
+    async function fetchAnnouncementsList() {
+        const todayIso = new Date().toISOString();
+        const { data: annData } = await supabase
+            .from('announcements')
+            .select('*')
+            .gt('expires_at', todayIso);
+        if (annData) {
+            const sorted = [...annData].sort((a, b) => {
+                if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
+                    return a.is_urgent ? -1 : 1;
+                }
+                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            });
+            setAnnouncements(sorted);
+        }
+    }
+
     useEffect(() => {
         async function loadData() {
             try {
@@ -189,20 +208,8 @@ export default function RecordPage() {
 
                 if (slipsData) setSlips(slipsData);
 
-                const todayIso = new Date().toISOString();
-                const { data: annData } = await supabase
-                    .from('announcements')
-                    .select('*')
-                    .gt('expires_at', todayIso);
-                if (annData) {
-                    const sorted = [...annData].sort((a, b) => {
-                        if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
-                            return a.is_urgent ? -1 : 1;
-                        }
-                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-                    });
-                    setAnnouncements(sorted);
-                }
+                // 5. Fetch Announcements
+                await fetchAnnouncementsList();
 
                 // Load active Counter Override
                 const { data: overrideData } = await supabase
@@ -225,7 +232,7 @@ export default function RecordPage() {
         const timer = setInterval(() => setNow(new Date()), 30000);
 
         // Realtime subscription to counter_overrides
-        const channel = supabase
+        const overrideChannel = supabase
             .channel('public:counter_overrides')
             .on(
                 'postgres_changes',
@@ -238,9 +245,22 @@ export default function RecordPage() {
             )
             .subscribe();
 
+        // Realtime subscription to announcements
+        const announcementsChannel = supabase
+            .channel('public:announcements')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'announcements' },
+                () => {
+                    fetchAnnouncementsList();
+                }
+            )
+            .subscribe();
+
         return () => {
             clearInterval(timer);
-            supabase.removeChannel(channel);
+            supabase.removeChannel(overrideChannel);
+            supabase.removeChannel(announcementsChannel);
         };
     }, [router, supabase]);
 
@@ -804,7 +824,17 @@ export default function RecordPage() {
                                             <span className={`font-bold px-2 py-0.5 rounded-full ${ann.is_urgent ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
                                                 {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
                                             </span>
-                                            <span className="text-[#94A3B8] font-mono">⏰ Exp 11:59 PM</span>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    onClick={() => router.push(`/report?type=notice&notice_id=${ann.id}&notice_title=${encodeURIComponent(ann.title)}`)}
+                                                    className="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/50 text-rose-300 hover:text-rose-100 hover:bg-rose-500/25 hover:border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.3)] transition-all duration-300 flex items-center gap-1 text-[10px] font-bold active:scale-95 cursor-pointer"
+                                                    title="Report fake or incorrect notice"
+                                                >
+                                                    <Flag className="w-3 h-3 text-rose-400 fill-rose-500/30" />
+                                                    <span>Report</span>
+                                                </button>
+                                                <span className="text-[#94A3B8] font-mono">⏰ Exp 11:59 PM</span>
+                                            </div>
                                         </div>
                                         <div className="pl-1 space-y-1">
                                             <h4 className="text-sm font-bold text-white leading-tight">{ann.title}</h4>
@@ -822,7 +852,7 @@ export default function RecordPage() {
                                                 <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
                                                     <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
                                                     <span>{ann.upvotes_count}</span>
-                                                    <span className="text-[10px]">{isVerifiedByMe ? 'Verified' : 'Verify'}</span>
+                                                    <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
                                                 </button>
                                             )}
                                         </div>

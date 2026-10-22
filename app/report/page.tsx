@@ -23,6 +23,7 @@ import {
     Calendar,
     Smartphone,
     CreditCard,
+    Flag,
 } from 'lucide-react';
 
 type ReportCategory =
@@ -138,6 +139,7 @@ interface ReportItem {
     ticket_id?: string;
     category: ReportCategory;
     title?: string;
+    subject?: string; // <--- ADD THIS LINE
     description: string;
     incident_date?: string;
     image_url?: string;
@@ -212,10 +214,12 @@ export default function ReportPage() {
     const [activeTab, setActiveTab] = useState<'create' | 'history'>('create');
     const [reports, setReports] = useState<ReportItem[]>([]);
 
-    // Category with lazy initializer
+    // URL parameter reading on load
     const [category, setCategory] = useState<ReportCategory>(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
+            const typeParam = params.get('type');
+            if (typeParam === 'notice' || params.get('notice_id')) return 'fake_notice';
             const catParam = params.get('category') as ReportCategory | null;
             if (catParam && CATEGORIES.some((c) => c.id === catParam)) {
                 return catParam;
@@ -224,21 +228,55 @@ export default function ReportPage() {
         return 'wrong_cycle';
     });
 
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
+    const [title, setTitle] = useState<string>(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const noticeTitle = params.get('notice_title');
+            if (noticeTitle) {
+                return `Fake Notice: ${decodeURIComponent(noticeTitle)}`.slice(0, 60);
+            }
+        }
+        return '';
+    });
+
+    const [description, setDescription] = useState<string>(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const noticeTitle = params.get('notice_title');
+            const noticeId = params.get('notice_id');
+            if (noticeTitle) {
+                return `Reporting incorrect or fake flash notice: "${decodeURIComponent(noticeTitle)}"\nNotice ID: ${noticeId || 'N/A'}\n\nDetails / Reason: `;
+            }
+        }
+        return '';
+    });
+
     const [incidentDate, setIncidentDate] = useState(() => new Date().toISOString().split('T')[0]);
     const [selectedImages, setSelectedImages] = useState<File[]>([]);
     const [imagePreviews, setImagePreviews] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [submitSuccessTicket, setSubmitSuccessTicket] = useState<string | null>(null);
 
+    const [reportedNoticeContext, setReportedNoticeContext] = useState<{ id: string; title: string } | null>(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const noticeId = params.get('notice_id');
+            const noticeTitle = params.get('notice_title');
+            if (noticeId || noticeTitle) {
+                return { id: noticeId || '', title: noticeTitle ? decodeURIComponent(noticeTitle) : '' };
+            }
+        }
+        return null;
+    });
+
     const isSuggestion = category === 'suggestion';
     const isWrongCycle = category === 'wrong_cycle';
-    const hasPhotoUpload = !isSuggestion && !isWrongCycle;
-    const hasDate = !isSuggestion && !isWrongCycle;
+
+    // Photo upload is available for ALL problem categories (including wrong_cycle)
+    const hasPhotoUpload = !isSuggestion;
+    const hasDate = !isSuggestion;
     const hasDeviceInfo = category === 'app_glitch';
 
-    // Validation: Title must have at least 5 letters. Description is OPTIONAL!
     const isTitleValid = title.trim().length >= 5;
     const isFormValid = isTitleValid;
 
@@ -309,7 +347,6 @@ export default function ReportPage() {
         try {
             setSubmitting(true);
 
-            // Append device tag for app_glitch only
             const deviceTag = hasDeviceInfo ? getDeviceInfo() : null;
             let finalDescription = description.trim();
             if (deviceTag) {
@@ -319,44 +356,76 @@ export default function ReportPage() {
             }
 
             const uploadedUrls: string[] = [];
-            if (hasPhotoUpload) {
+            if (hasPhotoUpload && selectedImages.length > 0) {
                 for (const file of selectedImages) {
                     const compressed = await compressImage(file, 1200, 0.85);
-                    const fileName = userId + '/' + Date.now() + '_report_' + Math.random().toString(36).substring(7) + '.jpg';
+                    const fileName = `${userId}/${Date.now()}_report_${Math.random().toString(36).substring(7)}.jpg`;
                     const { error: uploadError } = await supabase.storage
                         .from('report-images')
                         .upload(fileName, compressed, { contentType: 'image/jpeg' });
                     if (!uploadError) {
                         const { data } = supabase.storage.from('report-images').getPublicUrl(fileName);
                         if (data?.publicUrl) uploadedUrls.push(data.publicUrl);
+                    } else {
+                        console.warn('Image upload error:', uploadError);
                     }
                 }
             }
 
-            const { data: newReport, error: insertError } = await supabase
+            // Rich description with title included at the top
+            const richDescription = title.trim()
+                ? `[${title.trim()}]\n\n${finalDescription || 'No additional details provided.'}`
+                : finalDescription;
+
+            const reportPayload: Record<string, string | null> = {
+                user_id: userId,
+                category,
+                subject: title.trim(),
+                title: title.trim(),
+                description: richDescription,
+                status: 'open',
+            };
+
+            if (studentName) reportPayload.student_name = studentName;
+            if (laundryNumber) reportPayload.laundry_number = laundryNumber;
+            if (cycle) reportPayload.cycle = cycle;
+            if (hasDate) reportPayload.incident_date = incidentDate;
+            if (uploadedUrls[0]) reportPayload.image_url = uploadedUrls[0];
+
+            let { data: newReport, error: insertError } = await supabase
                 .from('reports')
-                .insert({
+                .insert(reportPayload)
+                .select()
+                .maybeSingle();
+
+            // Resilient fallback: If database schema lacks the new columns, insert with base columns
+            if (insertError && insertError.message?.includes('column')) {
+                console.warn('Retrying with standard base columns:', insertError.message);
+                const basePayload = {
                     user_id: userId,
-                    student_name: studentName || 'Student',
-                    laundry_number: laundryNumber || null,
-                    cycle: cycle || null,
                     category,
-                    title: title.trim(),
-                    description: finalDescription,
-                    incident_date: hasDate ? incidentDate : new Date().toISOString().split('T')[0],
+                    subject: title.trim(),
+                    description: richDescription,
                     image_url: uploadedUrls[0] || null,
                     status: 'open',
-                })
-                .select()
-                .single();
+                };
+                const retry = await supabase.from('reports').insert(basePayload).select().maybeSingle();
+                newReport = retry.data;
+                insertError = retry.error;
+            }
 
-            if (insertError) throw insertError;
+            if (insertError) {
+                console.error('Supabase reports insert error:', insertError);
+                throw insertError;
+            }
 
             if (newReport) {
                 setReports((prev) => [newReport as ReportItem, ...prev]);
                 setSubmitSuccessTicket(
                     newReport.ticket_id || 'REP-' + Math.floor(1000 + Math.random() * 9000)
                 );
+            } else {
+                setSubmitSuccessTicket('REP-' + Math.floor(1000 + Math.random() * 9000));
             }
 
             setTitle('');
@@ -364,10 +433,25 @@ export default function ReportPage() {
             setIncidentDate(new Date().toISOString().split('T')[0]);
             setSelectedImages([]);
             setImagePreviews([]);
+            setReportedNoticeContext(null);
         } catch (err: unknown) {
-            console.error('Submit report error:', err);
-            const msg = err instanceof Error ? err.message : 'Could not submit report.';
-            alert(msg);
+            console.error('Submit report full error:', err);
+            let errorMsg = 'Could not submit report.';
+            if (typeof err === 'object' && err !== null) {
+                const errorObj = err as Record<string, unknown>;
+                if (typeof errorObj.message === 'string') {
+                    errorMsg = errorObj.message;
+                } else if (typeof errorObj.error_description === 'string') {
+                    errorMsg = errorObj.error_description;
+                } else if (typeof errorObj.details === 'string') {
+                    errorMsg = errorObj.details;
+                } else {
+                    errorMsg = JSON.stringify(err);
+                }
+            } else if (typeof err === 'string') {
+                errorMsg = err;
+            }
+            alert(`Submit Failed: ${errorMsg}`);
         } finally {
             setSubmitting(false);
         }
@@ -437,21 +521,19 @@ export default function ReportPage() {
                 <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.03] border border-white/10">
                     <button
                         onClick={() => { setActiveTab('create'); setSubmitSuccessTicket(null); }}
-                        className={`py-2 text-xs font-bold rounded-xl transition ${
-                            activeTab === 'create'
+                        className={`py-2 text-xs font-bold rounded-xl transition ${activeTab === 'create'
                                 ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
                                 : 'text-[#94A3B8] hover:text-white'
-                        }`}
+                            }`}
                     >
                         File a Report
                     </button>
                     <button
                         onClick={() => setActiveTab('history')}
-                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
-                            activeTab === 'history'
+                        className={`py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${activeTab === 'history'
                                 ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md'
                                 : 'text-[#94A3B8] hover:text-white'
-                        }`}
+                            }`}
                     >
                         <span>My Tickets</span>
                         {reports.length > 0 && (
@@ -507,7 +589,36 @@ export default function ReportPage() {
                             /* Form */
                             <form onSubmit={handleSubmit} className="space-y-4">
 
-                                {/* Category Grid - Clean height, no truncation */}
+                                {/* Notice Reporting Context Banner */}
+                                {reportedNoticeContext && (
+                                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-start justify-between gap-2.5 animate-in fade-in">
+                                        <div className="flex items-start gap-2 min-w-0">
+                                            <Flag className="w-4 h-4 text-rose-400 shrink-0 mt-0.5 fill-rose-500/30" />
+                                            <div className="min-w-0">
+                                                <p className="text-[10px] font-mono text-rose-400 font-bold uppercase">
+                                                    Reporting Notice
+                                                </p>
+                                                <p className="text-xs font-bold text-white truncate">
+                                                    &quot;{reportedNoticeContext.title}&quot;
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setReportedNoticeContext(null);
+                                                setTitle('');
+                                                setDescription('');
+                                            }}
+                                            className="text-white/40 hover:text-white p-1 rounded-lg transition shrink-0"
+                                            title="Clear notice context"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* Category Grid */}
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                                         <span>Select Category</span>
@@ -522,11 +633,10 @@ export default function ReportPage() {
                                                     key={cat.id}
                                                     type="button"
                                                     onClick={() => setCategory(cat.id)}
-                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between min-h-[55px] cursor-pointer ${
-                                                        isSelected
+                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between min-h-[55px] cursor-pointer ${isSelected
                                                             ? cat.bg + ' ' + cat.border + ' ring-1 ring-amber-400/50 shadow-md'
                                                             : 'bg-white/[0.02] border-white/10 hover:border-white/20'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     <div className="flex items-center gap-2 w-full min-w-0">
                                                         <Icon className={'w-4 h-4 shrink-0 ' + cat.color} />
@@ -594,7 +704,7 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                                                {/* Title with wrapper and mandatory star */}
+                                {/* Title with mandatory star */}
                                 <div className="space-y-1.5">
                                     <div className="flex justify-between items-center text-xs">
                                         <label className="font-bold text-white flex items-center gap-1.5">
@@ -616,14 +726,14 @@ export default function ReportPage() {
                                             isWrongCycle
                                                 ? 'e.g. I selected wrong cycle, correct is Tue/Fri'
                                                 : isSuggestion
-                                                ? 'e.g. Add notification sound for cycle reminders'
-                                                : category === 'fake_notice'
-                                                ? 'e.g. Notice about holiday counter is a prank'
-                                                : category === 'spam_post'
-                                                ? 'e.g. Fake lost item posted with random image'
-                                                : category === 'counter_closed'
-                                                ? 'e.g. App shows counter open but it was locked'
-                                                : 'e.g. Slip upload stuck at 99% on Safari'
+                                                    ? 'e.g. Add notification sound for cycle reminders'
+                                                    : category === 'fake_notice'
+                                                        ? 'e.g. Notice about holiday counter is a prank'
+                                                        : category === 'spam_post'
+                                                            ? 'e.g. Fake lost item posted with random image'
+                                                            : category === 'counter_closed'
+                                                                ? 'e.g. App shows counter open but it was locked'
+                                                                : 'e.g. Slip upload stuck at 99% on Safari'
                                         }
                                         value={title}
                                         onChange={(e) => setTitle(e.target.value)}
@@ -664,14 +774,14 @@ export default function ReportPage() {
                                             isWrongCycle
                                                 ? 'e.g. My physical laundry card says Tue/Fri but the app assigned Mon/Thu. Please correct to Tue/Fri.'
                                                 : isSuggestion
-                                                ? 'Share your idea or what would make the app better...'
-                                                : category === 'fake_notice'
-                                                ? 'Describe which notice is fake, who posted it, and what the correct info is...'
-                                                : category === 'spam_post'
-                                                ? 'Describe the spam post, what item it claims, and why it looks fake...'
-                                                : category === 'counter_closed'
-                                                ? 'What time did you go? Was the counter door locked? Was staff absent?'
-                                                : 'Describe what happened, what you tapped, and what the app showed...'
+                                                    ? 'Share your idea or what would make the app better...'
+                                                    : category === 'fake_notice'
+                                                        ? 'Describe which notice is fake, who posted it, and what the correct info is...'
+                                                        : category === 'spam_post'
+                                                            ? 'Describe the spam post, what item it claims, and why it looks fake...'
+                                                            : category === 'counter_closed'
+                                                                ? 'What time did you go? Was the counter door locked? Was staff absent?'
+                                                                : 'Describe what happened, what you tapped, and what the app showed...'
                                         }
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
@@ -689,7 +799,7 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                {/* Photo Upload */}
+                                {/* Photo Evidence Upload (Available for Wrong Cycle and all problem categories) */}
                                 {hasPhotoUpload && (
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-center text-xs">
@@ -741,15 +851,14 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                {/* Submit Button - Warm Amber/Orange gradient */}
+                                {/* Submit Button */}
                                 <button
                                     type="submit"
                                     disabled={!isFormValid || submitting}
-                                    className={`w-full py-3.5 rounded-2xl font-black text-xs tracking-wide flex items-center justify-center gap-2 transition ${
-                                        !isFormValid || submitting
+                                    className={`w-full py-3.5 rounded-2xl font-black text-xs tracking-wide flex items-center justify-center gap-2 transition ${!isFormValid || submitting
                                             ? 'bg-white/[0.04] border border-white/10 text-white/30 cursor-not-allowed shadow-none'
                                             : 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.35)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] active:scale-98 cursor-pointer'
-                                    }`}
+                                        }`}
                                 >
                                     {submitting ? (
                                         <>
@@ -818,9 +927,9 @@ export default function ReportPage() {
                                         </div>
 
                                         <div className="space-y-1">
-                                            {rep.title && (
-                                                <h4 className="text-sm font-extrabold text-white">{rep.title}</h4>
-                                            )}
+                                            {(rep.subject || rep.title) && (
+    <h4 className="text-sm font-extrabold text-white">{rep.subject || rep.title}</h4>
+)}
                                             <p className="text-xs text-[#94A3B8] leading-relaxed">
                                                 {displayDescription}
                                             </p>
