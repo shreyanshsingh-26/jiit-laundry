@@ -69,6 +69,7 @@ interface CounterOverride {
     is_override: boolean;
     reason?: string;
     updated_at?: string;
+    expires_at?: string | null;
 }
 
 async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob> {
@@ -254,7 +255,10 @@ export default function RecordPage() {
     const todayDay = now.getDay();
     const isTodayCycleDay = cycleInfo.days.includes(todayDay);
 
-    const isCounterOverridden = Boolean(counterOverride?.is_override);
+    const isOverrideExpired = counterOverride?.expires_at
+        ? new Date(counterOverride.expires_at).getTime() <= now.getTime()
+        : false;
+    const isCounterOverridden = Boolean(counterOverride?.is_override) && !isOverrideExpired;
     const overrideReason = counterOverride?.reason || 'Counter closed by hostel administration today.';
 
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -345,7 +349,7 @@ export default function RecordPage() {
         } catch (err) { console.error('Error updating upvote:', err); }
     };
 
-       const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !userId) return;
         try {
@@ -394,7 +398,7 @@ export default function RecordPage() {
             e.target.value = '';
         }
     };
-    
+
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -577,25 +581,59 @@ export default function RecordPage() {
 
                     {/* Scenario Body */}
                     <div className="pt-3 pb-1 space-y-2 relative z-10">
-                        {/* 0. COUNTER OVERRIDE ACTIVE (CLOSED TODAY) */}
+                        {/* 0. COUNTER OVERRIDE ACTIVE (DYNAMIC BASED ON DURATION) */}
                         {isCounterOverridden ? (
-                            <>
-                                <h2 className="text-xl font-black text-rose-300 flex items-center gap-2">
-                                    <span className="text-rose-500 animate-pulse">●</span> Counter Closed Today
-                                </h2>
-                                <p className="text-xs text-rose-200/90 leading-relaxed font-medium">
-                                    The laundry counter is closed today. No drop-offs or collections.
-                                </p>
-                                <div className="mt-2 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 space-y-1.5 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
-                                    <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300">
-                                        <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                                        <span>Update: {overrideReason}</span>
-                                    </div>
-                                    <p className="text-[11px] text-zinc-300 leading-normal">
-                                        Save a trip down to the basement! Regular counter operations will resume on your next scheduled turn ({nextCycleDayName}).
-                                    </p>
-                                </div>
-                            </>
+                            (() => {
+                                const expiresDate = counterOverride?.expires_at ? new Date(counterOverride.expires_at) : null;
+                                const isTemporaryPause = expiresDate && (expiresDate.getHours() !== 23);
+
+                                const remainingMs = expiresDate ? expiresDate.getTime() - now.getTime() : 0;
+                                const remainingMins = Math.max(1, Math.round(remainingMs / 60000));
+                                const reopenTimeStr = expiresDate ? expiresDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+                                return (
+                                    <>
+                                        <div className="flex items-center justify-between">
+                                            <h2 className="text-xl font-black text-rose-300 flex items-center gap-2">
+                                                <span className="text-rose-500 animate-pulse">●</span>
+                                                {isTemporaryPause ? 'Counter Temporarily Paused' : 'Counter Closed for Today'}
+                                            </h2>
+                                            {isTemporaryPause && (
+                                                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold animate-pulse">
+                                                    PAUSED ~{remainingMins}m
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <p className="text-xs text-rose-200/90 leading-relaxed font-medium">
+                                            {isTemporaryPause
+                                                ? `The counter is temporarily paused and is expected to reopen around ${reopenTimeStr}.`
+                                                : 'No further drop-offs or collections today. Normal counter operations resume tomorrow.'}
+                                        </p>
+
+                                        <div className="mt-2 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 space-y-1.5 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+                                            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300">
+                                                <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                                                <span>Reason: {overrideReason}</span>
+                                            </div>
+                                            <div className="text-[11px] text-zinc-300 leading-normal space-y-1">
+                                                {isTemporaryPause ? (
+                                                    <p>Please hold onto your clothes. Operations will resume shortly at approximately <strong className="text-white">{reopenTimeStr}</strong>.</p>
+                                                ) : (
+                                                    <>
+                                                        <p>
+                                                            • <strong>Washed Clothes Collection:</strong> Students scheduled for today can collect their washed clothes lot tomorrow during counter hours (4:00 PM – 6:30 PM).
+                                                        </p>
+                                                        <p>
+                                                            • <strong>Normal Operations:</strong> Regular cycle drop-offs will resume tomorrow as per the scheduled day cycle.
+                                                        </p>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </>
+                                );
+                            })()
                         ) : isCounterOpen ? (
                             /* 1. COUNTER OPEN NOW */
                             <>

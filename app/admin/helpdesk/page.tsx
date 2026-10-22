@@ -269,6 +269,7 @@ export default function ModHelpdeskPage() {
     const openCount = reports.filter((r) => r.status === 'open').length;
     const inReviewCount = reports.filter((r) => r.status === 'in_review').length;
     const resolvedCount = reports.filter((r) => r.status === 'resolved').length;
+    const [confirmDeleteNotice, setConfirmDeleteNotice] = useState<AnnouncementItem | null>(null);
 
     // Filter notices by expiration
     const nowISO = new Date().toISOString();
@@ -279,8 +280,8 @@ export default function ModHelpdeskPage() {
         noticeFilter === 'active'
             ? activeNotices
             : noticeFilter === 'expired'
-            ? expiredNotices
-            : notices;
+                ? expiredNotices
+                : notices;
 
     return (
         <div className="space-y-6">
@@ -312,11 +313,10 @@ export default function ModHelpdeskPage() {
                 <button
                     type="button"
                     onClick={() => setActiveTab('reports')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                        activeTab === 'reports'
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'reports'
                             ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
                             : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
-                    }`}
+                        }`}
                 >
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>App Reports & Tickets</span>
@@ -328,11 +328,10 @@ export default function ModHelpdeskPage() {
                 <button
                     type="button"
                     onClick={() => setActiveTab('notices')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                        activeTab === 'notices'
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'notices'
                             ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
                             : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
-                    }`}
+                        }`}
                 >
                     <Megaphone className="w-3.5 h-3.5" />
                     <span>App Notice Board</span>
@@ -351,44 +350,40 @@ export default function ModHelpdeskPage() {
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('all')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                    statusFilter === 'all'
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'all'
                                         ? 'bg-white/15 text-white border border-white/30'
                                         : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
-                                }`}
+                                    }`}
                             >
                                 All ({reports.length})
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('open')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                    statusFilter === 'open'
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'open'
                                         ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                                         : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
-                                }`}
+                                    }`}
                             >
                                 Open ({openCount})
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('in_review')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                    statusFilter === 'in_review'
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'in_review'
                                         ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                                         : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
-                                }`}
+                                    }`}
                             >
                                 In Review ({inReviewCount})
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setStatusFilter('resolved')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                    statusFilter === 'resolved'
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'resolved'
                                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                         : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-emerald-300'
-                                }`}
+                                    }`}
                             >
                                 Resolved ({resolvedCount})
                             </button>
@@ -437,22 +432,20 @@ export default function ModHelpdeskPage() {
                                                 </span>
 
                                                 <span
-                                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${
-                                                        rep.status === 'open'
+                                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${rep.status === 'open'
                                                             ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                                                             : rep.status === 'in_review'
-                                                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                                    }`}
+                                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                                        }`}
                                                 >
                                                     <span
-                                                        className={`w-1.5 h-1.5 rounded-full ${
-                                                            rep.status === 'open'
+                                                        className={`w-1.5 h-1.5 rounded-full ${rep.status === 'open'
                                                                 ? 'bg-rose-400 animate-pulse'
                                                                 : rep.status === 'in_review'
-                                                                ? 'bg-amber-400'
-                                                                : 'bg-emerald-400'
-                                                        }`}
+                                                                    ? 'bg-amber-400'
+                                                                    : 'bg-emerald-400'
+                                                            }`}
                                                     />
                                                     {rep.status.replace('_', ' ').toUpperCase()}
                                                 </span>
@@ -496,11 +489,10 @@ export default function ModHelpdeskPage() {
                         <button
                             type="button"
                             onClick={() => setNoticeFilter('active')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                                noticeFilter === 'active'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${noticeFilter === 'active'
                                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
-                            }`}
+                                }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                             <span>Live on App ({activeNotices.length})</span>
@@ -509,11 +501,10 @@ export default function ModHelpdeskPage() {
                         <button
                             type="button"
                             onClick={() => setNoticeFilter('expired')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                                noticeFilter === 'expired'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${noticeFilter === 'expired'
                                     ? 'bg-white/20 text-white border border-white/40'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
-                            }`}
+                                }`}
                         >
                             <Clock className="w-3 h-3 text-[#94A3B8]" />
                             <span>Expired History ({expiredNotices.length})</span>
@@ -522,11 +513,10 @@ export default function ModHelpdeskPage() {
                         <button
                             type="button"
                             onClick={() => setNoticeFilter('all')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                noticeFilter === 'all'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${noticeFilter === 'all'
                                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
-                            }`}
+                                }`}
                         >
                             All ({notices.length})
                         </button>
@@ -554,13 +544,12 @@ export default function ModHelpdeskPage() {
                                 return (
                                     <div
                                         key={n.id}
-                                        className={`rounded-3xl p-5 border flex flex-col justify-between space-y-3 transition ${
-                                            isExpired
+                                        className={`rounded-3xl p-5 border flex flex-col justify-between space-y-3 transition ${isExpired
                                                 ? 'bg-[#090E13]/60 border-white/5 opacity-70 hover:opacity-100'
                                                 : n.is_urgent
-                                                ? 'bg-rose-950/20 border-rose-500/40 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
-                                                : 'bg-[#090E13] border-white/10'
-                                        }`}
+                                                    ? 'bg-rose-950/20 border-rose-500/40 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
+                                                    : 'bg-[#090E13] border-white/10'
+                                            }`}
                                     >
                                         <div className="space-y-2">
                                             <div className="flex items-start justify-between gap-2">
@@ -601,7 +590,7 @@ export default function ModHelpdeskPage() {
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => void handleDeleteNotice(n.id)}
+                                               onClick={() => setConfirmDeleteNotice(n)}
                                                 disabled={deletingNoticeId === n.id}
                                                 className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer"
                                                 title="Delete Notice Permanently"
@@ -629,11 +618,9 @@ export default function ModHelpdeskPage() {
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div>
                                 <span
-                                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border ${
-                                        APP_CATEGORY_STYLES[selectedReport.category]?.bg || 'bg-white/10'
-                                    } ${APP_CATEGORY_STYLES[selectedReport.category]?.text || 'text-white'} ${
-                                        APP_CATEGORY_STYLES[selectedReport.category]?.border || 'border-white/20'
-                                    }`}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border ${APP_CATEGORY_STYLES[selectedReport.category]?.bg || 'bg-white/10'
+                                        } ${APP_CATEGORY_STYLES[selectedReport.category]?.text || 'text-white'} ${APP_CATEGORY_STYLES[selectedReport.category]?.border || 'border-white/20'
+                                        }`}
                                 >
                                     {APP_CATEGORY_STYLES[selectedReport.category]?.label || selectedReport.category}
                                 </span>
@@ -776,11 +763,10 @@ export default function ModHelpdeskPage() {
                                     type="button"
                                     onClick={() => void handleUpdateReportStatus('open')}
                                     disabled={updatingStatus}
-                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                        selectedReport.status === 'open'
+                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'open'
                                             ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
                                             : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
-                                    }`}
+                                        }`}
                                 >
                                     Open
                                 </button>
@@ -788,11 +774,10 @@ export default function ModHelpdeskPage() {
                                     type="button"
                                     onClick={() => void handleUpdateReportStatus('in_review')}
                                     disabled={updatingStatus}
-                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                        selectedReport.status === 'in_review'
+                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'in_review'
                                             ? 'bg-amber-500/25 border-amber-500/50 text-amber-200'
                                             : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
-                                    }`}
+                                        }`}
                                 >
                                     In Review
                                 </button>
@@ -800,11 +785,10 @@ export default function ModHelpdeskPage() {
                                     type="button"
                                     onClick={() => void handleUpdateReportStatus('resolved')}
                                     disabled={updatingStatus}
-                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                        selectedReport.status === 'resolved'
+                                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'resolved'
                                             ? 'bg-emerald-500/25 border-emerald-500/50 text-emerald-200'
                                             : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
-                                    }`}
+                                        }`}
                                 >
                                     Resolved ✓
                                 </button>
@@ -834,6 +818,70 @@ export default function ModHelpdeskPage() {
                         >
                             <X className="w-4 h-4" />
                         </button>
+                    </div>
+                </div>
+            )}
+                        {/* ====== DELETE NOTICE CONFIRMATION MODAL ====== */}
+            {confirmDeleteNotice && (
+                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-rose-500/40 p-5 space-y-4 shadow-[0_0_40px_rgba(244,63,94,0.2)] animate-in zoom-in-95 duration-200">
+                        <div className="flex items-start justify-between pb-2 border-b border-white/10">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                                    <Trash2 className="w-4 h-4" />
+                                </div>
+                                <h3 className="text-sm font-bold text-white">Delete Announcement?</h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setConfirmDeleteNotice(null)}
+                                className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-1.5 text-xs text-[#94A3B8]">
+                            <p className="text-white font-semibold line-clamp-2">
+                                &quot;{confirmDeleteNotice.title}&quot;
+                            </p>
+                            <p>
+                                Are you sure you want to delete this notice? It will be removed immediately from all student dashboards.
+                            </p>
+                        </div>
+
+                        <div className="flex gap-2 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmDeleteNotice(null)}
+                                disabled={Boolean(deletingNoticeId)}
+                                className="flex-1 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    if (!confirmDeleteNotice) return;
+                                    await handleDeleteNotice(confirmDeleteNotice.id);
+                                    setConfirmDeleteNotice(null);
+                                }}
+                                disabled={Boolean(deletingNoticeId)}
+                                className="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                {deletingNoticeId ? (
+                                    <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Deleting...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>Confirm Delete</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

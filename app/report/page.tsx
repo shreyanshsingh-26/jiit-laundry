@@ -345,7 +345,6 @@ export default function ReportPage() {
                     description: finalDescription,
                     incident_date: hasDate ? incidentDate : new Date().toISOString().split('T')[0],
                     image_url: uploadedUrls[0] || null,
-                    image_urls: uploadedUrls,
                     status: 'open',
                 })
                 .select()

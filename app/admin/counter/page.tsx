@@ -205,7 +205,7 @@ export default function CounterDeskPage() {
     const countdown = isTimed && override?.expires_at ? formatCountdown(override.expires_at) : '';
     const progressPct = isTimed && override ? getProgressPct(override) : 100;
 
-    async function handleSetOverride() {
+        async function handleSetOverride() {
         if (!overrideReason.trim()) {
             setErrorMsg('Please enter a reason for the override.');
             return;
@@ -215,6 +215,7 @@ export default function CounterDeskPage() {
             setErrorMsg('');
             setSuccessMsg('');
             setShowConfirmModal(false);
+
             const { data: { user } } = await supabase.auth.getUser();
             const expiresAt = getExpiresAt(selectedDuration);
             const payload = {
@@ -224,11 +225,43 @@ export default function CounterDeskPage() {
                 updated_by: user?.email || null,
                 expires_at: expiresAt,
             };
-            if (override?.id) {
-                await supabase.from('counter_overrides').update(payload).eq('id', override.id);
+
+            let resError = null;
+            let currentId = override?.id;
+
+            // If we have an existing ID, update it; otherwise insert a new record
+            if (currentId) {
+                const { error } = await supabase
+                    .from('counter_overrides')
+                    .update(payload)
+                    .eq('id', currentId);
+                resError = error;
             } else {
-                await supabase.from('counter_overrides').insert(payload);
+                const { data: inserted, error } = await supabase
+                    .from('counter_overrides')
+                    .insert(payload)
+                    .select('id')
+                    .maybeSingle();
+                resError = error;
+                if (inserted?.id) currentId = inserted.id;
             }
+
+            if (resError) {
+                console.error('Supabase error applying override:', resError);
+                setErrorMsg(resError.message || 'Failed to save override to database.');
+                return;
+            }
+
+            // Immediately reflect in local state so the UI turns crimson & shows restore controls
+            setOverride({
+                id: currentId || 'active',
+                is_override: true,
+                reason: overrideReason.trim(),
+                updated_at: new Date().toISOString(),
+                updated_by: user?.email || null,
+                expires_at: expiresAt,
+            });
+
             setSuccessMsg(
                 selectedDuration === 'manual'
                     ? 'Counter force-closed. Restore manually when ready.'
@@ -237,9 +270,10 @@ export default function CounterDeskPage() {
             setOverrideReason('');
             setSelectedDuration('manual');
             setRefreshKey((k) => k + 1);
-        } catch (err) {
+        } catch (err: unknown) {
             console.error('Failed to set override:', err);
-            setErrorMsg('Failed to apply override. Please try again.');
+            const msg = err instanceof Error ? err.message : 'Failed to apply override.';
+            setErrorMsg(msg);
         } finally {
             setSaving(false);
         }
@@ -249,12 +283,23 @@ export default function CounterDeskPage() {
         if (!override?.id) return;
         try {
             setSaving(true);
+            setErrorMsg('');
             const base = override.expires_at ? new Date(override.expires_at) : new Date();
             base.setMinutes(base.getMinutes() + minutes);
-            await supabase
+            const newExpiry = base.toISOString();
+
+            const { error } = await supabase
                 .from('counter_overrides')
-                .update({ expires_at: base.toISOString(), updated_at: new Date().toISOString() })
+                .update({ expires_at: newExpiry, updated_at: new Date().toISOString() })
                 .eq('id', override.id);
+
+            if (error) {
+                console.error('Failed to extend override:', error);
+                setErrorMsg(error.message || 'Could not extend override.');
+                return;
+            }
+
+            setOverride((prev) => (prev ? { ...prev, expires_at: newExpiry } : null));
             setSuccessMsg('Override extended by ' + minutes + ' minutes.');
             setRefreshKey((k) => k + 1);
         } catch (err) {
@@ -269,6 +314,7 @@ export default function CounterDeskPage() {
             setSaving(true);
             setErrorMsg('');
             setSuccessMsg('');
+
             const { data: { user } } = await supabase.auth.getUser();
             const payload = {
                 is_override: false,
@@ -277,16 +323,37 @@ export default function CounterDeskPage() {
                 updated_by: user?.email || null,
                 expires_at: null,
             };
+
+            let resError = null;
             if (override?.id) {
-                await supabase.from('counter_overrides').update(payload).eq('id', override.id);
+                const { error } = await supabase
+                    .from('counter_overrides')
+                    .update(payload)
+                    .eq('id', override.id);
+                resError = error;
             } else {
-                await supabase.from('counter_overrides').insert(payload);
+                const { error } = await supabase
+                    .from('counter_overrides')
+                    .insert(payload);
+                resError = error;
             }
+
+            if (resError) {
+                console.error('Supabase error clearing override:', resError);
+                setErrorMsg(resError.message || 'Failed to clear override.');
+                return;
+            }
+
+            // Immediately restore auto-schedule in local state
+            setOverride((prev) =>
+                prev ? { ...prev, is_override: false, reason: null, expires_at: null } : null
+            );
             setSuccessMsg('Override cleared. Counter is back on automatic schedule.');
             setRefreshKey((k) => k + 1);
-        } catch (err) {
+        } catch (err: unknown) {
             console.error('Failed to clear override:', err);
-            setErrorMsg('Failed to clear override. Please try again.');
+            const msg = err instanceof Error ? err.message : 'Failed to clear override.';
+            setErrorMsg(msg);
         } finally {
             setSaving(false);
         }
