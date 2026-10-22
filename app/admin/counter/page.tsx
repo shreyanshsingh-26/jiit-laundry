@@ -184,8 +184,8 @@ export default function CounterDeskPage() {
     }, [refreshKey, supabase]);
 
     // Countdown + progress bar ticker
-        // 1-second interval ticker for active timed overrides
-        // 1-second interval ticker for active timed overrides
+    // 1-second interval ticker for active timed overrides
+    // 1-second interval ticker for active timed overrides
     useEffect(() => {
         if (!isOverrideActive || !override?.expires_at) return;
 
@@ -201,11 +201,11 @@ export default function CounterDeskPage() {
         return () => clearInterval(intervalId);
     }, [isOverrideActive, override?.expires_at]);
 
-        // Derived countdown & progress percentage (no synchronous setState in effect)
+    // Derived countdown & progress percentage (no synchronous setState in effect)
     const countdown = isTimed && override?.expires_at ? formatCountdown(override.expires_at) : '';
     const progressPct = isTimed && override ? getProgressPct(override) : 100;
 
-        async function handleSetOverride() {
+    async function handleSetOverride() {
         if (!overrideReason.trim()) {
             setErrorMsg('Please enter a reason for the override.');
             return;
@@ -388,16 +388,16 @@ export default function CounterDeskPage() {
 
             {/* Live Status Banner */}
             <div className={`rounded-3xl p-6 border transition ${isOverrideActive
-                    ? 'bg-rose-950/25 border-rose-500/40 shadow-[0_0_30px_rgba(244,63,94,0.18)]'
-                    : effectivelyOpen
-                        ? 'bg-emerald-950/20 border-emerald-500/35 shadow-[0_0_30px_rgba(16,185,129,0.12)]'
-                        : 'bg-[#090E13] border-white/10'
+                ? 'bg-rose-950/25 border-rose-500/40 shadow-[0_0_30px_rgba(244,63,94,0.18)]'
+                : effectivelyOpen
+                    ? 'bg-emerald-950/20 border-emerald-500/35 shadow-[0_0_30px_rgba(16,185,129,0.12)]'
+                    : 'bg-[#090E13] border-white/10'
                 }`}>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-center gap-4">
                         <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${isOverrideActive ? 'bg-rose-500/20 border border-rose-500/40'
-                                : effectivelyOpen ? 'bg-emerald-500/20 border border-emerald-500/40'
-                                    : 'bg-white/[0.04] border border-white/10'
+                            : effectivelyOpen ? 'bg-emerald-500/20 border border-emerald-500/40'
+                                : 'bg-white/[0.04] border border-white/10'
                             }`}>
                             {isOverrideActive ? '🚨' : effectivelyOpen ? '🟢' : '🔴'}
                         </div>
@@ -422,8 +422,8 @@ export default function CounterDeskPage() {
                     </div>
                     <div className="flex flex-col items-end gap-2 shrink-0">
                         <span className={`px-3 py-1.5 rounded-full text-[11px] font-mono font-bold flex items-center gap-2 ${isOverrideActive
-                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                             }`}>
                             <span className={`w-2 h-2 rounded-full ${isOverrideActive ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'}`} />
                             {isOverrideActive ? 'MANUAL OVERRIDE' : 'AUTO SCHEDULE'}
@@ -562,8 +562,8 @@ export default function CounterDeskPage() {
                                             type="button"
                                             onClick={() => setOverrideReason(qr.value)}
                                             className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition active:scale-95 cursor-pointer ${overrideReason === qr.value
-                                                    ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
-                                                    : 'bg-white/[0.04] border-white/10 text-white/70 hover:text-white hover:bg-white/[0.08]'
+                                                ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
+                                                : 'bg-white/[0.04] border-white/10 text-white/70 hover:text-white hover:bg-white/[0.08]'
                                                 }`}
                                         >
                                             {qr.label}
@@ -582,11 +582,11 @@ export default function CounterDeskPage() {
                                     Post it as an <span className="text-sky-300 font-semibold">announcement notice</span> instead so students are informed without closing the counter.
                                 </p>
                                 <a
-                                    href="/admin/helpdesk"
+                                    href="/admin/helpdesk?create=lot_delayed"
                                     className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 hover:text-sky-200 transition"
                                 >
                                     <ExternalLink className="w-3 h-3" />
-                                    Post a Notice on Helpdesk
+                                    Broadcast &quot;Previous Lot Delayed&quot; Notice
                                 </a>
                             </div>
 
@@ -614,8 +614,8 @@ export default function CounterDeskPage() {
                                             type="button"
                                             onClick={() => setSelectedDuration(opt.value)}
                                             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-xs transition active:scale-95 cursor-pointer ${selectedDuration === opt.value
-                                                    ? 'bg-violet-500/15 border-violet-500/40 text-white'
-                                                    : 'bg-white/[0.02] border-white/5 text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                                                ? 'bg-violet-500/15 border-violet-500/40 text-white'
+                                                : 'bg-white/[0.02] border-white/5 text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                                                 }`}
                                         >
                                             <div className="flex items-center gap-2">

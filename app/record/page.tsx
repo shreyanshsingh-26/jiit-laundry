@@ -333,20 +333,38 @@ export default function RecordPage() {
     const handleUpvote = async (ann: Announcement) => {
         if (!userId) return;
         if (ann.created_by === userId) return;
-        const alreadyUpvoted = ann.upvoters?.includes(userId);
-        const newUpvoters = alreadyUpvoted
-            ? (ann.upvoters || []).filter((id) => id !== userId)
-            : [...(ann.upvoters || []), userId];
-        const newCount = alreadyUpvoted ? Math.max(0, ann.upvotes_count - 1) : ann.upvotes_count + 1;
 
+        const currentUpvoters = Array.isArray(ann.upvoters) ? ann.upvoters : [];
+        const alreadyUpvoted = currentUpvoters.includes(userId);
+        const newUpvoters = alreadyUpvoted
+            ? currentUpvoters.filter((id) => id !== userId)
+            : [...currentUpvoters, userId];
+        const newCount = alreadyUpvoted
+            ? Math.max(0, (ann.upvotes_count || 1) - 1)
+            : (ann.upvotes_count || 0) + 1;
+
+        // Optimistically update UI
         setAnnouncements((prev) =>
             prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: newCount, upvoters: newUpvoters } : item))
         );
 
-        try {
-            await supabase.from('announcements')
-                .update({ upvotes_count: newCount, upvoters: newUpvoters }).eq('id', ann.id);
-        } catch (err) { console.error('Error updating upvote:', err); }
+        // Update Supabase
+        const { error } = await supabase
+            .from('announcements')
+            .update({
+                upvotes_count: newCount,
+                upvoters: newUpvoters,
+            })
+            .eq('id', ann.id);
+
+        if (error) {
+            console.error('Supabase upvote error:', error);
+            // Revert state if failed
+            setAnnouncements((prev) =>
+                prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: ann.upvotes_count, upvoters: ann.upvoters } : item))
+            );
+            alert(`Could not verify notice: ${error.message}`);
+        }
     };
 
     const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -804,7 +822,7 @@ export default function RecordPage() {
                                                 <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
                                                     <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
                                                     <span>{ann.upvotes_count}</span>
-                                                    <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
+                                                    <span className="text-[10px]">{isVerifiedByMe ? 'Verified' : 'Verify'}</span>
                                                 </button>
                                             )}
                                         </div>

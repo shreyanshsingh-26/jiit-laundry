@@ -21,6 +21,8 @@ import {
     HelpCircle,
     ArrowUpRight,
     Sparkles,
+    ThumbsUp,
+    User,
 } from 'lucide-react';
 
 interface ReportItem {
@@ -43,8 +45,17 @@ interface AnnouncementItem {
     message: string | null;
     is_urgent: boolean;
     author_name: string;
+    created_by: string;
+    upvotes_count: number;
+    upvoters?: string[];
     created_at: string;
     expires_at: string;
+}
+
+interface UpvoterInfo {
+    name: string;
+    laundry_number: string;
+    cycle: string;
 }
 
 // App-focused categories
@@ -98,6 +109,12 @@ const CANNED_REPLIES = [
     },
 ];
 
+const CYCLE_LABELS: Record<string, string> = {
+    mon_thu: 'Mon / Thu',
+    tue_fri: 'Tue / Fri',
+    wed_sat: 'Wed / Sat',
+};
+
 export default function ModHelpdeskPage() {
     const supabase = createClient();
     const [activeTab, setActiveTab] = useState<'reports' | 'notices'>('reports');
@@ -122,6 +139,22 @@ export default function ModHelpdeskPage() {
 
     // Deleting Notice state
     const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
+
+    // ---- Broadcast Notice Modal ----
+    const [showCreateNoticeModal, setShowCreateNoticeModal] = useState(false);
+    const [newNoticeTitle, setNewNoticeTitle] = useState('');
+    const [newNoticeMessage, setNewNoticeMessage] = useState('');
+    const [newNoticeUrgent, setNewNoticeUrgent] = useState(false);
+    const [creatingNotice, setCreatingNotice] = useState(false);
+    const [createNoticeError, setCreateNoticeError] = useState('');
+
+    // ---- Notice Detail Modal ----
+    const [selectedNotice, setSelectedNotice] = useState<AnnouncementItem | null>(null);
+    const [noticeUpvoters, setNoticeUpvoters] = useState<UpvoterInfo[]>([]);
+    const [loadingUpvoters, setLoadingUpvoters] = useState(false);
+
+    // ---- Delete Confirmation ----
+    const [confirmDeleteNotice, setConfirmDeleteNotice] = useState<AnnouncementItem | null>(null);
 
     useEffect(() => {
         let isMounted = true;
@@ -189,6 +222,26 @@ export default function ModHelpdeskPage() {
             isMounted = false;
         };
     }, [refreshKey, supabase]);
+
+    // Auto-open broadcast modal if navigated from Counter Desk with ?create=lot_delayed
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const create = params.get('create');
+        if (create === 'lot_delayed') {
+            // Clean the URL immediately so refreshing doesn't re-trigger
+            window.history.replaceState({}, '', '/admin/helpdesk');
+            // Defer state updates to avoid "cascading setState in effect" warning
+            setTimeout(() => {
+                setActiveTab('notices');
+                setNewNoticeTitle('⚠️ Previous Lot Delayed');
+                setNewNoticeMessage(
+                    "All operations for all students resume tomorrow with the normal cycle working day-wise. Today's cycle students can collect their washed clothes lot tomorrow."
+                );
+                setNewNoticeUrgent(true);
+                setShowCreateNoticeModal(true);
+            }, 0);
+        }
+    }, []);
 
     // Update Report Status & Admin Reply
     async function handleUpdateReportStatus(newStatus: 'open' | 'in_review' | 'resolved') {
@@ -260,6 +313,115 @@ export default function ModHelpdeskPage() {
         }
     }
 
+    // Publish a new notice/announcement
+    async function handlePublishNotice() {
+        if (!newNoticeTitle.trim()) {
+            setCreateNoticeError('Title is required.');
+            return;
+        }
+        try {
+            setCreatingNotice(true);
+            setCreateNoticeError('');
+            const { data: { user } } = await supabase.auth.getUser();
+
+            const expiresAt = new Date();
+            expiresAt.setHours(23, 59, 59, 999);
+
+            const payload = {
+                title: newNoticeTitle.trim(),
+                message: newNoticeMessage.trim() || null,
+                is_urgent: newNoticeUrgent,
+                created_by: user?.id || '',
+                author_name: 'Admin',
+                expires_at: expiresAt.toISOString(),
+            };
+
+            const { data: inserted, error } = await supabase
+                .from('announcements')
+                .insert(payload)
+                .select()
+                .maybeSingle();
+
+            if (error) {
+                console.error('Failed to publish notice:', error);
+                setCreateNoticeError(error.message || 'Failed to publish notice.');
+                return;
+            }
+
+            // Add to local state so it appears immediately
+            if (inserted) {
+                setNotices((prev) => [inserted as AnnouncementItem, ...prev]);
+            }
+
+            // Reset & close
+            setShowCreateNoticeModal(false);
+            setNewNoticeTitle('');
+            setNewNoticeMessage('');
+            setNewNoticeUrgent(false);
+        } catch (err) {
+            console.error('Publish notice error:', err);
+            setCreateNoticeError('Something went wrong. Please try again.');
+        } finally {
+            setCreatingNotice(false);
+        }
+    }
+
+    // View notice detail with upvoters
+    async function handleViewNotice(notice: AnnouncementItem) {
+        setSelectedNotice(notice);
+        setNoticeUpvoters([]);
+        setLoadingUpvoters(true);
+        try {
+            // Fetch fresh data for this notice
+            const { data: fresh } = await supabase
+                .from('announcements')
+                .select('upvoters, upvotes_count')
+                .eq('id', notice.id)
+                .maybeSingle();
+
+            const upvoterIds: string[] = (fresh?.upvoters as string[]) || [];
+
+            if (upvoterIds.length === 0) {
+                setNoticeUpvoters([]);
+                return;
+            }
+
+            // Fetch profiles for upvoter names
+            const { data: profiles } = await supabase
+                .from('profiles')
+                .select('id, full_name')
+                .in('id', upvoterIds);
+
+            // Fetch laundry assignments for upvoter details
+            const { data: assignments } = await supabase
+                .from('laundry_assignments')
+                .select('user_id, laundry_number, cycle_days')
+                .in('user_id', upvoterIds);
+
+            const assignMap = new Map<string, { laundry_number: string; cycle: string }>();
+            for (const a of (assignments || []) as { user_id: string; laundry_number: string; cycle_days: string }[]) {
+                assignMap.set(a.user_id, { laundry_number: a.laundry_number, cycle: a.cycle_days });
+            }
+
+            const result: UpvoterInfo[] = (profiles || []).map((p: { id: string; full_name: string | null }) => ({
+                name: p.full_name || 'Student',
+                laundry_number: assignMap.get(p.id)?.laundry_number || '—',
+                cycle: assignMap.get(p.id)?.cycle || '—',
+            }));
+
+            setNoticeUpvoters(result);
+
+            // Update the upvotes_count in local notice data
+            if (fresh?.upvotes_count !== undefined) {
+                setSelectedNotice((prev) => prev ? { ...prev, upvotes_count: fresh.upvotes_count } : null);
+            }
+        } catch (err) {
+            console.error('Failed to fetch upvoters:', err);
+        } finally {
+            setLoadingUpvoters(false);
+        }
+    }
+
     // Filter reports
     const filteredReports = reports.filter((r) => {
         if (statusFilter === 'all') return true;
@@ -269,7 +431,6 @@ export default function ModHelpdeskPage() {
     const openCount = reports.filter((r) => r.status === 'open').length;
     const inReviewCount = reports.filter((r) => r.status === 'in_review').length;
     const resolvedCount = reports.filter((r) => r.status === 'resolved').length;
-    const [confirmDeleteNotice, setConfirmDeleteNotice] = useState<AnnouncementItem | null>(null);
 
     // Filter notices by expiration
     const nowISO = new Date().toISOString();
@@ -314,8 +475,8 @@ export default function ModHelpdeskPage() {
                     type="button"
                     onClick={() => setActiveTab('reports')}
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'reports'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-                            : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                        : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                         }`}
                 >
                     <MessageSquare className="w-3.5 h-3.5" />
@@ -329,8 +490,8 @@ export default function ModHelpdeskPage() {
                     type="button"
                     onClick={() => setActiveTab('notices')}
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'notices'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-                            : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                        : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                         }`}
                 >
                     <Megaphone className="w-3.5 h-3.5" />
@@ -351,8 +512,8 @@ export default function ModHelpdeskPage() {
                                 type="button"
                                 onClick={() => setStatusFilter('all')}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'all'
-                                        ? 'bg-white/15 text-white border border-white/30'
-                                        : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
+                                    ? 'bg-white/15 text-white border border-white/30'
+                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
                                     }`}
                             >
                                 All ({reports.length})
@@ -361,8 +522,8 @@ export default function ModHelpdeskPage() {
                                 type="button"
                                 onClick={() => setStatusFilter('open')}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'open'
-                                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                        : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
+                                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
                                     }`}
                             >
                                 Open ({openCount})
@@ -371,8 +532,8 @@ export default function ModHelpdeskPage() {
                                 type="button"
                                 onClick={() => setStatusFilter('in_review')}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'in_review'
-                                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                        : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
+                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
                                     }`}
                             >
                                 In Review ({inReviewCount})
@@ -381,8 +542,8 @@ export default function ModHelpdeskPage() {
                                 type="button"
                                 onClick={() => setStatusFilter('resolved')}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${statusFilter === 'resolved'
-                                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                        : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-emerald-300'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-emerald-300'
                                     }`}
                             >
                                 Resolved ({resolvedCount})
@@ -433,18 +594,18 @@ export default function ModHelpdeskPage() {
 
                                                 <span
                                                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${rep.status === 'open'
-                                                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                                                            : rep.status === 'in_review'
-                                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                                        : rep.status === 'in_review'
+                                                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                                                         }`}
                                                 >
                                                     <span
                                                         className={`w-1.5 h-1.5 rounded-full ${rep.status === 'open'
-                                                                ? 'bg-rose-400 animate-pulse'
-                                                                : rep.status === 'in_review'
-                                                                    ? 'bg-amber-400'
-                                                                    : 'bg-emerald-400'
+                                                            ? 'bg-rose-400 animate-pulse'
+                                                            : rep.status === 'in_review'
+                                                                ? 'bg-amber-400'
+                                                                : 'bg-emerald-400'
                                                             }`}
                                                     />
                                                     {rep.status.replace('_', ' ').toUpperCase()}
@@ -484,14 +645,14 @@ export default function ModHelpdeskPage() {
             {/* ====== TAB 2: ACTIVE & EXPIRED NOTICES ====== */}
             {activeTab === 'notices' && (
                 <div className="space-y-4">
-                    {/* Active / Expired Sub-Filters */}
-                    <div className="flex items-center gap-2">
+                    {/* Active / Expired Sub-Filters + Broadcast Button */}
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             onClick={() => setNoticeFilter('active')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${noticeFilter === 'active'
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
                                 }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -502,8 +663,8 @@ export default function ModHelpdeskPage() {
                             type="button"
                             onClick={() => setNoticeFilter('expired')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${noticeFilter === 'expired'
-                                    ? 'bg-white/20 text-white border border-white/40'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
+                                ? 'bg-white/20 text-white border border-white/40'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
                                 }`}
                         >
                             <Clock className="w-3 h-3 text-[#94A3B8]" />
@@ -514,11 +675,26 @@ export default function ModHelpdeskPage() {
                             type="button"
                             onClick={() => setNoticeFilter('all')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${noticeFilter === 'all'
-                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
                                 }`}
                         >
                             All ({notices.length})
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setNewNoticeTitle('');
+                                setNewNoticeMessage('');
+                                setNewNoticeUrgent(false);
+                                setCreateNoticeError('');
+                                setShowCreateNoticeModal(true);
+                            }}
+                            className="ml-auto px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition cursor-pointer flex items-center gap-1.5"
+                        >
+                            <Megaphone className="w-3.5 h-3.5" />
+                            + Broadcast Notice
                         </button>
                     </div>
 
@@ -532,7 +708,7 @@ export default function ModHelpdeskPage() {
                             </p>
                             <p className="text-xs text-[#94A3B8]">
                                 {noticeFilter === 'active'
-                                    ? 'Students do not currently see any active banner. Broadcast one from the Overview page.'
+                                    ? 'Students do not currently see any active banner. Use "+ Broadcast Notice" to create one.'
                                     : 'No historical announcements recorded in database.'}
                             </p>
                         </div>
@@ -544,11 +720,12 @@ export default function ModHelpdeskPage() {
                                 return (
                                     <div
                                         key={n.id}
-                                        className={`rounded-3xl p-5 border flex flex-col justify-between space-y-3 transition ${isExpired
-                                                ? 'bg-[#090E13]/60 border-white/5 opacity-70 hover:opacity-100'
-                                                : n.is_urgent
-                                                    ? 'bg-rose-950/20 border-rose-500/40 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
-                                                    : 'bg-[#090E13] border-white/10'
+                                        onClick={() => void handleViewNotice(n)}
+                                        className={`rounded-3xl p-5 border flex flex-col justify-between space-y-3 transition cursor-pointer group ${isExpired
+                                            ? 'bg-[#090E13]/60 border-white/5 opacity-70 hover:opacity-100'
+                                            : n.is_urgent
+                                                ? 'bg-rose-950/20 border-rose-500/40 shadow-[0_0_20px_rgba(244,63,94,0.15)] hover:border-rose-500/60'
+                                                : 'bg-[#090E13] border-white/10 hover:border-amber-500/40'
                                             }`}
                                     >
                                         <div className="space-y-2">
@@ -577,20 +754,35 @@ export default function ModHelpdeskPage() {
                                             </div>
 
                                             {n.message && (
-                                                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                                <p className="text-xs text-[#94A3B8] leading-relaxed line-clamp-2">
                                                     {n.message}
                                                 </p>
                                             )}
                                         </div>
 
                                         <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
-                                            <span className={isExpired ? 'text-rose-400/80 font-medium' : 'text-[#94A3B8]'}>
-                                                {isExpired ? 'Expired: ' : 'Expires: '}
-                                                {new Date(n.expires_at).toLocaleDateString()}
-                                            </span>
+                                            <div className="flex items-center gap-3">
+                                                <span className={isExpired ? 'text-rose-400/80 font-medium' : 'text-[#94A3B8]'}>
+                                                    {isExpired ? 'Expired: ' : 'Expires: '}
+                                                    {new Date(n.expires_at).toLocaleDateString()}
+                                                </span>
+                                                <span className="flex items-center gap-1 text-[#94A3B8]">
+                                                    <User className="w-3 h-3" />
+                                                    {n.author_name || 'Unknown'}
+                                                </span>
+                                                {(n.upvotes_count ?? 0) > 0 && (
+                                                    <span className="flex items-center gap-1 text-emerald-400">
+                                                        <ThumbsUp className="w-3 h-3" />
+                                                        {n.upvotes_count}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <button
                                                 type="button"
-                                               onClick={() => setConfirmDeleteNotice(n)}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setConfirmDeleteNotice(n);
+                                                }}
                                                 disabled={deletingNoticeId === n.id}
                                                 className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer"
                                                 title="Delete Notice Permanently"
@@ -764,8 +956,8 @@ export default function ModHelpdeskPage() {
                                     onClick={() => void handleUpdateReportStatus('open')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'open'
-                                            ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
-                                            : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
+                                        ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
+                                        : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
                                         }`}
                                 >
                                     Open
@@ -775,8 +967,8 @@ export default function ModHelpdeskPage() {
                                     onClick={() => void handleUpdateReportStatus('in_review')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'in_review'
-                                            ? 'bg-amber-500/25 border-amber-500/50 text-amber-200'
-                                            : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
+                                        ? 'bg-amber-500/25 border-amber-500/50 text-amber-200'
+                                        : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
                                         }`}
                                 >
                                     In Review
@@ -786,8 +978,8 @@ export default function ModHelpdeskPage() {
                                     onClick={() => void handleUpdateReportStatus('resolved')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'resolved'
-                                            ? 'bg-emerald-500/25 border-emerald-500/50 text-emerald-200'
-                                            : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
+                                        ? 'bg-emerald-500/25 border-emerald-500/50 text-emerald-200'
+                                        : 'bg-white/[0.03] border-white/10 text-[#94A3B8] hover:text-white'
                                         }`}
                                 >
                                     Resolved ✓
@@ -821,7 +1013,8 @@ export default function ModHelpdeskPage() {
                     </div>
                 </div>
             )}
-                        {/* ====== DELETE NOTICE CONFIRMATION MODAL ====== */}
+
+            {/* ====== DELETE NOTICE CONFIRMATION MODAL ====== */}
             {confirmDeleteNotice && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-rose-500/40 p-5 space-y-4 shadow-[0_0_40px_rgba(244,63,94,0.2)] animate-in zoom-in-95 duration-200">
@@ -880,6 +1073,243 @@ export default function ModHelpdeskPage() {
                                         <span>Confirm Delete</span>
                                     </>
                                 )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ====== BROADCAST NOTICE MODAL ====== */}
+            {showCreateNoticeModal && (
+                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-emerald-500/40 shadow-[0_0_40px_rgba(16,185,129,0.15)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
+                        {/* Header */}
+                        <div className="flex items-start justify-between pb-3 border-b border-white/10">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                                    <Megaphone className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-extrabold text-white">Broadcast Notice</h3>
+                                    <p className="text-[11px] text-[#94A3B8]">Visible to all students on the app.</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateNoticeModal(false)}
+                                className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 hover:text-white transition cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Error */}
+                        {createNoticeError && (
+                            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
+                                {createNoticeError}
+                            </div>
+                        )}
+
+                        {/* Title */}
+                        <div>
+                            <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
+                                Notice Title *
+                            </label>
+                            <input
+                                type="text"
+                                value={newNoticeTitle}
+                                onChange={(e) => setNewNoticeTitle(e.target.value)}
+                                placeholder="e.g. Previous Lot Delayed"
+                                className="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-white/30 focus:outline-none focus:border-emerald-500/50 transition"
+                            />
+                        </div>
+
+                        {/* Message */}
+                        <div>
+                            <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
+                                Message (optional)
+                            </label>
+                            <textarea
+                                rows={3}
+                                value={newNoticeMessage}
+                                onChange={(e) => setNewNoticeMessage(e.target.value)}
+                                placeholder="Extra details for students..."
+                                className="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-white/30 resize-none focus:outline-none focus:border-emerald-500/50 transition"
+                            />
+                        </div>
+
+                        {/* Urgent Toggle */}
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={newNoticeUrgent}
+                                onChange={(e) => setNewNoticeUrgent(e.target.checked)}
+                                className="w-4 h-4 rounded accent-rose-500"
+                            />
+                            <span className="text-xs text-white font-semibold">Mark as Urgent</span>
+                            <span className="text-[10px] text-[#94A3B8]">(shows red badge to students)</span>
+                        </label>
+
+                        {/* Preview */}
+                        {newNoticeTitle.trim() && (
+                            <div className={`p-3 rounded-xl border space-y-1 ${newNoticeUrgent ? 'bg-rose-950/20 border-rose-500/30' : 'bg-white/[0.02] border-white/10'}`}>
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">👁 Students Will See:</p>
+                                <p className="text-xs text-white font-semibold">{newNoticeTitle.trim()}</p>
+                                {newNoticeMessage.trim() && (
+                                    <p className="text-[11px] text-[#94A3B8]">{newNoticeMessage.trim()}</p>
+                                )}
+                                <p className="text-[10px] text-[#94A3B8]">Posted by: Admin · Expires: End of today</p>
+                            </div>
+                        )}
+
+                        {/* Buttons */}
+                        <div className="flex gap-3 pt-2 border-t border-white/10">
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateNoticeModal(false)}
+                                className="flex-1 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white transition cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void handlePublishNotice()}
+                                disabled={creatingNotice}
+                                className="flex-1 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-xs font-bold hover:bg-emerald-500/35 transition active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                            >
+                                <Megaphone className="w-3.5 h-3.5" />
+                                {creatingNotice ? 'Publishing...' : 'Publish Notice'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ====== NOTICE DETAIL MODAL ====== */}
+            {selectedNotice && (
+                <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
+                        {/* Header */}
+                        <div className="flex items-start justify-between pb-3 border-b border-white/10">
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h2 className="text-base font-bold text-white">{selectedNotice.title}</h2>
+                                    {selectedNotice.is_urgent && (
+                                        <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-mono font-bold">URGENT</span>
+                                    )}
+                                    {selectedNotice.expires_at > nowISO ? (
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[9px] font-mono font-bold flex items-center gap-1">
+                                            <span className="w-1 h-1 rounded-full bg-emerald-400 animate-ping" />
+                                            LIVE
+                                        </span>
+                                    ) : (
+                                        <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[#94A3B8] text-[9px] font-mono font-bold">
+                                            EXPIRED
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-[#94A3B8] font-mono">
+                                    {new Date(selectedNotice.created_at).toLocaleString()}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedNotice(null)}
+                                className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Posted By */}
+                        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10 flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
+                                <User className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Posted By</p>
+                                <p className="text-xs text-white font-semibold">{selectedNotice.author_name || 'Unknown'}</p>
+                            </div>
+                        </div>
+
+                        {/* Message */}
+                        {selectedNotice.message && (
+                            <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-1.5">
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Notice Message</p>
+                                <p className="text-xs text-white leading-relaxed whitespace-pre-wrap">{selectedNotice.message}</p>
+                            </div>
+                        )}
+
+                        {/* Expiry Info */}
+                        <div className="flex items-center gap-2 p-3 rounded-xl bg-white/[0.02] border border-white/5">
+                            <Clock className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                            <p className="text-[11px] font-mono text-[#94A3B8]">
+                                {selectedNotice.expires_at > nowISO ? 'Expires: ' : 'Expired: '}
+                                {new Date(selectedNotice.expires_at).toLocaleString()}
+                            </p>
+                        </div>
+
+                        {/* Verified Upvoters */}
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1.5">
+                                    <ThumbsUp className="w-3.5 h-3.5 text-emerald-400" />
+                                    Verified Upvotes ({loadingUpvoters ? '...' : noticeUpvoters.length})
+                                </p>
+                            </div>
+
+                            {loadingUpvoters ? (
+                                <div className="flex items-center justify-center py-6">
+                                    <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
+                                </div>
+                            ) : noticeUpvoters.length === 0 ? (
+                                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 text-center">
+                                    <ThumbsUp className="w-6 h-6 text-white/20 mx-auto mb-1.5" />
+                                    <p className="text-xs text-[#94A3B8]">No students have verified this notice yet.</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                                    {noticeUpvoters.map((u, idx) => (
+                                        <div key={idx} className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.05] transition">
+                                            <div className="flex items-center gap-2.5">
+                                                <div className="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                </div>
+                                                <span className="text-xs text-white font-medium">{u.name}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[10px] font-mono text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                                                    #{u.laundry_number}
+                                                </span>
+                                                <span className="text-[10px] font-mono text-[#94A3B8] bg-white/[0.03] px-1.5 py-0.5 rounded border border-white/5">
+                                                    {CYCLE_LABELS[u.cycle] || u.cycle}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Quick Actions */}
+                        <div className="flex gap-2 pt-2 border-t border-white/10">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSelectedNotice(null);
+                                    setConfirmDeleteNotice(selectedNotice);
+                                }}
+                                className="flex-1 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs font-bold hover:bg-rose-500/20 transition cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete Notice
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedNotice(null)}
+                                className="flex-1 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white transition cursor-pointer"
+                            >
+                                Close
                             </button>
                         </div>
                     </div>
