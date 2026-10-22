@@ -296,6 +296,60 @@ export default function ModHelpdeskPage() {
         }
     }, []);
 
+        // ⚡ Realtime Channel: Instantly sync new student tickets and notice changes
+    useEffect(() => {
+        const channel = supabase
+            .channel('admin_helpdesk_realtime')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'reports',
+                },
+                (payload) => {
+                    if (payload.eventType === 'INSERT') {
+                        // New ticket submitted by student -> trigger refresh to attach profile details
+                        setRefreshKey((k) => k + 1);
+                    } else if (payload.eventType === 'UPDATE') {
+                        const updated = payload.new as ReportItem;
+                        setReports((prev) =>
+                            prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+                        );
+                        setSelectedReport((prev) =>
+                            prev && prev.id === updated.id ? { ...prev, ...updated } : prev
+                        );
+                    } else if (payload.eventType === 'DELETE') {
+                        const deleted = payload.old as { id: string };
+                        setReports((prev) => prev.filter((r) => r.id !== deleted.id));
+                        setSelectedReport((prev) => (prev && prev.id === deleted.id ? null : prev));
+                    }
+                }
+            )
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'announcements',
+                },
+                (payload) => {
+                    if (payload.eventType === 'INSERT') {
+                        const newNotice = payload.new as AnnouncementItem;
+                        setNotices((prev) => [newNotice, ...prev.filter((n) => n.id !== newNotice.id)]);
+                    } else if (payload.eventType === 'DELETE') {
+                        const deleted = payload.old as { id: string };
+                        setNotices((prev) => prev.filter((n) => n.id !== deleted.id));
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase]);
+
     // Update Report Status & Admin Reply
     async function handleUpdateReportStatus(newStatus: 'open' | 'in_review' | 'resolved') {
         if (!selectedReport) return;
@@ -1113,10 +1167,10 @@ export default function ModHelpdeskPage() {
                             <div className="flex items-center gap-3">
                                 <div
                                     className={`w-10 h-10 rounded-xl flex items-center justify-center border ${statusToConfirm === 'resolved'
-                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                            : statusToConfirm === 'in_review'
-                                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                                : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                        : statusToConfirm === 'in_review'
+                                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                            : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                                         }`}
                                 >
                                     {statusToConfirm === 'resolved' ? (
@@ -1155,10 +1209,10 @@ export default function ModHelpdeskPage() {
                                 <span>Target Status:</span>
                                 <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${statusToConfirm === 'resolved'
-                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                                            : statusToConfirm === 'in_review'
-                                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                                                : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                        : statusToConfirm === 'in_review'
+                                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                            : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                                         }`}
                                 >
                                     {statusToConfirm.replace('_', ' ').toUpperCase()}
@@ -1214,10 +1268,10 @@ export default function ModHelpdeskPage() {
                                 }}
                                 disabled={updatingStatus}
                                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${statusToConfirm === 'resolved'
-                                        ? 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]'
-                                        : statusToConfirm === 'in_review'
-                                            ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.3)]'
-                                            : 'bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]'
+                                    ? 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]'
+                                    : statusToConfirm === 'in_review'
+                                        ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.3)]'
+                                        : 'bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]'
                                     }`}
                             >
                                 {updatingStatus ? (
