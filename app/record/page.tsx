@@ -73,14 +73,22 @@ interface CounterOverride {
     expires_at?: string | null;
 }
 
-async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = document.createElement('img');
-            img.src = event.target?.result as string;
-            img.onload = () => {
+async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<Blob | File> {
+    if (file.size < 500 * 1024) return file;
+
+    return new Promise((resolve) => {
+        let objectUrl = '';
+        try {
+            objectUrl = URL.createObjectURL(file);
+        } catch {
+            return resolve(file);
+        }
+
+        const img = new Image();
+        img.src = objectUrl;
+        img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            try {
                 let width = img.width;
                 let height = img.height;
                 if (width > height) {
@@ -95,10 +103,14 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<
                 if (!ctx) return resolve(file);
                 ctx.drawImage(img, 0, 0, width, height);
                 canvas.toBlob((blob) => (blob ? resolve(blob) : resolve(file)), 'image/jpeg', quality);
-            };
-            img.onerror = () => reject(new Error('Failed to compress image'));
+            } catch {
+                resolve(file);
+            }
         };
-        reader.onerror = () => reject(new Error('Failed to read file'));
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+        };
     });
 }
 
@@ -231,9 +243,9 @@ export default function RecordPage() {
         loadData();
         const timer = setInterval(() => setNow(new Date()), 30000);
 
-        // Realtime subscription to counter_overrides
-        const overrideChannel = supabase
-            .channel('public:counter_overrides')
+        // ⚡ Unified Realtime subscription: counter status & announcements
+        const realtimeChannel = supabase
+            .channel('student_dashboard_realtime')
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'counter_overrides' },
@@ -243,24 +255,18 @@ export default function RecordPage() {
                     }
                 }
             )
-            .subscribe();
-
-        // Realtime subscription to announcements
-        const announcementsChannel = supabase
-            .channel('public:announcements')
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'announcements' },
                 () => {
-                    fetchAnnouncementsList();
+                    void fetchAnnouncementsList();
                 }
             )
             .subscribe();
 
         return () => {
             clearInterval(timer);
-            supabase.removeChannel(overrideChannel);
-            supabase.removeChannel(announcementsChannel);
+            void supabase.removeChannel(realtimeChannel);
         };
     }, [router, supabase]);
 
