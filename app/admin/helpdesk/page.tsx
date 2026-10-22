@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -23,14 +24,23 @@ import {
     Sparkles,
     ThumbsUp,
     User,
+    Tag,
+    FileText,
+    AlertCircle,
+    Repeat,
+    Lightbulb,
 } from 'lucide-react';
 
 interface ReportItem {
     id: string;
     user_id: string;
     category: string;
+    subject?: string;
+    title?: string;
     description: string;
+    incident_date?: string;
     image_url: string | null;
+    image_urls?: string[];
     status: 'open' | 'in_review' | 'resolved';
     admin_response: string | null;
     created_at: string;
@@ -60,6 +70,48 @@ interface UpvoterInfo {
 
 // App-focused categories
 const APP_CATEGORY_STYLES: Record<string, { label: string; bg: string; text: string; border: string; icon: typeof Bug }> = {
+    wrong_cycle: {
+        label: 'Wrong Cycle / Card',
+        bg: 'bg-amber-500/15',
+        text: 'text-amber-400',
+        border: 'border-amber-500/30',
+        icon: Repeat,
+    },
+    fake_notice: {
+        label: 'Fake Notice',
+        bg: 'bg-rose-500/15',
+        text: 'text-rose-400',
+        border: 'border-rose-500/30',
+        icon: ShieldAlert,
+    },
+    spam_post: {
+        label: 'Spam / Abuse',
+        bg: 'bg-red-500/15',
+        text: 'text-red-400',
+        border: 'border-red-500/30',
+        icon: ShieldAlert,
+    },
+    counter_closed: {
+        label: 'Counter Closed Early',
+        bg: 'bg-orange-500/15',
+        text: 'text-orange-400',
+        border: 'border-orange-500/30',
+        icon: Clock,
+    },
+    app_glitch: {
+        label: 'App Bug / Glitch',
+        bg: 'bg-violet-500/15',
+        text: 'text-violet-400',
+        border: 'border-violet-500/30',
+        icon: Bug,
+    },
+    suggestion: {
+        label: 'Suggestion / Feedback',
+        bg: 'bg-emerald-500/15',
+        text: 'text-emerald-400',
+        border: 'border-emerald-500/30',
+        icon: Lightbulb,
+    },
     card_clash: {
         label: 'Card Clash / Dispute',
         bg: 'bg-rose-500/15',
@@ -133,6 +185,9 @@ export default function ModHelpdeskPage() {
     const [replyNote, setReplyNote] = useState('');
     const [updatingStatus, setUpdatingStatus] = useState(false);
     const [actionMsg, setActionMsg] = useState('');
+
+    // Confirmation Modal for Admin status updates / resolution
+    const [statusToConfirm, setStatusToConfirm] = useState<'open' | 'in_review' | 'resolved' | null>(null);
 
     // Zoom Image
     const [zoomedImage, setZoomedImage] = useState<string | null>(null);
@@ -228,9 +283,7 @@ export default function ModHelpdeskPage() {
         const params = new URLSearchParams(window.location.search);
         const create = params.get('create');
         if (create === 'lot_delayed') {
-            // Clean the URL immediately so refreshing doesn't re-trigger
             window.history.replaceState({}, '', '/admin/helpdesk');
-            // Defer state updates to avoid "cascading setState in effect" warning
             setTimeout(() => {
                 setActiveTab('notices');
                 setNewNoticeTitle('⚠️ Previous Lot Delayed');
@@ -290,7 +343,7 @@ export default function ModHelpdeskPage() {
 
             setTimeout(() => {
                 setActionMsg('');
-            }, 2000);
+            }, 2500);
         } catch (err) {
             console.error('Failed to update report:', err);
             setActionMsg('Failed to update ticket. Try again.');
@@ -348,12 +401,10 @@ export default function ModHelpdeskPage() {
                 return;
             }
 
-            // Add to local state so it appears immediately
             if (inserted) {
                 setNotices((prev) => [inserted as AnnouncementItem, ...prev]);
             }
 
-            // Reset & close
             setShowCreateNoticeModal(false);
             setNewNoticeTitle('');
             setNewNoticeMessage('');
@@ -372,7 +423,6 @@ export default function ModHelpdeskPage() {
         setNoticeUpvoters([]);
         setLoadingUpvoters(true);
         try {
-            // Fetch fresh data for this notice
             const { data: fresh } = await supabase
                 .from('announcements')
                 .select('upvoters, upvotes_count')
@@ -386,13 +436,11 @@ export default function ModHelpdeskPage() {
                 return;
             }
 
-            // Fetch profiles for upvoter names
             const { data: profiles } = await supabase
                 .from('profiles')
                 .select('id, full_name')
                 .in('id', upvoterIds);
 
-            // Fetch laundry assignments for upvoter details
             const { data: assignments } = await supabase
                 .from('laundry_assignments')
                 .select('user_id, laundry_number, cycle_days')
@@ -411,7 +459,6 @@ export default function ModHelpdeskPage() {
 
             setNoticeUpvoters(result);
 
-            // Update the upvotes_count in local notice data
             if (fresh?.upvotes_count !== undefined) {
                 setSelectedNotice((prev) => prev ? { ...prev, upvotes_count: fresh.upvotes_count } : null);
             }
@@ -443,6 +490,31 @@ export default function ModHelpdeskPage() {
             : noticeFilter === 'expired'
                 ? expiredNotices
                 : notices;
+
+    // Helpers to parse title and description cleanly
+    const parsedTitle = selectedReport
+        ? selectedReport.subject ||
+          selectedReport.title ||
+          (selectedReport.description?.startsWith('[') && selectedReport.description.includes(']')
+              ? selectedReport.description.substring(1, selectedReport.description.indexOf(']')).trim()
+              : '')
+        : '';
+
+    const parsedDescription = selectedReport
+        ? selectedReport.description?.startsWith('[') && selectedReport.description.includes(']')
+            ? selectedReport.description.substring(selectedReport.description.indexOf(']') + 1).trim()
+            : selectedReport.description || ''
+        : '';
+
+    // Collect all proof images
+    const reportImages = selectedReport
+        ? (selectedReport.image_urls && selectedReport.image_urls.length > 0
+              ? selectedReport.image_urls
+              : selectedReport.image_url
+                  ? [selectedReport.image_url]
+                  : []
+          ).filter(Boolean)
+        : [];
 
     return (
         <div className="space-y-6">
@@ -573,6 +645,18 @@ export default function ModHelpdeskPage() {
                                 const CatIcon = catStyle.icon;
                                 const cleanPhone = (rep.studentPhone || '').replace(/[^0-9]/g, '').slice(-10);
 
+                                const cardTitle =
+                                    rep.subject ||
+                                    rep.title ||
+                                    (rep.description?.startsWith('[') && rep.description.includes(']')
+                                        ? rep.description.substring(1, rep.description.indexOf(']')).trim()
+                                        : '');
+
+                                const cardDesc =
+                                    rep.description?.startsWith('[') && rep.description.includes(']')
+                                        ? rep.description.substring(rep.description.indexOf(']') + 1).trim()
+                                        : rep.description;
+
                                 return (
                                     <div
                                         key={rep.id}
@@ -580,6 +664,7 @@ export default function ModHelpdeskPage() {
                                             setSelectedReport(rep);
                                             setReplyNote(rep.admin_response || '');
                                             setActionMsg('');
+                                            setStatusToConfirm(null);
                                         }}
                                         className="rounded-3xl p-5 bg-[#090E13] border border-white/10 hover:border-amber-500/40 transition cursor-pointer space-y-3 group"
                                     >
@@ -617,9 +702,17 @@ export default function ModHelpdeskPage() {
                                             </span>
                                         </div>
 
+                                        {/* Distinct Title Display on Card */}
+                                        {cardTitle && (
+                                            <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
+                                                <Tag className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                                <span>{cardTitle}</span>
+                                            </h4>
+                                        )}
+
                                         {/* Description */}
-                                        <p className="text-xs text-white leading-relaxed line-clamp-2">
-                                            {rep.description}
+                                        <p className="text-xs text-white/80 leading-relaxed line-clamp-2">
+                                            {cardDesc}
                                         </p>
 
                                         {/* Footer meta */}
@@ -825,7 +918,10 @@ export default function ModHelpdeskPage() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setSelectedReport(null)}
+                                onClick={() => {
+                                    setSelectedReport(null);
+                                    setStatusToConfirm(null);
+                                }}
                                 className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
@@ -859,36 +955,52 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Description Box */}
-                        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2">
-                            <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
-                                Issue Description
-                            </p>
-                            <p className="text-xs text-white leading-relaxed whitespace-pre-wrap">
-                                {selectedReport.description}
+                        {/* Distinct Ticket Title Box */}
+                        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1">
+                            <div className="flex items-center gap-1.5 text-amber-400">
+                                <Tag className="w-3.5 h-3.5" />
+                                <span className="text-[10px] font-mono uppercase font-bold tracking-wider">Ticket Title / Subject</span>
+                            </div>
+                            <p className="text-sm font-extrabold text-white">
+                                {parsedTitle || 'Untitled Ticket'}
                             </p>
                         </div>
 
-                        {/* Attached Image Evidence (From report-images) */}
-                        {selectedReport.image_url && (
+                        {/* Distinct Detailed Description Box */}
+                        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-[#94A3B8]">
+                                <FileText className="w-3.5 h-3.5" />
+                                <span className="text-[10px] font-mono uppercase font-bold tracking-wider">Detailed Description</span>
+                            </div>
+                            <p className="text-xs text-white/95 leading-relaxed whitespace-pre-wrap">
+                                {parsedDescription || 'No description provided.'}
+                            </p>
+                        </div>
+
+                        {/* Attached Image Evidence (Supports up to 2 uploaded photos) */}
+                        {reportImages.length > 0 && (
                             <div className="space-y-1.5">
                                 <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
-                                    Card Photo / Screen Proof:
+                                    Evidence Photos / Proof ({reportImages.length}):
                                 </p>
-                                <div
-                                    onClick={() => setZoomedImage(selectedReport.image_url)}
-                                    className="relative h-44 rounded-2xl overflow-hidden border border-white/10 bg-black/40 flex items-center justify-center cursor-pointer group"
-                                >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                        src={selectedReport.image_url}
-                                        alt="Proof"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                                    />
-                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-bold">
-                                        <ZoomIn className="w-4 h-4" />
-                                        <span>Click to Zoom</span>
-                                    </div>
+                                <div className={`grid gap-2 ${reportImages.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                                    {reportImages.map((imgUrl, idx) => (
+                                        <div
+                                            key={idx}
+                                            onClick={() => setZoomedImage(imgUrl)}
+                                            className="relative h-40 rounded-2xl overflow-hidden border border-white/10 bg-black/40 flex items-center justify-center cursor-pointer group"
+                                        >
+                                            <img
+                                                src={imgUrl}
+                                                alt={`Proof ${idx + 1}`}
+                                                className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                            />
+                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-bold">
+                                                <ZoomIn className="w-4 h-4" />
+                                                <span>Click to Zoom</span>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
                         )}
@@ -898,7 +1010,7 @@ export default function ModHelpdeskPage() {
                             <div>
                                 <a
                                     href={`https://wa.me/91${selectedReport.studentPhone.replace(/[^0-9]/g, '').slice(-10)}?text=${encodeURIComponent(
-                                        `Hi ${selectedReport.studentName}! Regarding your JIIT Laundry app report: "${selectedReport.description.slice(0, 50)}..."`
+                                        `Hi ${selectedReport.studentName}! Regarding your JIIT Laundry app ticket: "${(parsedTitle || selectedReport.category).slice(0, 40)}..."`
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -945,7 +1057,7 @@ export default function ModHelpdeskPage() {
                             />
                         </div>
 
-                        {/* Status Change Buttons Row */}
+                        {/* Status Change Buttons Row (Clicking prompts confirmation modal) */}
                         <div className="space-y-2 pt-2 border-t border-white/10">
                             <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
                                 Update Status & Send Student Notification
@@ -953,7 +1065,7 @@ export default function ModHelpdeskPage() {
                             <div className="grid grid-cols-3 gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => void handleUpdateReportStatus('open')}
+                                    onClick={() => setStatusToConfirm('open')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'open'
                                         ? 'bg-rose-500/25 border-rose-500/50 text-rose-200'
@@ -964,7 +1076,7 @@ export default function ModHelpdeskPage() {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => void handleUpdateReportStatus('in_review')}
+                                    onClick={() => setStatusToConfirm('in_review')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'in_review'
                                         ? 'bg-amber-500/25 border-amber-500/50 text-amber-200'
@@ -975,7 +1087,7 @@ export default function ModHelpdeskPage() {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => void handleUpdateReportStatus('resolved')}
+                                    onClick={() => setStatusToConfirm('resolved')}
                                     disabled={updatingStatus}
                                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedReport.status === 'resolved'
                                         ? 'bg-emerald-500/25 border-emerald-500/50 text-emerald-200'
@@ -990,6 +1102,142 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
+            {/* ====== ADMIN STATUS & RESOLUTION CONFIRMATION MODAL ====== */}
+            {statusToConfirm && selectedReport && (
+                <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.9)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
+                        {/* Modal Header */}
+                        <div className="flex items-start justify-between pb-3 border-b border-white/10">
+                            <div className="flex items-center gap-3">
+                                <div
+                                    className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+                                        statusToConfirm === 'resolved'
+                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                            : statusToConfirm === 'in_review'
+                                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                                : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                    }`}
+                                >
+                                    {statusToConfirm === 'resolved' ? (
+                                        <CheckCircle2 className="w-5 h-5" />
+                                    ) : statusToConfirm === 'in_review' ? (
+                                        <Clock className="w-5 h-5" />
+                                    ) : (
+                                        <AlertCircle className="w-5 h-5" />
+                                    )}
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-extrabold text-white">
+                                        {statusToConfirm === 'resolved'
+                                            ? 'Resolve Ticket & Notify Student?'
+                                            : statusToConfirm === 'in_review'
+                                                ? 'Move Ticket to In Review?'
+                                                : 'Reopen Ticket?'}
+                                    </h3>
+                                    <p className="text-[11px] text-[#94A3B8]">
+                                        Please confirm this update before notifying the student.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setStatusToConfirm(null)}
+                                className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 hover:text-white transition cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Target Action Summary */}
+                        <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 text-xs">
+                            <div className="flex items-center justify-between text-[#94A3B8]">
+                                <span>Target Status:</span>
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                        statusToConfirm === 'resolved'
+                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                            : statusToConfirm === 'in_review'
+                                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                                : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                    }`}
+                                >
+                                    {statusToConfirm.replace('_', ' ').toUpperCase()}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[#94A3B8]">
+                                <span>Student:</span>
+                                <span className="font-semibold text-white">{selectedReport.studentName}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[#94A3B8]">
+                                <span>Ticket Title:</span>
+                                <span className="font-semibold text-white max-w-[200px] truncate">
+                                    {parsedTitle || selectedReport.category}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Reply Note Preview */}
+                        <div className="space-y-1.5">
+                            <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1">
+                                <MessageSquare className="w-3 h-3 text-amber-400" />
+                                Admin Reply Note to Student:
+                            </p>
+                            {replyNote.trim() ? (
+                                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 italic leading-relaxed">
+                                    &quot;{replyNote.trim()}&quot;
+                                </div>
+                            ) : (
+                                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10 text-xs text-[#94A3B8]">
+                                    No custom note entered. The student will receive an automated notification stating the ticket status is now &quot;{statusToConfirm.replace('_', ' ')}&quot;.
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex gap-3 pt-2 border-t border-white/10">
+                            <button
+                                type="button"
+                                onClick={() => setStatusToConfirm(null)}
+                                disabled={updatingStatus}
+                                className="flex-1 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white transition cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    const target = statusToConfirm;
+                                    setStatusToConfirm(null);
+                                    if (target) {
+                                        await handleUpdateReportStatus(target);
+                                    }
+                                }}
+                                disabled={updatingStatus}
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                                    statusToConfirm === 'resolved'
+                                        ? 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-[0_0_20px_rgba(16,185,129,0.3)]'
+                                        : statusToConfirm === 'in_review'
+                                            ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.3)]'
+                                            : 'bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]'
+                                }`}
+                            >
+                                {updatingStatus ? (
+                                    <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Updating...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        <span>Confirm &amp; Send</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* ====== IMAGE ZOOM MODAL ====== */}
             {zoomedImage && (
                 <div
@@ -997,7 +1245,6 @@ export default function ModHelpdeskPage() {
                     className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
                 >
                     <div className="relative max-w-2xl max-h-[90vh]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={zoomedImage}
                             alt="Zoomed Evidence"
