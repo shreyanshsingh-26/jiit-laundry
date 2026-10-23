@@ -95,7 +95,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // Live Counter Status Pill
     const [isOverride, setIsOverride] = useState(false);
 
-    // Auth verification & live counter status
+    // Sign Out Modal State
+    const [showSignOutModal, setShowSignOutModal] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
+
     useEffect(() => {
         let isMounted = true;
 
@@ -113,7 +116,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 const isAdminEmail = ADMIN_EMAILS.includes(email);
                 let hasAdminRole = false;
 
-                // Fallback check against profiles.role in case of dynamic admin assignment
                 if (!isAdminEmail) {
                     const { data: prof } = await supabase
                         .from('profiles')
@@ -136,7 +138,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                 if (isMounted) setAuthorized(true);
 
-                // Fetch initial counter status for sidebar pill
                 const { data: ovData } = await supabase
                     .from('counter_overrides')
                     .select('is_override')
@@ -157,7 +158,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         verifyAdmin();
 
-        // Realtime subscription for instant counter override badge changes
         const counterChannel = supabase
             .channel('admin_layout_counter_override')
             .on(
@@ -178,9 +178,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 
-    const handleSignOut = async () => {
-        await supabase.auth.signOut();
-        router.replace('/login');
+    const handleConfirmSignOut = async () => {
+        try {
+            setSigningOut(true);
+            await supabase.auth.signOut();
+            router.replace('/login');
+        } catch (err) {
+            console.error('Sign out error:', err);
+        } finally {
+            setSigningOut(false);
+            setShowSignOutModal(false);
+        }
     };
 
     if (checkingAuth) {
@@ -204,13 +212,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </p>
                 <div className="flex gap-3">
                     <Link
-                        href="/record"
+                        href="/record?preview=student"
                         className="px-4 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-semibold text-white hover:bg-white/10 transition"
                     >
                         Go to Student View
                     </Link>
                     <button
-                        onClick={handleSignOut}
+                        onClick={() => setShowSignOutModal(true)}
                         className="px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 hover:bg-rose-500/30 transition cursor-pointer"
                     >
                         Sign In with Admin Account
@@ -258,7 +266,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 />
             )}
 
-            {/* Sidebar (Laptop Collapsible + Mobile Slide-out Drawer) */}
+            {/* Sidebar */}
             <aside
                 className={`
                     fixed lg:sticky top-0 left-0 h-screen z-50 lg:z-30
@@ -268,10 +276,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ${collapsed ? 'lg:w-20' : 'lg:w-64'}
                 `}
             >
-                {/* Sidebar Header */}
+                {/* Sidebar Header: Separated neatly when collapsed to prevent collision */}
                 <div className="p-4 border-b border-white/10">
-                    <div className="flex items-center justify-between">
-                        {!collapsed ? (
+                    {!collapsed ? (
+                        <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2.5 min-w-0">
                                 <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
                                     <Sparkles className="w-4 h-4" />
@@ -285,24 +293,34 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                     </p>
                                 </div>
                             </div>
-                        ) : (
-                            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
+
+                            <button
+                                type="button"
+                                onClick={() => setCollapsed(true)}
+                                className="hidden lg:flex w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                                title="Collapse Sidebar"
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                        </div>
+                    ) : (
+                        /* Clean vertical stack when collapsed (NO collision!) */
+                        <div className="flex flex-col items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
                                 <Sparkles className="w-4 h-4" />
                             </div>
-                        )}
+                            <button
+                                type="button"
+                                onClick={() => setCollapsed(false)}
+                                className="hidden lg:flex w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                                title="Expand Sidebar"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    )}
 
-                        {/* Laptop Collapse Toggle Button */}
-                        <button
-                            type="button"
-                            onClick={() => setCollapsed(!collapsed)}
-                            className="hidden lg:flex w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                            title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-                        >
-                            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-                        </button>
-                    </div>
-
-                    {/* Live Counter Mode Pill (Only when sidebar is expanded) */}
+                    {/* Live Counter Mode Pill (Expanded only) */}
                     {!collapsed && (
                         <div className="mt-3.5 p-2 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between">
                             <div className="flex items-center gap-2 min-w-0">
@@ -356,21 +374,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                 {/* Sidebar Footer */}
                 <div className="p-3 border-t border-white/10 space-y-2">
-                    {/* Switch to Student View */}
-                    <Link
-                        href="/record"
+                    {/* Switch to Student View with ?preview=student */}
+                    <a
+                        href="/record?preview=student"
+                        target="_blank"
+                        rel="noopener noreferrer"
                         onClick={() => setMobileOpen(false)}
                         className={`
-                            flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white/70 hover:text-white hover:bg-white/[0.06] transition text-[11px]
+                            flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white/70 hover:text-white hover:bg-white/[0.06] transition text-[11px] cursor-pointer
                             ${collapsed ? 'justify-center px-0' : ''}
                         `}
-                        title="Open Student View (/record)"
+                        title="Open Student View in new tab"
                     >
                         <ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
                         {!collapsed && <span className="truncate">Student View</span>}
-                    </Link>
+                    </a>
 
-                    {/* Admin Profile Pill & Logout */}
+                    {/* Admin Profile Pill & Logout Trigger */}
                     {!collapsed ? (
                         <div className="p-2 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between gap-2">
                             <div className="min-w-0">
@@ -381,7 +401,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             </div>
                             <button
                                 type="button"
-                                onClick={handleSignOut}
+                                onClick={() => setShowSignOutModal(true)}
                                 className="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center shrink-0 transition cursor-pointer"
                                 title="Sign Out"
                             >
@@ -391,7 +411,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ) : (
                         <button
                             type="button"
-                            onClick={handleSignOut}
+                            onClick={() => setShowSignOutModal(true)}
                             className="w-full h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition cursor-pointer"
                             title="Sign Out"
                         >
@@ -407,6 +427,50 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     {children}
                 </div>
             </main>
+
+            {/* 🚪 SIGN OUT CONFIRMATION MODAL */}
+            {showSignOutModal && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-white/15 shadow-[0_0_40px_rgba(0,0,0,0.8)] p-6 space-y-4 animate-in zoom-in-95 duration-150">
+                        <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
+                            <LogOut className="w-6 h-6" />
+                        </div>
+
+                        <div className="text-center space-y-1">
+                            <h3 className="text-base font-bold text-white">Sign Out of Admin Desk?</h3>
+                            <p className="text-xs text-[#94A3B8]">
+                                You will be logged out of <strong className="text-white font-mono">{adminEmail}</strong> and redirected to the login screen.
+                            </p>
+                        </div>
+
+                        <div className="flex gap-2.5 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowSignOutModal(false)}
+                                disabled={signingOut}
+                                className="flex-1 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white transition cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleConfirmSignOut}
+                                disabled={signingOut}
+                                className="flex-1 py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/30 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-50"
+                            >
+                                {signingOut ? (
+                                    <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Signing out...</span>
+                                    </>
+                                ) : (
+                                    <span>Yes, Sign Out</span>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

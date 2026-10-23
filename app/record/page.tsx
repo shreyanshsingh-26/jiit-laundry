@@ -233,7 +233,11 @@ export default function RecordPage() {
                     'jiitpool@gmail.com',
                     'jiitlaundry.help@gmail.com',
                 ];
-                if (ADMIN_EMAILS.includes((user.email || '').toLowerCase().trim())) {
+
+                // Allow admin to preview student view if opened via "Student View" button
+                const isPreview = typeof window !== 'undefined' && window.location.search.includes('preview=student');
+
+                if (!isPreview && ADMIN_EMAILS.includes((user.email || '').toLowerCase().trim())) {
                     router.replace('/admin');
                     return;
                 }
@@ -1169,8 +1173,9 @@ export default function RecordPage() {
                 </div>
             )}
 
+
             {/* ====== 5. OFFICIAL PRINTABLE A4 LAUNDRY SLIP BOOK ====== */}
-            <div className="space-y-2.5 pt-2 pb-6">
+            <div className="space-y-2.5 pt-2 pb-6 max-w-md w-full mx-auto">
                 <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wider uppercase">
                         <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" />
