@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -13,6 +14,8 @@ import {
     ChevronRight,
     Loader2,
     Smartphone,
+    ShieldCheck,
+    Clock,
 } from 'lucide-react';
 
 export interface NotificationItem {
@@ -20,8 +23,9 @@ export interface NotificationItem {
     user_id: string;
     title: string;
     message: string;
-    type: 'admin_broadcast' | 'cycle_reminder' | 'lost_found_tag';
+    type?: string;
     action_url?: string | null;
+    link?: string | null;
     tag_laundry_number?: string | null;
     is_read: boolean;
     created_at: string;
@@ -55,6 +59,7 @@ export default function NotificationDrawer({
     const supabase = createClient();
 
     const [loading, setLoading] = useState(true);
+    const [userId, setUserId] = useState<string | null>(null);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [markingAll, setMarkingAll] = useState(false);
 
@@ -71,8 +76,11 @@ export default function NotificationDrawer({
                 } = await supabase.auth.getUser();
                 if (!user || !isMounted) return;
 
+                setUserId(user.id);
+
+                // Fetch from user_notifications table
                 const { data, error } = await supabase
-                    .from('notifications')
+                    .from('user_notifications')
                     .select('*')
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false })
@@ -100,11 +108,54 @@ export default function NotificationDrawer({
         };
     }, [isOpen, supabase]);
 
+    // ⚡ Realtime Channel: Listen for new alerts live while drawer is open
+    useEffect(() => {
+        if (!userId || !isOpen) return;
+
+        const channel = supabase
+            .channel(`drawer_notifications_${userId}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'user_notifications',
+                    filter: `user_id=eq.${userId}`,
+                },
+                (payload) => {
+                    const newAlert = payload.new as NotificationItem;
+                    setNotifications((prev) => [newAlert, ...prev.filter((n) => n.id !== newAlert.id)]);
+                }
+            )
+            .on(
+                'postgres_changes',
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'user_notifications',
+                    filter: `user_id=eq.${userId}`,
+                },
+                (payload) => {
+                    const updated = payload.new as NotificationItem;
+                    setNotifications((prev) =>
+                        prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n))
+                    );
+                }
+            )
+            .subscribe();
+
+        return () => {
+            void supabase.removeChannel(channel);
+        };
+    }, [userId, isOpen, supabase]);
+
     const handleMarkAsRead = async (item: NotificationItem) => {
+        const targetUrl = item.action_url || item.link;
+
         if (item.is_read) {
-            if (item.action_url) {
+            if (targetUrl) {
                 onClose();
-                router.push(item.action_url);
+                router.push(targetUrl);
             }
             return;
         }
@@ -115,14 +166,14 @@ export default function NotificationDrawer({
         );
 
         try {
-            await supabase.from('notifications').update({ is_read: true }).eq('id', item.id);
+            await supabase.from('user_notifications').update({ is_read: true }).eq('id', item.id);
         } catch (err) {
             console.error('Failed to mark read:', err);
         }
 
-        if (item.action_url) {
+        if (targetUrl) {
             onClose();
-            router.push(item.action_url);
+            router.push(targetUrl);
         }
     };
 
@@ -134,7 +185,7 @@ export default function NotificationDrawer({
             setMarkingAll(true);
             setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
             await supabase
-                .from('notifications')
+                .from('user_notifications')
                 .update({ is_read: true })
                 .in('id', unreadIds);
         } catch (err) {
@@ -230,7 +281,6 @@ export default function NotificationDrawer({
                             <p className="text-xs font-mono">Syncing alerts...</p>
                         </div>
                     ) : notifications.length === 0 ? (
-                        /* Empty State */
                         <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
                             <div className="w-14 h-14 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-center text-white/30">
                                 <Bell className="w-6 h-6" />
@@ -238,16 +288,20 @@ export default function NotificationDrawer({
                             <div className="space-y-1">
                                 <h3 className="text-sm font-bold text-white">All Caught Up!</h3>
                                 <p className="text-xs text-[#94A3B8] max-w-[200px]">
-                                    No new notifications. We&apos;ll ping you on your cycle days or if someone finds your clothes!
+                                    No new notifications. We&apos;ll ping you on your cycle days or when admin resolves your ticket!
                                 </p>
                             </div>
                         </div>
                     ) : (
                         notifications.map((item) => {
                             const isUnread = !item.is_read;
-                            const isBroadcast = item.type === 'admin_broadcast';
+                            const isBroadcast = item.type === 'admin_broadcast' || item.type === 'announcement';
                             const isCycle = item.type === 'cycle_reminder';
-                            const isFoundTag = item.type === 'lost_found_tag';
+                            const isFoundTag = item.type === 'lost_found_tag' || item.type === 'lost_found';
+                            const isReport = item.type === 'report_update' || item.type === 'helpdesk';
+                            const isCounter = item.type === 'counter';
+
+                            const targetUrl = item.action_url || item.link;
 
                             return (
                                 <div
@@ -266,10 +320,16 @@ export default function NotificationDrawer({
 
                                     {/* Type Pill */}
                                     <div className="flex items-center gap-1.5 text-[10px] pb-1.5">
+                                        {isReport && (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                                                <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                                                <span>HELPDESK UPDATE</span>
+                                            </span>
+                                        )}
                                         {isBroadcast && (
                                             <span className="px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
                                                 <Megaphone className="w-3 h-3 text-rose-400" />
-                                                <span>OFFICIAL</span>
+                                                <span>OFFICIAL NOTICE</span>
                                             </span>
                                         )}
                                         {isCycle && (
@@ -282,6 +342,12 @@ export default function NotificationDrawer({
                                             <span className="px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
                                                 <Tag className="w-3 h-3 text-amber-400" />
                                                 <span>FOUND TAG #{item.tag_laundry_number || ''}</span>
+                                            </span>
+                                        )}
+                                        {isCounter && (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30 flex items-center gap-1">
+                                                <Clock className="w-3 h-3 text-orange-400" />
+                                                <span>COUNTER ALERT</span>
                                             </span>
                                         )}
 
@@ -299,7 +365,7 @@ export default function NotificationDrawer({
                                     </p>
 
                                     {/* Action link hint */}
-                                    {item.action_url && (
+                                    {targetUrl && (
                                         <div className="pt-2 mt-1 flex items-center text-[10px] font-semibold text-[#2DD4BF]">
                                             <span>View details</span>
                                             <ChevronRight className="w-3 h-3 ml-0.5" />

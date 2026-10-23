@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
@@ -63,12 +64,15 @@ export default function LostFoundPage() {
     const router = useRouter();
     const supabase = createClient();
 
+    
     const [loading, setLoading] = useState(true);
     const [posts, setPosts] = useState<LostFoundPost[]>([]);
     const [filter, setFilter] = useState<FilterType>('all');
-    const [zoomImage, setZoomImage] = useState<string | null>(null);
+        const [zoomImage, setZoomImage] = useState<string | null>(null);
+    const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+        useEffect(() => {
+        let isMounted = true;
 
-    useEffect(() => {
         async function fetchPosts() {
             try {
                 const nowIso = new Date().toISOString();
@@ -80,16 +84,57 @@ export default function LostFoundPage() {
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
-                if (data) setPosts(data);
+                if (isMounted && data) setPosts(data);
             } catch (err) {
                 console.error('Error fetching lost & found posts:', err);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         }
-        fetchPosts();
-    }, [supabase]);
 
+        void fetchPosts();
+
+        // ⚡ Realtime Channel: Instantly sync new posts, claims & deletions
+        const channel = supabase
+            .channel('lost_found_feed_realtime')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'lost_found_posts',
+                },
+                (payload) => {
+                    const nowIso = new Date().toISOString();
+
+                    if (payload.eventType === 'INSERT') {
+                        const newPost = payload.new as LostFoundPost;
+                        if (newPost.status === 'active' && newPost.expires_at > nowIso) {
+                            setPosts((prev) => [newPost, ...prev.filter((p) => p.id !== newPost.id)]);
+                        }
+                    } else if (payload.eventType === 'UPDATE') {
+                        const updated = payload.new as LostFoundPost;
+                        // If marked inactive/resolved/claimed, remove from feed, else update
+                        if (updated.status !== 'active' || updated.expires_at <= nowIso) {
+                            setPosts((prev) => prev.filter((p) => p.id !== updated.id));
+                        } else {
+                            setPosts((prev) =>
+                                prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+                            );
+                        }
+                    } else if (payload.eventType === 'DELETE') {
+                        const deleted = payload.old as { id: string };
+                        setPosts((prev) => prev.filter((p) => p.id !== deleted.id));
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            isMounted = false;
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase]);
     const lostCount = posts.filter((p) => p.type === 'lost').length;
     const foundCount = posts.filter((p) => p.type === 'found').length;
 
@@ -268,13 +313,14 @@ export default function LostFoundPage() {
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                         <span>Report</span>
                     </button>
-                    <button
-                        onClick={() => alert('Notification Center coming soon!')}
-                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
-                    >
-                        <Bell className="w-4 h-4 text-cyan-400" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
-                    </button>
+                   <button
+    onClick={() => setIsNotificationOpen(true)}
+    className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+    title="Open Notifications"
+>
+    <Bell className="w-4 h-4 text-cyan-400" />
+    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
+</button>
                     <button
                         onClick={() => router.push('/profile')}
                         className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
@@ -468,6 +514,11 @@ export default function LostFoundPage() {
                     </p>
                 </div>
             )}
+            {/* ====== NOTIFICATIONS DRAWER ====== */}
+            <NotificationDrawer
+                isOpen={isNotificationOpen}
+                onClose={() => setIsNotificationOpen(false)}
+            />
         </div>
     );
 }

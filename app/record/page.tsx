@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
@@ -132,11 +133,14 @@ export default function RecordPage() {
     const [deletingSlip, setDeletingSlip] = useState(false);
     const [uploadingSlip, setUploadingSlip] = useState(false);
     const [uploadingCard, setUploadingCard] = useState(false);
+    const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
 
-    // Fetch announcements helper function
+    
+    useEffect(() => {
+        // Fetch announcements helper function
     async function fetchAnnouncementsList() {
         const todayIso = new Date().toISOString();
         const { data: annData } = await supabase
@@ -154,7 +158,6 @@ export default function RecordPage() {
         }
     }
 
-    useEffect(() => {
         async function loadData() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
@@ -568,13 +571,13 @@ export default function RecordPage() {
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
                     <button
-                        onClick={() => alert('Notifications Drawer coming next!')}
-                        className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
-                        title="Open Notifications"
-                    >
-                        <Bell className="w-4 h-4 text-[#2DD4BF]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
-                    </button>
+    onClick={() => setIsNotificationOpen(true)}
+    className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
+    title="Open Notifications"
+>
+    <Bell className="w-4 h-4 text-[#2DD4BF]" />
+    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
+</button>
                     <button onClick={() => router.push('/profile')} className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer">
                         <User className="w-4 h-4 text-white/80" />
                     </button>
@@ -1077,6 +1080,12 @@ export default function RecordPage() {
                     </div>
                 </div>
             )}
+
+                        {/* Notifications Drawer */}
+            <NotificationDrawer
+                isOpen={isNotificationOpen}
+                onClose={() => setIsNotificationOpen(false)}
+            />
 
             {/* Student Bottom Navigation Bar */}
             <StudentNavbar activeTab="record" />
