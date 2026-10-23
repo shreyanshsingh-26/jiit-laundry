@@ -474,15 +474,15 @@ export default function AdminDashboard() {
                             </p>
                         </div>
                     </div>
-
                     <div className="flex items-center gap-2">
+                        {/* 🖥️ Desktop Only (Hidden on mobile) */}
                         <button
                             onClick={loadData}
                             disabled={refreshing}
-                            className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-slate-300 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                            className="hidden lg:flex px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-slate-300 items-center gap-1.5 transition active:scale-95 cursor-pointer"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-teal-400' : ''}`} />
-                            <span className="hidden sm:inline">Refresh</span>
+                            <span>Refresh</span>
                         </button>
 
                         <button

@@ -372,22 +372,35 @@ export default function StudentRosterPage() {
 
     return (
         <div className="space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-white/10">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center gap-2">
-                        <Users className="w-5 h-5 text-sky-400" />
-                        Student Roster
-                    </h1>
-                    <p className="text-xs text-[#94A3B8] font-mono mt-0.5">
-                        VERIFIED HOSTEL MATES & LAUNDRY ASSIGNMENTS
-                    </p>
+                        {/* Page Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                <div className="flex items-center gap-3">
+                    {/* 👥 Glowing Icon Squircle */}
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
+                        <Users className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </div>
+
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-base sm:text-xl font-black text-white tracking-tight">
+                                Student Roster
+                            </h1>
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                                {students.length} ENROLLED
+                            </span>
+                        </div>
+                        <p className="text-[10px] sm:text-xs text-[#94A3B8] font-mono tracking-wide mt-0.5 uppercase">
+                            VERIFIED HOSTEL MATES &amp; LAUNDRY ASSIGNMENTS
+                        </p>
+                    </div>
                 </div>
+
+                {/* 🖥️ Desktop Only: Refresh Roster (Hidden on mobile) */}
                 <button
                     type="button"
                     onClick={() => setRefreshKey((k) => k + 1)}
                     disabled={refreshing}
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+                    className="hidden lg:flex px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50 shadow-sm"
                 >
                     <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${refreshing ? 'animate-spin' : ''}`} />
                     <span>Refresh Roster</span>

@@ -606,22 +606,35 @@ export default function CardClashesPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-white/10">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center gap-2">
-                        <ShieldAlert className="w-6 h-6 text-rose-400" />
-                        Card Ownership Resolution System
-                    </h1>
-                    <p className="text-xs text-[#94A3B8] font-mono mt-0.5">
-                        HOSTEL CARD CONFLICTS, PHOTO VERIFICATION & OWNERSHIP AUDIT
-                    </p>
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                <div className="flex items-center gap-3">
+                    {/* 🛡️ Glowing Icon Squircle */}
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0 shadow-[0_0_20px_rgba(244,63,94,0.25)]">
+                        <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </div>
+
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-base sm:text-xl font-black text-white tracking-tight">
+                                Card Clashes &amp; Disputes
+                            </h1>
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                                RESOLVER
+                            </span>
+                        </div>
+                        <p className="text-[10px] sm:text-xs text-[#94A3B8] font-mono tracking-wide mt-0.5 uppercase">
+                            PHOTO VERIFICATION &amp; OWNERSHIP AUDIT
+                        </p>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+
+                {/* 🖥️ Desktop Only: Sync System Button */}
+                <div className="hidden lg:flex items-center gap-2">
                     <button
                         type="button"
                         onClick={() => setRefreshKey((k) => k + 1)}
                         disabled={refreshing}
-                        className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50 shadow-sm"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${refreshing ? 'animate-spin' : ''}`} />
                         <span>Sync System</span>
@@ -636,11 +649,10 @@ export default function CardClashesPage() {
                         setActiveTab('disputes');
                         setDisputeFilter('open');
                     }}
-                    className={`p-4 rounded-2xl border transition cursor-pointer ${
-                        activeTab === 'disputes' && disputeFilter === 'open'
+                    className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'disputes' && disputeFilter === 'open'
                             ? 'bg-rose-950/40 border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
                             : 'bg-[#090E13] border-white/10 hover:border-rose-500/30'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center justify-between pb-1">
                         <span className="text-[11px] font-mono uppercase text-[#94A3B8] font-bold">
@@ -661,11 +673,10 @@ export default function CardClashesPage() {
                         setActiveTab('disputes');
                         setDisputeFilter('in_review');
                     }}
-                    className={`p-4 rounded-2xl border transition cursor-pointer ${
-                        activeTab === 'disputes' && disputeFilter === 'in_review'
+                    className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'disputes' && disputeFilter === 'in_review'
                             ? 'bg-amber-950/40 border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
                             : 'bg-[#090E13] border-white/10 hover:border-amber-500/30'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center justify-between pb-1">
                         <span className="text-[11px] font-mono uppercase text-[#94A3B8] font-bold">
@@ -683,11 +694,10 @@ export default function CardClashesPage() {
 
                 <div
                     onClick={() => setActiveTab('history')}
-                    className={`p-4 rounded-2xl border transition cursor-pointer ${
-                        activeTab === 'history'
+                    className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'history'
                             ? 'bg-emerald-950/40 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.15)]'
                             : 'bg-[#090E13] border-white/10 hover:border-emerald-500/30'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center justify-between pb-1">
                         <span className="text-[11px] font-mono uppercase text-[#94A3B8] font-bold">
@@ -705,11 +715,10 @@ export default function CardClashesPage() {
 
                 <div
                     onClick={() => setActiveTab('scans')}
-                    className={`p-4 rounded-2xl border transition cursor-pointer ${
-                        activeTab === 'scans'
+                    className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'scans'
                             ? 'bg-cyan-950/40 border-cyan-500/50 shadow-[0_0_20px_rgba(6,182,212,0.15)]'
                             : 'bg-[#090E13] border-white/10 hover:border-cyan-500/30'
-                    }`}
+                        }`}
                 >
                     <div className="flex items-center justify-between pb-1">
                         <span className="text-[11px] font-mono uppercase text-[#94A3B8] font-bold">
@@ -732,11 +741,10 @@ export default function CardClashesPage() {
                     <button
                         type="button"
                         onClick={() => setActiveTab('disputes')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                            activeTab === 'disputes'
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'disputes'
                                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm'
                                 : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
-                        }`}
+                            }`}
                     >
                         <ShieldAlert className="w-3.5 h-3.5" />
                         <span>Ownership Disputes</span>
@@ -748,11 +756,10 @@ export default function CardClashesPage() {
                     <button
                         type="button"
                         onClick={() => setActiveTab('scans')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                            activeTab === 'scans'
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'scans'
                                 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
                                 : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
-                        }`}
+                            }`}
                     >
                         <AlertTriangle className="w-3.5 h-3.5" />
                         <span>Database Duplicate Scans</span>
@@ -764,11 +771,10 @@ export default function CardClashesPage() {
                     <button
                         type="button"
                         onClick={() => setActiveTab('history')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                            activeTab === 'history'
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'history'
                                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
                                 : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
-                        }`}
+                            }`}
                     >
                         <History className="w-3.5 h-3.5" />
                         <span>Resolution Audit Log</span>
@@ -797,22 +803,20 @@ export default function CardClashesPage() {
                         <button
                             type="button"
                             onClick={() => setDisputeFilter('all')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                disputeFilter === 'all'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${disputeFilter === 'all'
                                     ? 'bg-white/15 text-white border border-white/30'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
-                            }`}
+                                }`}
                         >
                             All Active ({activeDisputes.length})
                         </button>
                         <button
                             type="button"
                             onClick={() => setDisputeFilter('open')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                                disputeFilter === 'open'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${disputeFilter === 'open'
                                     ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
-                            }`}
+                                }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
                             <span>Action Required ({stats.pendingCount})</span>
@@ -820,11 +824,10 @@ export default function CardClashesPage() {
                         <button
                             type="button"
                             onClick={() => setDisputeFilter('in_review')}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                                disputeFilter === 'in_review'
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${disputeFilter === 'in_review'
                                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                                     : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
-                            }`}
+                                }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                             <span>In Review ({stats.reviewCount})</span>
@@ -866,18 +869,16 @@ export default function CardClashesPage() {
                                                     DISPUTED CARD #{caseItem.laundry_number}
                                                 </span>
                                                 <span
-                                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${
-                                                        caseItem.status === 'open'
+                                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${caseItem.status === 'open'
                                                             ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                                                             : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     <span
-                                                        className={`w-1.5 h-1.5 rounded-full ${
-                                                            caseItem.status === 'open'
+                                                        className={`w-1.5 h-1.5 rounded-full ${caseItem.status === 'open'
                                                                 ? 'bg-rose-400 animate-pulse'
                                                                 : 'bg-amber-400'
-                                                        }`}
+                                                            }`}
                                                     />
                                                     {caseItem.status === 'open' ? 'PENDING ACTION' : 'UNDER REVIEW'}
                                                 </span>
@@ -1199,7 +1200,7 @@ export default function CardClashesPage() {
                                                         {cleanPhone && (
                                                             <a
                                                                 href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
-                                                                  `Hi ${student.fullName}! There is a conflict on your laundry number #${clash.laundryNumber}. Please send your physical laundry card photo to verify.`
+                                                                    `Hi ${student.fullName}! There is a conflict on your laundry number #${clash.laundryNumber}. Please send your physical laundry card photo to verify.`
                                                                 )}`}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
@@ -1398,13 +1399,12 @@ export default function CardClashesPage() {
                                 type="button"
                                 onClick={() => void handleExecuteDecision()}
                                 disabled={processingDecision}
-                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50 ${
-                                    decisionType === 'award'
+                                className={`flex-1 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50 ${decisionType === 'award'
                                         ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md shadow-emerald-500/20'
                                         : decisionType === 'reject'
-                                        ? 'bg-rose-500/25 border border-rose-500/40 text-rose-200'
-                                        : 'bg-amber-500/25 border border-amber-500/40 text-amber-200'
-                                }`}
+                                            ? 'bg-rose-500/25 border border-rose-500/40 text-rose-200'
+                                            : 'bg-amber-500/25 border border-amber-500/40 text-amber-200'
+                                    }`}
                             >
                                 {processingDecision ? (
                                     <>

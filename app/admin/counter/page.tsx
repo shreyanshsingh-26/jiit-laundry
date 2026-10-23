@@ -413,24 +413,58 @@ export default function CounterDeskPage() {
 
     return (
         <div className="space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-white/10">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center gap-2">
-                        <Radio className="w-5 h-5 text-emerald-400" />
-                        Counter Override Desk
-                    </h1>
-                    <p className="text-xs text-[#94A3B8] font-mono mt-0.5">LIVE COUNTER CONTROL · STUDENT-FACING STATUS</p>
+                                   {/* Page Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                <div className="flex items-center gap-3">
+                    {/* 📻 Glowing Emerald/Rose Status Squircle */}
+                    <div
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 border transition ${
+                            isOverrideActive
+                                ? 'bg-rose-500/15 border-rose-500/30 text-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.25)]'
+                                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.2)]'
+                        }`}
+                    >
+                        <Radio className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </div>
+
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-base sm:text-xl font-black text-white tracking-tight">
+                                Counter Operations Desk
+                            </h1>
+                            <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border flex items-center gap-1 ${
+                                    isOverrideActive
+                                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                        : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                }`}
+                            >
+                                <span
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                        isOverrideActive ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'
+                                    }`}
+                                />
+                                {isOverrideActive ? 'OVERRIDDEN' : effectivelyOpen ? 'OPEN NOW' : 'AUTO SCHEDULE'}
+                            </span>
+                        </div>
+                        <p className="text-[10px] sm:text-xs text-[#94A3B8] font-mono tracking-wide mt-0.5 uppercase">
+                            LIVE STUDENT STATUS &amp; OVERRIDE CONTROLS
+                        </p>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+
+                {/* 🖥️ Desktop Only: Synced Time & Refresh (Hidden on mobile) */}
+                <div className="hidden lg:flex items-center gap-2.5">
                     {lastUpdated && (
-                        <span className="text-[11px] font-mono text-[#94A3B8] hidden md:inline">Synced: {lastUpdated}</span>
+                        <span className="text-[11px] font-mono text-[#94A3B8]">
+                            Synced: {lastUpdated}
+                        </span>
                     )}
                     <button
                         type="button"
                         onClick={() => setRefreshKey((k) => k + 1)}
                         disabled={loading}
-                        className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:opacity-50 shadow-sm"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${loading ? 'animate-spin' : ''}`} />
                         <span>Refresh</span>
@@ -438,48 +472,99 @@ export default function CounterDeskPage() {
                 </div>
             </div>
 
-            {/* Live Status Banner */}
-            <div className={`rounded-3xl p-6 border transition ${isOverrideActive
-                ? 'bg-rose-950/25 border-rose-500/40 shadow-[0_0_30px_rgba(244,63,94,0.18)]'
-                : effectivelyOpen
-                    ? 'bg-emerald-950/20 border-emerald-500/35 shadow-[0_0_30px_rgba(16,185,129,0.12)]'
-                    : 'bg-[#090E13] border-white/10'
-                }`}>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${isOverrideActive ? 'bg-rose-500/20 border border-rose-500/40'
-                            : effectivelyOpen ? 'bg-emerald-500/20 border border-emerald-500/40'
-                                : 'bg-white/[0.04] border border-white/10'
-                            }`}>
-                            {isOverrideActive ? '🚨' : effectivelyOpen ? '🟢' : '🔴'}
-                        </div>
-                        <div>
-                            <h2 className={`text-xl font-black ${isOverrideActive ? 'text-rose-300' : effectivelyOpen ? 'text-emerald-300' : 'text-white'}`}>
-                                {isOverrideActive ? 'Counter Force-Closed' : effectivelyOpen ? 'Counter is OPEN' : 'Counter is Closed'}
-                            </h2>
-                            <p className="text-xs text-[#94A3B8] mt-0.5">
-                                {isOverrideActive
-                                    ? `"${override?.reason || 'No reason given'}" · Students see the crimson alert`
+                        {/* Live Status Banner — Glowing Cyber Card */}
+            <div
+                className={`rounded-3xl p-4 sm:p-5 border transition relative overflow-hidden ${
+                    isOverrideActive
+                        ? 'bg-gradient-to-br from-rose-950/40 via-[#0D1117] to-[#090E13] border-rose-500/40 shadow-[0_0_35px_rgba(244,63,94,0.18)]'
+                        : effectivelyOpen
+                        ? 'bg-gradient-to-br from-emerald-950/40 via-[#0D1117] to-[#090E13] border-emerald-500/40 shadow-[0_0_35px_rgba(16,185,129,0.18)]'
+                        : 'bg-gradient-to-br from-slate-900/60 via-[#0D1117] to-[#090E13] border-white/10 shadow-[0_0_25px_rgba(255,255,255,0.03)]'
+                }`}
+            >
+                {/* Ambient Top Glow Line */}
+                <div
+                    className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${
+                        isOverrideActive
+                            ? 'via-rose-500/60'
+                            : effectivelyOpen
+                            ? 'via-emerald-400/60'
+                            : 'via-sky-400/40'
+                    } to-transparent`}
+                />
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                        {/* 🌟 Icon Squircle */}
+                        <div
+                            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-inner ${
+                                isOverrideActive
+                                    ? 'bg-rose-500/20 border-rose-500/40 text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.3)]'
                                     : effectivelyOpen
-                                        ? 'Automatic schedule — 4:00 PM to 6:30 PM'
-                                        : 'Outside counter hours · Auto-resumes on next cycle day'}
+                                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
+                                    : 'bg-sky-500/10 border-sky-500/20 text-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.15)]'
+                            }`}
+                        >
+                            {isOverrideActive ? (
+                                <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" />
+                            ) : effectivelyOpen ? (
+                                <Radio className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
+                            ) : (
+                                <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
+                            )}
+                        </div>
+
+                        {/* Title & Description */}
+                        <div className="min-w-0">
+                            <h2
+                                className={`text-base sm:text-lg font-black tracking-tight ${
+                                    isOverrideActive
+                                        ? 'text-rose-300'
+                                        : effectivelyOpen
+                                        ? 'text-emerald-300'
+                                        : 'text-white'
+                                }`}
+                            >
+                                {isOverrideActive
+                                    ? 'Counter Force-Closed'
+                                    : effectivelyOpen
+                                    ? 'Counter is OPEN'
+                                    : 'Counter is Closed'}
+                            </h2>
+                            <p className="text-xs text-[#94A3B8] leading-snug mt-0.5">
+                                {isOverrideActive
+                                    ? `"${override?.reason || 'No reason given'}" · Students see crimson alert`
+                                    : effectivelyOpen
+                                    ? 'Automatic schedule — 4:00 PM to 6:30 PM'
+                                    : 'Outside counter hours · Daily window: 4:00 – 6:30 PM'}
                             </p>
+
                             {isTimed && countdown && (
-                                <p className="text-xs font-mono text-rose-300 mt-1 flex items-center gap-1.5">
-                                    <Timer className="w-3 h-3" />
-                                    {countdown}
+                                <p className="text-xs font-mono text-rose-300 mt-1 flex items-center gap-1.5 font-bold">
+                                    <Timer className="w-3.5 h-3.5" />
+                                    <span>{countdown}</span>
                                 </p>
                             )}
                         </div>
                     </div>
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                        <span className={`px-3 py-1.5 rounded-full text-[11px] font-mono font-bold flex items-center gap-2 ${isOverrideActive
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                            }`}>
-                            <span className={`w-2 h-2 rounded-full ${isOverrideActive ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'}`} />
+
+                    {/* Mode Pill Badge */}
+                    <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-white/5">
+                        <span
+                            className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 border shadow-sm ${
+                                isOverrideActive
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                    : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            }`}
+                        >
+                            <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                    isOverrideActive ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'
+                                }`}
+                            />
                             {isOverrideActive ? 'MANUAL OVERRIDE' : 'AUTO SCHEDULE'}
                         </span>
+
                         {isTimed && override?.expires_at && (
                             <span className="text-[10px] font-mono text-[#94A3B8]">
                                 Expires {new Date(override.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -490,10 +575,10 @@ export default function CounterDeskPage() {
 
                 {/* Timed progress bar */}
                 {isTimed && (
-                    <div className="mt-4 space-y-1">
+                    <div className="mt-3.5 space-y-1">
                         <div className="w-full h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
                             <div
-                                className="h-full rounded-full bg-rose-400 transition-all duration-1000"
+                                className="h-full rounded-full bg-rose-400 transition-all duration-1000 shadow-[0_0_8px_rgba(244,63,94,0.6)]"
                                 style={{ width: `${progressPct}%` }}
                             />
                         </div>
@@ -501,11 +586,12 @@ export default function CounterDeskPage() {
                     </div>
                 )}
 
+                {/* Subtle Footer Timestamp */}
                 {override?.updated_at && (
-                    <p className="text-[10px] font-mono text-[#94A3B8] mt-3 pt-3 border-t border-white/5">
-                        Last changed: {new Date(override.updated_at).toLocaleString()}
-                        {override.updated_by ? ` · by ${override.updated_by}` : ''}
-                    </p>
+                    <div className="text-[10px] font-mono text-[#94A3B8]/60 mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between">
+                        <span>Status: {isOverrideActive ? 'Manual Override Active' : 'Automatic Schedule'}</span>
+                        <span>Updated: {new Date(override.updated_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}, {new Date(override.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
                 )}
             </div>
 

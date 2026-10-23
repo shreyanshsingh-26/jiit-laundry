@@ -19,6 +19,7 @@ import {
     Loader2,
     ShieldCheck,
     Sparkles,
+    RefreshCw, 
 } from 'lucide-react';
 
 const ADMIN_EMAILS = [
@@ -98,6 +99,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // Sign Out Modal State
     const [showSignOutModal, setShowSignOutModal] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const handleRefresh = () => {
+        setIsRefreshing(true);
+        window.dispatchEvent(new CustomEvent('admin-refresh'));
+        router.refresh();
+        window.location.reload();
+    };
 
     useEffect(() => {
         let isMounted = true;
@@ -230,7 +238,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col lg:flex-row antialiased selection:bg-amber-400 selection:text-black">
-            {/* Mobile Header Bar */}
+                        {/* Mobile Header Bar */}
             <div className="lg:hidden flex items-center justify-between p-4 border-b border-white/10 bg-[#070B0E]/80 backdrop-blur-md sticky top-0 z-40">
                 <div className="flex items-center gap-2.5">
                     <button
@@ -244,18 +252,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <div>
                         <h2 className="text-xs font-extrabold text-white flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                            JIIT Laundry Desk
+                            <span>JIIT Laundry Desk</span>
+                            {/* Subtle status dot so counter mode awareness is preserved */}
+                            <span
+                                className={`w-1.5 h-1.5 rounded-full ${isOverride ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'}`}
+                                title={isOverride ? 'Counter: Override' : 'Counter: Auto Mode'}
+                            />
                         </h2>
                         <span className="text-[10px] text-[#94A3B8] font-mono">STUDENT COMMUNITY DESK</span>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${isOverride ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'}`} />
-                    <span className="text-[10px] font-mono text-[#94A3B8]">
-                        {isOverride ? 'Counter Override' : 'Auto Mode'}
-                    </span>
-                </div>
+                {/* 🔄 Refresh Button (Replaced Auto Mode pill) */}
+                <button
+                    type="button"
+                    onClick={handleRefresh}
+                    disabled={isRefreshing}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] active:scale-95 transition text-[#94A3B8] hover:text-white cursor-pointer disabled:opacity-50"
+                    title="Refresh Page"
+                    aria-label="Refresh Page"
+                >
+                    <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    <span className="text-[11px] font-mono font-medium text-white/90">Refresh</span>
+                </button>
             </div>
 
             {/* Backdrop for Mobile Slide-Out Drawer */}
