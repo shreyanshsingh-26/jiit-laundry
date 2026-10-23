@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -11,12 +11,11 @@ import {
     CheckCircle2,
     ShieldAlert,
     Clock,
-    FileText
 } from 'lucide-react';
 
 export default function CreateAnnouncementPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loadingUser, setLoadingUser] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -38,9 +37,12 @@ export default function CreateAnnouncementPage() {
     ];
 
     useEffect(() => {
+        let isMounted = true;
+
         async function fetchUserProfile() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
+                if (!isMounted) return;
                 if (!user) {
                     router.replace('/login');
                     return;
@@ -53,17 +55,21 @@ export default function CreateAnnouncementPage() {
                     .eq('id', user.id)
                     .maybeSingle();
 
-                if (profile?.full_name) {
+                if (isMounted && profile?.full_name) {
                     setAuthorName(profile.full_name);
                 }
             } catch (err) {
                 console.error('Error fetching profile:', err);
             } finally {
-                setLoadingUser(false);
+                if (isMounted) setLoadingUser(false);
             }
         }
 
-        fetchUserProfile();
+        void fetchUserProfile();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -87,25 +93,53 @@ export default function CreateAnnouncementPage() {
             const endOfToday = new Date();
             endOfToday.setHours(23, 59, 59, 999);
 
-            // ✅ Fixed:
-const { error } = await supabase.from('announcements').insert({
-    created_by: userId,
-    author_name: authorName,
-    title: title.trim(),
-    message: message.trim() ? message.trim() : '', // ✅ sends empty string, never null
-    is_urgent: isUrgent,
-    upvotes_count: 1,
-    upvoters: [userId],
-    expires_at: endOfToday.toISOString(),
-});
+            const { data: newNotice, error } = await supabase
+                .from('announcements')
+                .insert({
+                    created_by: userId,
+                    author_name: authorName,
+                    title: title.trim(),
+                    message: message.trim() ? message.trim() : '',
+                    is_urgent: isUrgent,
+                    upvotes_count: 1,
+                    upvoters: [userId],
+                    expires_at: endOfToday.toISOString(),
+                })
+                .select()
+                .maybeSingle();
 
             if (error) throw error;
 
+            // 📝 Log broadcast to activity_logs for Admin Pulse
+            try {
+                const urgentTag = isUrgent ? ' (URGENT)' : '';
+                await supabase.from('activity_logs').insert({
+                    user_id: userId,
+                    actor_name: authorName,
+                    event_type: 'notice_broadcast',
+                    description: `Posted Flash Notice: "${title.trim()}"${urgentTag}`,
+                    meta: {
+                        notice_id: newNotice?.id,
+                        title: title.trim(),
+                        is_urgent: isUrgent,
+                        has_details: Boolean(message.trim()),
+                    },
+                });
+            } catch (logErr) {
+                console.warn('Could not write notice activity log:', logErr);
+            }
+
             // Redirect back to record page to see the newly posted notice
             router.push('/record');
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Failed to post announcement:', err);
-            setErrorMsg(err.message || 'Failed to publish announcement. Please try again.');
+            let msg = 'Failed to publish announcement. Please try again.';
+            if (err instanceof Error) {
+                msg = err.message;
+            } else if (typeof err === 'object' && err !== null && 'message' in err) {
+                msg = String((err as Record<string, unknown>).message);
+            }
+            setErrorMsg(msg);
         } finally {
             setSubmitting(false);
         }
@@ -141,7 +175,7 @@ const { error } = await supabase.from('announcements').insert({
                         </h1>
                         <p className="text-[10px] text-[#94A3B8] font-mono">BROADCAST TO HOSTEL RESIDENTS</p>
                     </div>
-                    <div className="w-9" /> {/* Spacer to center title */}
+                    <div className="w-9" />
                 </header>
 
                 {/* Guidelines Banner */}
@@ -230,7 +264,7 @@ const { error } = await supabase.from('announcements').insert({
                                     <span>Mark as Urgent Notice</span>
                                     {isUrgent && <span className="text-[10px] text-red-400 font-mono font-black">● URGENT</span>}
                                 </p>
-                                <p className="text-[10px] text-[#94A3B8]">Highlighted with red borders on residents' noticeboards</p>
+                                <p className="text-[10px] text-[#94A3B8]">Highlighted with red borders on residents&apos; noticeboards</p>
                             </div>
                         </div>
 

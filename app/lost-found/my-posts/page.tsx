@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -32,9 +32,11 @@ interface MyPost {
 
 export default function MyLostFoundPostsPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loading, setLoading] = useState(true);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [studentName, setStudentName] = useState<string>('Student');
     const [posts, setPosts] = useState<MyPost[]>([]);
 
     // Delete modal states
@@ -51,13 +53,47 @@ export default function MyLostFoundPostsPage() {
     // Toggle status state
     const [togglingId, setTogglingId] = useState<string | null>(null);
 
+    // 📝 Audit Logger helper for admin pulse
+    const logActivity = async (
+        eventType: string,
+        description: string,
+        meta: Record<string, unknown> = {}
+    ) => {
+        if (!userId) return;
+        try {
+            await supabase.from('activity_logs').insert({
+                user_id: userId,
+                actor_name: studentName || 'Student',
+                event_type: eventType,
+                description,
+                meta,
+            });
+        } catch (err) {
+            console.warn('Could not write activity log:', err);
+        }
+    };
+
     useEffect(() => {
+        let isMounted = true;
+
         async function loadMyPosts() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
+                if (!isMounted) return;
                 if (!user) {
                     router.replace('/login');
                     return;
+                }
+                setUserId(user.id);
+
+                const { data: prof } = await supabase
+                    .from('profiles')
+                    .select('full_name')
+                    .eq('id', user.id)
+                    .maybeSingle();
+
+                if (isMounted && prof?.full_name) {
+                    setStudentName(prof.full_name);
                 }
 
                 const { data, error } = await supabase
@@ -67,14 +103,19 @@ export default function MyLostFoundPostsPage() {
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
-                if (data) setPosts(data);
+                if (isMounted && data) setPosts(data);
             } catch (err) {
                 console.error('Error fetching my posts:', err);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         }
-        loadMyPosts();
+
+        void loadMyPosts();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
 
     // 1. Toggle status: Active <-> Resolved
@@ -94,6 +135,21 @@ export default function MyLostFoundPostsPage() {
 
             setPosts((prev) =>
                 prev.map((p) => (p.id === post.id ? { ...p, status: newStatus } : p))
+            );
+
+            // Audit log
+            const itemLabel = post.type === 'lost' ? 'Lost' : 'Found';
+            await logActivity(
+                newStatus === 'resolved' ? 'lost_found_resolved' : 'lost_found_reopened',
+                newStatus === 'resolved'
+                    ? `Resolved ${itemLabel} Item: "${post.title}"`
+                    : `Reopened ${itemLabel} Listing: "${post.title}"`,
+                {
+                    post_id: post.id,
+                    type: post.type,
+                    title: post.title,
+                    status: newStatus,
+                }
             );
         } catch (err: unknown) {
             console.error('Error updating status:', err);
@@ -145,6 +201,20 @@ export default function MyLostFoundPostsPage() {
                         : p
                 )
             );
+
+            // Audit log
+            await logActivity(
+                'lost_found_updated',
+                `Updated ${postToEdit.type === 'lost' ? 'Lost' : 'Found'} Listing: "${editTitle.trim()}"`,
+                {
+                    post_id: postToEdit.id,
+                    type: postToEdit.type,
+                    title: editTitle.trim(),
+                    brand: editBrand.trim() || null,
+                    laundry_number: editLaundryNo.trim() || null,
+                }
+            );
+
             setPostToEdit(null);
         } catch (err: unknown) {
             console.error('Error saving post:', err);
@@ -174,6 +244,17 @@ export default function MyLostFoundPostsPage() {
                 .eq('id', postToDelete.id);
 
             if (error) throw error;
+
+            // Audit log
+            await logActivity(
+                'lost_found_deleted',
+                `Deleted ${postToDelete.type === 'lost' ? 'Lost' : 'Found'} Listing: "${postToDelete.title}"`,
+                {
+                    post_id: postToDelete.id,
+                    type: postToDelete.type,
+                    title: postToDelete.title,
+                }
+            );
 
             setPosts((prev) => prev.filter((p) => p.id !== postToDelete.id));
             setPostToDelete(null);

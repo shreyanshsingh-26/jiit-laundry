@@ -1,7 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
@@ -37,9 +36,11 @@ type TabMode = 'active' | 'past';
 
 export default function MyAnnouncementsPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loading, setLoading] = useState(true);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [authorName, setAuthorName] = useState<string>('Hostel Resident');
     const [notices, setNotices] = useState<Announcement[]>([]);
     const [tab, setTab] = useState<TabMode>('active');
     const [now] = useState(() => Date.now());
@@ -55,6 +56,26 @@ export default function MyAnnouncementsPage() {
     const [editIsUrgent, setEditIsUrgent] = useState(false);
     const [savingEdit, setSavingEdit] = useState(false);
 
+    // 📝 Audit Logger helper for admin pulse
+    const logActivity = async (
+        eventType: string,
+        description: string,
+        meta: Record<string, unknown> = {}
+    ) => {
+        if (!userId) return;
+        try {
+            await supabase.from('activity_logs').insert({
+                user_id: userId,
+                actor_name: authorName,
+                event_type: eventType,
+                description,
+                meta,
+            });
+        } catch (err) {
+            console.warn('Could not write activity log:', err);
+        }
+    };
+
     useEffect(() => {
         let isMounted = true;
 
@@ -63,9 +84,21 @@ export default function MyAnnouncementsPage() {
                 const {
                     data: { user },
                 } = await supabase.auth.getUser();
+                if (!isMounted) return;
                 if (!user) {
                     router.replace('/login');
                     return;
+                }
+                setUserId(user.id);
+
+                const { data: prof } = await supabase
+                    .from('profiles')
+                    .select('full_name')
+                    .eq('id', user.id)
+                    .maybeSingle();
+
+                if (isMounted && prof?.full_name) {
+                    setAuthorName(prof.full_name);
                 }
 
                 const { data, error } = await supabase
@@ -127,6 +160,17 @@ export default function MyAnnouncementsPage() {
 
             if (error) throw error;
 
+            // Log activity to audit trail
+            await logActivity(
+                'notice_updated',
+                `Updated Flash Notice: "${editTitle.trim()}"`,
+                {
+                    notice_id: noticeToEdit.id,
+                    title: editTitle.trim(),
+                    is_urgent: editIsUrgent,
+                }
+            );
+
             // Update state locally
             setNotices((prev) =>
                 prev.map((item) =>
@@ -155,6 +199,16 @@ export default function MyAnnouncementsPage() {
                 .eq('id', noticeToDelete.id);
 
             if (error) throw error;
+
+            // Log activity to audit trail
+            await logActivity(
+                'notice_deleted',
+                `Deleted Flash Notice: "${noticeToDelete.title}"`,
+                {
+                    notice_id: noticeToDelete.id,
+                    title: noticeToDelete.title,
+                }
+            );
 
             // Remove locally
             setNotices((prev) => prev.filter((item) => item.id !== noticeToDelete.id));
@@ -238,8 +292,8 @@ export default function MyAnnouncementsPage() {
                     <button
                         onClick={() => setTab('active')}
                         className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${tab === 'active'
-                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
-                                : 'text-white/50 hover:text-white border border-transparent'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                            : 'text-white/50 hover:text-white border border-transparent'
                             }`}
                     >
                         <Radio className="w-3.5 h-3.5" />
@@ -249,8 +303,8 @@ export default function MyAnnouncementsPage() {
                     <button
                         onClick={() => setTab('past')}
                         className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${tab === 'past'
-                                ? 'bg-white/15 text-white border border-white/25 shadow-sm'
-                                : 'text-white/50 hover:text-white border border-transparent'
+                            ? 'bg-white/15 text-white border border-white/25 shadow-sm'
+                            : 'text-white/50 hover:text-white border border-transparent'
                             }`}
                     >
                         <Calendar className="w-3.5 h-3.5" />
@@ -306,10 +360,10 @@ export default function MyAnnouncementsPage() {
                                     {/* Left Accent Stripe */}
                                     <div
                                         className={`absolute top-0 left-0 bottom-0 w-1.5 ${isLive
-                                                ? ann.is_urgent
-                                                    ? 'bg-red-500'
-                                                    : 'bg-amber-400'
-                                                : 'bg-white/20'
+                                            ? ann.is_urgent
+                                                ? 'bg-red-500'
+                                                : 'bg-amber-400'
+                                            : 'bg-white/20'
                                             }`}
                                     />
 
@@ -318,23 +372,23 @@ export default function MyAnnouncementsPage() {
                                         <div className="flex items-center gap-2">
                                             <span
                                                 className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${ann.is_urgent
-                                                        ? 'bg-red-500/20 text-red-300 border border-red-500/30'
-                                                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                                    ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                                                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                                                     }`}
                                             >
                                                 {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
                                             </span>
                                             <span
                                                 className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${isLive
-                                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                                        : 'bg-white/5 text-white/40'
+                                                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                    : 'bg-white/5 text-white/40'
                                                     }`}
                                             >
                                                 {isLive ? 'Live on Board' : 'Expired'}
                                             </span>
                                         </div>
 
-                                        {/* Action Buttons: Edit & Delete (Active Only) or Delete (Past) */}
+                                        {/* Action Buttons */}
                                         <div className="flex items-center gap-1.5">
                                             {isLive && (
                                                 <button
@@ -482,8 +536,8 @@ export default function MyAnnouncementsPage() {
                                 <div
                                     onClick={() => setEditIsUrgent(!editIsUrgent)}
                                     className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${editIsUrgent
-                                            ? 'bg-red-500/15 border-red-500/40 text-red-200'
-                                            : 'bg-white/[0.03] border-white/10 text-white/70'
+                                        ? 'bg-red-500/15 border-red-500/40 text-red-200'
+                                        : 'bg-white/[0.03] border-white/10 text-white/70'
                                         }`}
                                 >
                                     <span className="text-xs font-bold flex items-center gap-1.5">
@@ -492,8 +546,8 @@ export default function MyAnnouncementsPage() {
                                     </span>
                                     <div
                                         className={`w-4 h-4 rounded border flex items-center justify-center ${editIsUrgent
-                                                ? 'bg-red-500 border-red-400 text-white'
-                                                : 'border-white/30'
+                                            ? 'bg-red-500 border-red-400 text-white'
+                                            : 'border-white/30'
                                             }`}
                                     >
                                         {editIsUrgent && <CheckCircle2 className="w-3 h-3" />}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -82,7 +82,7 @@ const NAV_ITEMS: NavItem[] = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [authorized, setAuthorized] = useState(false);
@@ -95,7 +95,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // Live Counter Status Pill
     const [isOverride, setIsOverride] = useState(false);
 
-    // Auth verification & initial counter status
+    // Auth verification & live counter status
     useEffect(() => {
         let isMounted = true;
 
@@ -110,7 +110,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 const email = (user.email || '').toLowerCase().trim();
                 if (isMounted) setAdminEmail(email);
 
-                if (!ADMIN_EMAILS.includes(email)) {
+                const isAdminEmail = ADMIN_EMAILS.includes(email);
+                let hasAdminRole = false;
+
+                // Fallback check against profiles.role in case of dynamic admin assignment
+                if (!isAdminEmail) {
+                    const { data: prof } = await supabase
+                        .from('profiles')
+                        .select('role')
+                        .eq('id', user.id)
+                        .maybeSingle();
+
+                    if (prof?.role === 'admin') {
+                        hasAdminRole = true;
+                    }
+                }
+
+                if (!isAdminEmail && !hasAdminRole) {
                     if (isMounted) {
                         setAuthorized(false);
                         setCheckingAuth(false);
@@ -120,7 +136,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                 if (isMounted) setAuthorized(true);
 
-                // Fetch counter status for sidebar pill
+                // Fetch initial counter status for sidebar pill
                 const { data: ovData } = await supabase
                     .from('counter_overrides')
                     .select('is_override')
@@ -141,10 +157,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         verifyAdmin();
 
+        // Realtime subscription for instant counter override badge changes
+        const counterChannel = supabase
+            .channel('admin_layout_counter_override')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'counter_overrides' },
+                (payload) => {
+                    if (payload.new && 'is_override' in payload.new) {
+                        setIsOverride(!!(payload.new as { is_override?: boolean }).is_override);
+                    }
+                }
+            )
+            .subscribe();
+
         return () => {
             isMounted = false;
+            supabase.removeChannel(counterChannel);
         };
-    }, [router, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router]);
 
     const handleSignOut = async () => {
         await supabase.auth.signOut();
@@ -197,6 +229,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         type="button"
                         onClick={() => setMobileOpen(!mobileOpen)}
                         className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white active:scale-95 transition cursor-pointer"
+                        aria-label="Toggle Menu"
                     >
                         {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </button>

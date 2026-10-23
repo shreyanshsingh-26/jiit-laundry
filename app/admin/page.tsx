@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -64,10 +64,11 @@ interface OverviewStats {
 
 interface ActivityEvent {
     id: string;
-    type: 'slip' | 'student' | 'notice' | 'report';
-    title: string;
-    time: string;
-    meta?: string;
+    actor_name?: string | null;
+    event_type: string;
+    description: string;
+    created_at: string;
+    meta?: Record<string, unknown>;
 }
 
 function getTodayCycleLabel(): { label: string; days: string } {
@@ -79,7 +80,7 @@ function getTodayCycleLabel(): { label: string; days: string } {
 }
 
 export default function AdminOverviewPage() {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [stats, setStats] = useState<OverviewStats>({
         totalStudents: 0,
@@ -114,58 +115,57 @@ export default function AdminOverviewPage() {
             try {
                 if (isMounted) setRefreshing(true);
 
-                // 1. Registered Students Only (role = 'student')
-                const { data: profs } = await supabase
-                    .from('profiles')
-                    .select('id, full_name, role, created_at')
-                    .eq('role', 'student');
-                const profilesData = (profs || []) as ProfileRow[];
+                // ⚡ 1. Fetch Activity Logs FIRST so they never get delayed or blocked
+                const { data: logsData, error: logsError } = await supabase
+                    .from('activity_logs')
+                    .select('*')
+                    .order('created_at', { ascending: false })
+                    .limit(25);
 
-                // 2. Slips Count
-                const { data: slps } = await supabase
-                    .from('laundry_slips')
-                    .select('id, laundry_date, created_at');
-                const slipsData = (slps || []) as SlipRow[];
-                const todayStr = new Date().toLocaleDateString('en-CA');
-                let slipsTodayCount = 0;
-                for (const s of slipsData) {
-                    if (s.laundry_date === todayStr) {
-                        slipsTodayCount = slipsTodayCount + 1;
-                    }
+                if (logsError) {
+                    console.error('[AdminPulse] Activity logs fetch error:', logsError);
+                } else if (isMounted && logsData) {
+                    setRecentActivity(logsData as ActivityEvent[]);
                 }
 
-                // 3. Active Notices
-                const { data: ntcs } = await supabase
-                    .from('announcements')
-                    .select('id, title, author_name, created_at')
-                    .gt('expires_at', new Date().toISOString());
+                // 2. Metrics (Students, Slips, Notices, Reports, Counter Override)
+                const [
+                    { data: profs },
+                    { data: slps },
+                    { data: ntcs },
+                    { data: rpts },
+                    { data: ov },
+                ] = await Promise.all([
+                    supabase.from('profiles').select('id, full_name, role, created_at').eq('role', 'student'),
+                    supabase.from('laundry_slips').select('id, laundry_date, created_at'),
+                    supabase.from('announcements').select('id, title, author_name, created_at').gt('expires_at', new Date().toISOString()),
+                    supabase.from('reports').select('id, status').eq('status', 'open'),
+                    supabase.from('counter_overrides').select('is_override, reason').order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+                ]);
+
+                const profilesData = (profs || []) as ProfileRow[];
+                const slipsData = (slps || []) as SlipRow[];
                 const noticesData = (ntcs || []) as NoticeRow[];
-
-                // 4. Pending Reports
-                const { data: rpts } = await supabase
-                    .from('reports')
-                    .select('id, status')
-                    .eq('status', 'open');
                 const reportsData = (rpts || []) as ReportRow[];
-
-                // 5. Counter Override
-                const { data: ov } = await supabase
-                    .from('counter_overrides')
-                    .select('is_override, reason')
-                    .order('updated_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
                 const ovData = ov as CounterRow | null;
 
-                // 6. Live storage bucket counts (Exact file count, ignoring folder placeholders)
-                const counts: Record<string, number> = {
-                    'laundry-slips': 0,
-                    'laundry-cards': 0,
-                    'lost-found-images': 0,
-                    'report-images': 0,
-                    'ticket-proofs': 0,
-                };
+                const todayStr = new Date().toLocaleDateString('en-CA');
+                const slipsTodayCount = slipsData.filter((s) => s.laundry_date === todayStr).length;
 
+                if (isMounted) {
+                    setStats({
+                        totalStudents: profilesData.length,
+                        slipsToday: slipsTodayCount,
+                        slipsTotal: slipsData.length,
+                        activeNotices: noticesData.length,
+                        pendingReports: reportsData.length,
+                        isOverride: Boolean(ovData?.is_override),
+                        overrideReason: ovData?.reason || '',
+                    });
+                    setLastUpdated(new Date().toLocaleTimeString());
+                }
+
+                // 3. Storage Bucket Counting (Runs asynchronously without blocking logs)
                 async function getExactBucketCount(bucketName: string): Promise<number> {
                     try {
                         const { data, error } = await supabase.storage
@@ -176,14 +176,11 @@ export default function AdminOverviewPage() {
 
                         let fileCount = 0;
                         for (const item of data) {
-                            // Ignore empty folder placeholders
                             if (item.name === '.emptyFolderPlaceholder') continue;
 
-                            // If it has metadata (size, mimetype) and an id, it is a file
                             if (item.id && item.metadata) {
                                 fileCount = fileCount + 1;
                             } else if (!item.id || item.metadata === null) {
-                                // It is a subfolder -> list items inside this specific folder
                                 const { data: subData } = await supabase.storage
                                     .from(bucketName)
                                     .list(item.name, { limit: 1000 });
@@ -203,73 +200,23 @@ export default function AdminOverviewPage() {
                     }
                 }
 
-                const [slipsCount, cardsCount, lfCount, reportsCount, ticketsCount] = await Promise.all([
+                const [slipsCount, cardsCount, lfCount, reportsCount] = await Promise.all([
                     getExactBucketCount('laundry-slips'),
                     getExactBucketCount('laundry-cards'),
                     getExactBucketCount('lost-found-images'),
                     getExactBucketCount('report-images'),
-                    getExactBucketCount('ticket-proofs'),
                 ]);
 
-                counts['laundry-slips'] = slipsCount;
-                counts['laundry-cards'] = cardsCount;
-                counts['lost-found-images'] = lfCount;
-                counts['report-images'] = reportsCount;
-                counts['ticket-proofs'] = ticketsCount;
-
                 if (isMounted) {
-                    setBucketCounts(counts);
-
-                    setStats({
-                        totalStudents: profilesData.length,
-                        slipsToday: slipsTodayCount,
-                        slipsTotal: slipsData.length,
-                        activeNotices: noticesData.length,
-                        pendingReports: reportsData.length,
-                        isOverride: Boolean(ovData?.is_override),
-                        overrideReason: ovData?.reason || '',
+                    setBucketCounts({
+                        'laundry-slips': slipsCount,
+                        'laundry-cards': cardsCount,
+                        'lost-found-images': lfCount,
+                        'report-images': reportsCount,
                     });
-
-                    // Activity events
-                    const events: ActivityEvent[] = [];
-
-                    const recentProfiles = profilesData.slice(-3);
-                    for (const p of recentProfiles) {
-                        events.push({
-                            id: 'prof-' + p.id,
-                            type: 'student',
-                            title: (p.full_name || 'New Student') + ' onboarded',
-                            time: p.created_at ? new Date(p.created_at).toLocaleTimeString() : 'Recently',
-                        });
-                    }
-
-                    const recentSlips = slipsData.slice(-3);
-                    for (const s of recentSlips) {
-                        events.push({
-                            id: 'slip-' + s.id,
-                            type: 'slip',
-                            title: 'Voucher slip uploaded',
-                            time: s.created_at ? new Date(s.created_at).toLocaleTimeString() : 'Recently',
-                            meta: s.laundry_date ? 'For ' + s.laundry_date : undefined,
-                        });
-                    }
-
-                    const recentNotices = noticesData.slice(-2);
-                    for (const n of recentNotices) {
-                        events.push({
-                            id: 'notice-' + n.id,
-                            type: 'notice',
-                            title: 'Notice: "' + (n.title || 'Announcement') + '"',
-                            time: n.created_at ? new Date(n.created_at).toLocaleTimeString() : 'Recently',
-                            meta: n.author_name ? 'by ' + n.author_name : undefined,
-                        });
-                    }
-
-                    setRecentActivity(events.slice(0, 6));
-                    setLastUpdated(new Date().toLocaleTimeString());
                 }
             } catch (err: unknown) {
-                console.error('Failed to load overview data:', err);
+                console.error('[AdminPulse] Failed to load overview data:', err);
             } finally {
                 if (isMounted) {
                     setLoading(false);
@@ -280,10 +227,29 @@ export default function AdminOverviewPage() {
 
         void fetchDashboardData();
 
+        // ⚡ Live Realtime Activity Stream (Appends incoming events)
+        const channel = supabase
+            .channel('admin_realtime_activity')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'activity_logs',
+                },
+                (payload) => {
+                    const newLog = payload.new as ActivityEvent;
+                    setRecentActivity((prev) => [newLog, ...prev.filter((p) => p.id !== newLog.id).slice(0, 24)]);
+                }
+            )
+            .subscribe();
+
         return () => {
             isMounted = false;
+            void supabase.removeChannel(channel);
         };
-    }, [refreshKey, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]);
 
     const totalStorageFiles = Object.values(bucketCounts).reduce((a, b) => a + b, 0);
 
@@ -296,7 +262,6 @@ export default function AdminOverviewPage() {
             setPostingNotice(true);
             const { data: { user } } = await supabase.auth.getUser();
 
-            // Set 24 hour expiry by default
             const expiresAt = new Date();
             expiresAt.setHours(expiresAt.getHours() + 24);
 
@@ -311,6 +276,15 @@ export default function AdminOverviewPage() {
 
             if (error) throw error;
 
+            // Audit log
+            await supabase.from('activity_logs').insert({
+                user_id: user?.id,
+                actor_name: 'Laundry Admin',
+                event_type: 'notice_broadcast',
+                description: `Broadcasted Notice: "${noticeTitle.trim()}"`,
+                meta: { is_urgent: noticeUrgent },
+            });
+
             setNoticeFeedback('Notice published successfully to hostel board!');
             setTimeout(() => {
                 setShowNoticeModal(false);
@@ -320,7 +294,7 @@ export default function AdminOverviewPage() {
                 setNoticeFeedback(null);
                 setRefreshKey((k) => k + 1);
             }, 1000);
-        } catch (err) {
+        } catch (err: unknown) {
             console.error('Failed to post notice:', err);
             setNoticeFeedback('Failed to post notice. Please try again.');
         } finally {
@@ -361,7 +335,6 @@ export default function AdminOverviewPage() {
 
             {/* 4 Live Metric Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. Registered Students */}
                 <Link
                     href="/admin/students"
                     className="rounded-2xl p-5 bg-[#090E13] border border-violet-500/30 hover:border-violet-500/50 shadow-[0_0_20px_rgba(139,92,246,0.12)] space-y-3 transition group cursor-pointer"
@@ -382,7 +355,6 @@ export default function AdminOverviewPage() {
                     </div>
                 </Link>
 
-                {/* 2. Slips Uploaded Today */}
                 <div className="rounded-2xl p-5 bg-[#090E13] border border-emerald-500/30 shadow-[0_0_20px_rgba(52,211,153,0.12)] space-y-3">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider font-mono">
@@ -400,7 +372,6 @@ export default function AdminOverviewPage() {
                     </div>
                 </div>
 
-                {/* 3. Slips in Vault */}
                 <div className="rounded-2xl p-5 bg-[#090E13] border border-sky-500/30 shadow-[0_0_20px_rgba(56,189,248,0.12)] space-y-3">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono">
@@ -418,7 +389,6 @@ export default function AdminOverviewPage() {
                     </div>
                 </div>
 
-                {/* 4. Active Notices */}
                 <Link
                     href="/admin/helpdesk"
                     className="rounded-2xl p-5 bg-[#090E13] border border-amber-500/30 hover:border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.12)] space-y-3 transition group cursor-pointer"
@@ -440,16 +410,14 @@ export default function AdminOverviewPage() {
                 </Link>
             </div>
 
-            {/* Split Row: Enhanced Live Counter Operation + 5-Bucket Storage Health */}
+            {/* Split Row: Live Counter Operation + 4-Bucket Storage Health */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                {/* Live Counter Mode Card (Equally Filled & Balanced) */}
                 <div
                     className={`rounded-3xl p-5 border transition flex flex-col justify-between space-y-4 ${stats.isOverride
-                            ? 'bg-rose-950/20 border-rose-500/35 shadow-[0_0_25px_rgba(244,63,94,0.15)]'
-                            : 'bg-[#090E13] border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.1)]'
+                        ? 'bg-rose-950/20 border-rose-500/35 shadow-[0_0_25px_rgba(244,63,94,0.15)]'
+                        : 'bg-[#090E13] border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.1)]'
                         }`}
                 >
-                    {/* Header */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                             <div
@@ -465,8 +433,8 @@ export default function AdminOverviewPage() {
                         </div>
                         <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${stats.isOverride
-                                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                 }`}
                         >
                             <span
@@ -477,7 +445,6 @@ export default function AdminOverviewPage() {
                         </span>
                     </div>
 
-                    {/* Status Info Box */}
                     <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2">
                         {stats.isOverride ? (
                             <div className="space-y-1">
@@ -502,7 +469,6 @@ export default function AdminOverviewPage() {
                             </div>
                         )}
 
-                        {/* Today's Cycle Pill to balance height */}
                         <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] font-mono">
                             <span className="text-[#94A3B8] flex items-center gap-1.5">
                                 <CalendarDays className="w-3.5 h-3.5 text-amber-400" />
@@ -514,9 +480,7 @@ export default function AdminOverviewPage() {
                         </div>
                     </div>
 
-                    {/* Operational Actions Grid (2 clean rows filling the blank area) */}
                     <div className="space-y-2">
-                        {/* Row 1: Manage Counter Settings Button */}
                         <Link
                             href="/admin/counter"
                             className="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-white text-xs font-bold flex items-center justify-between transition cursor-pointer group"
@@ -528,7 +492,6 @@ export default function AdminOverviewPage() {
                             <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:translate-x-0.5 transition" />
                         </Link>
 
-                        {/* Row 2: Post Admin Notice Button */}
                         <button
                             type="button"
                             onClick={() => setShowNoticeModal(true)}
@@ -545,9 +508,8 @@ export default function AdminOverviewPage() {
                     </div>
                 </div>
 
-                {/* Storage Health with 5 Real Buckets */}
+                {/* 4 Real Active Buckets */}
                 <div className="rounded-3xl p-5 bg-[#090E13] border border-white/10 flex flex-col justify-between space-y-4">
-                    {/* Header */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
@@ -555,7 +517,7 @@ export default function AdminOverviewPage() {
                             </div>
                             <div>
                                 <h3 className="text-sm font-bold text-white">Storage Health</h3>
-                                <p className="text-[11px] text-[#94A3B8]">5 Buckets · Supabase Free Tier</p>
+                                <p className="text-[11px] text-[#94A3B8]">4 Buckets · Supabase Free Tier</p>
                             </div>
                         </div>
                         <div className="flex flex-col items-end gap-1.5">
@@ -568,11 +530,10 @@ export default function AdminOverviewPage() {
                         </div>
                     </div>
 
-                    {/* Usage Bar */}
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-xs font-mono">
                             <span className="text-white font-bold">
-                                {loading ? '-' : `${totalStorageFiles} files total (~1.8 MB)`}
+                                {loading ? '-' : `${totalStorageFiles} files total`}
                             </span>
                             <span className="text-[#94A3B8]">1024 MB pool</span>
                         </div>
@@ -587,14 +548,12 @@ export default function AdminOverviewPage() {
                         </p>
                     </div>
 
-                    {/* 5-Bucket Breakdown Grid */}
                     <div className="space-y-1.5 pt-2 border-t border-white/5">
                         <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-2">
                             Live Storage Buckets
                         </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] font-mono">
-                            {/* laundry-slips */}
                             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition space-y-1">
                                 <div className="flex items-center justify-between">
                                     <span className="text-white font-semibold flex items-center gap-1.5">
@@ -610,7 +569,6 @@ export default function AdminOverviewPage() {
                                 </div>
                             </div>
 
-                            {/* laundry-cards */}
                             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition space-y-1">
                                 <div className="flex items-center justify-between">
                                     <span className="text-white font-semibold flex items-center gap-1.5">
@@ -626,7 +584,6 @@ export default function AdminOverviewPage() {
                                 </div>
                             </div>
 
-                            {/* lost-found-images */}
                             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition space-y-1">
                                 <div className="flex items-center justify-between">
                                     <span className="text-white font-semibold flex items-center gap-1.5">
@@ -642,7 +599,6 @@ export default function AdminOverviewPage() {
                                 </div>
                             </div>
 
-                            {/* report-images */}
                             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition space-y-1">
                                 <div className="flex items-center justify-between">
                                     <span className="text-white font-semibold flex items-center gap-1.5">
@@ -658,30 +614,11 @@ export default function AdminOverviewPage() {
                                 </div>
                             </div>
                         </div>
-
-                        {/* ticket-proofs full-width */}
-                        <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition flex items-center justify-between text-[10px] font-mono">
-                            <div className="flex items-center gap-2">
-                                <span>🎫</span>
-                                <div>
-                                    <span className="text-white font-semibold">Ticket Proofs</span>
-                                    <span className="text-[#94A3B8] ml-2 font-normal">ticket-proofs</span>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="text-white font-bold">
-                                    {loading ? '-' : bucketCounts['ticket-proofs'] ?? 0} files
-                                </span>
-                                <span className="text-violet-400 text-[9px] font-bold px-1.5 py-0.5 rounded bg-violet-500/10 border border-violet-500/20">
-                                    PRIVATE
-                                </span>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* Operations Attention Banner / Queue */}
+            {/* Operations Attention Banner */}
             <div className="rounded-2xl p-4 bg-white/[0.02] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -714,43 +651,86 @@ export default function AdminOverviewPage() {
                             <Activity className="w-4 h-4 text-amber-400" />
                             Recent Activity Log
                         </h3>
-                        <p className="text-[11px] text-[#94A3B8]">Stream of community actions</p>
+                        <p className="text-[11px] text-[#94A3B8]">Live stream of community actions across JIIT Laundry</p>
                     </div>
-                    <span className="text-[10px] font-mono text-[#94A3B8]">Live Sync</span>
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span>Live Sync</span>
+                    </div>
                 </div>
 
                 {recentActivity.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 text-center text-xs text-[#94A3B8]">
-                        No recent activity recorded yet.
+                    <div className="p-8 rounded-2xl bg-white/[0.02] border border-white/5 text-center text-xs text-[#94A3B8]">
+                        No activity logs recorded yet. When students upload slips, post items, or raise tickets, they will stream in here live.
                     </div>
                 ) : (
-                    <div className="space-y-2">
-                        {recentActivity.map((ev: ActivityEvent) => (
-                            <div
-                                key={ev.id}
-                                className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition text-xs"
-                            >
-                                <div className="flex items-center gap-2.5">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                                    <span className="font-semibold text-white">{ev.title}</span>
-                                    {ev.meta && (
-                                        <span className="text-[10px] text-[#94A3B8] font-mono">
-                                            ({ev.meta})
+                    <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.1)_transparent]">
+                        {recentActivity.map((ev: ActivityEvent) => {
+                            const isSlip = ev.event_type.startsWith('slip');
+                            const isCard = ev.event_type.startsWith('card');
+                            const isTicket = ev.event_type.includes('ticket') || ev.event_type.includes('report');
+                            const isLF = ev.event_type.includes('lost') || ev.event_type.includes('found');
+                            const isNotice = ev.event_type.includes('notice');
+                            const isStudent = ev.event_type.includes('student');
+
+                            const dotColor = isSlip
+                                ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]'
+                                : isCard
+                                    ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]'
+                                    : isTicket
+                                        ? 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.6)]'
+                                        : isLF
+                                            ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]'
+                                            : isNotice
+                                                ? 'bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.6)]'
+                                                : isStudent
+                                                    ? 'bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.6)]'
+                                                    : 'bg-white/60';
+
+                            const tagBg = isSlip
+                                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                                : isCard
+                                    ? 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20'
+                                    : isTicket
+                                        ? 'text-rose-400 bg-rose-500/10 border-rose-500/20'
+                                        : isLF
+                                            ? 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                                            : isNotice
+                                                ? 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20'
+                                                : isStudent
+                                                    ? 'text-violet-400 bg-violet-500/10 border-violet-500/20'
+                                                    : 'text-white/60 bg-white/5 border-white/10';
+
+                            const timeStr = ev.created_at ? new Date(ev.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now';
+
+                            return (
+                                <div
+                                    key={ev.id}
+                                    className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition text-xs group"
+                                >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
+                                        <span className="font-semibold text-white truncate">
+                                            {ev.description}
                                         </span>
-                                    )}
+                                        <span className={`text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-md border shrink-0 hidden sm:inline ${tagBg}`}>
+                                            {ev.event_type.replace(/_/g, ' ')}
+                                        </span>
+                                    </div>
+                                    <span className="text-[10px] font-mono text-[#94A3B8] shrink-0 pl-2">
+                                        {timeStr}
+                                    </span>
                                 </div>
-                                <span className="text-[10px] font-mono text-[#94A3B8]">{ev.time}</span>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>
 
-            {/* QUICK BROADCAST NOTICE MODAL */}
+            {/* Quick Broadcast Notice Modal */}
             {showNoticeModal && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-amber-500/40 shadow-[0_0_40px_rgba(245,158,11,0.2)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
-                        {/* Header */}
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
@@ -770,7 +750,6 @@ export default function AdminOverviewPage() {
                             </button>
                         </div>
 
-                        {/* Feedback message */}
                         {noticeFeedback && (
                             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />

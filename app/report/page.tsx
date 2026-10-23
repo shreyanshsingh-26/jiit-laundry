@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -179,7 +179,6 @@ function getDeviceInfo(): string {
 }
 
 async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob | File> {
-    // If file is already small (< 500KB), don't waste CPU compressing it
     if (file.size < 500 * 1024) {
         return file;
     }
@@ -231,14 +230,14 @@ async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<
 
         img.onerror = () => {
             URL.revokeObjectURL(objectUrl);
-            // On any decode error, gracefully return raw file instead of crashing!
             resolve(file);
         };
     });
 }
+
 export default function ReportPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -251,7 +250,6 @@ export default function ReportPage() {
     const [activeTab, setActiveTab] = useState<'create' | 'history'>('create');
     const [reports, setReports] = useState<ReportItem[]>([]);
 
-    // Track last seen time for unread response badge (Derived state - NO setState in effect!)
     const [lastSeenReportsAt, setLastSeenReportsAt] = useState<number>(() => {
         if (typeof window !== 'undefined') {
             return Number(localStorage.getItem('last_seen_reports_at') || '0');
@@ -265,10 +263,8 @@ export default function ReportPage() {
             (r) => r.admin_response && new Date(r.created_at).getTime() > lastSeenReportsAt
         );
 
-    // Zoom Image modal state
     const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
-    // URL parameter reading on load
     const [category, setCategory] = useState<ReportCategory>(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
@@ -335,7 +331,27 @@ export default function ReportPage() {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Initial Data Fetch on mount (clean React effect with isMounted pattern)
+    // 📝 Helper to log student activity to audit trail for live pulse on /admin
+    const logActivity = async (
+        eventType: string,
+        activityDescription: string,
+        meta: Record<string, unknown> = {}
+    ) => {
+        if (!userId) return;
+        try {
+            await supabase.from('activity_logs').insert({
+                user_id: userId,
+                actor_name: studentName || 'Student',
+                event_type: eventType,
+                description: activityDescription,
+                meta,
+            });
+        } catch (err) {
+            console.warn('Could not write activity log:', err);
+        }
+    };
+
+    // Initial Data Fetch on mount
     useEffect(() => {
         let isMounted = true;
 
@@ -392,9 +408,10 @@ export default function ReportPage() {
         return () => {
             isMounted = false;
         };
-    }, [router, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router]);
 
-    // Manual Refresh Trigger (Executed strictly on user click, NOT in an effect)
+    // Manual Refresh Trigger
     const handleManualRefresh = async () => {
         if (!userId) return;
         try {
@@ -427,7 +444,7 @@ export default function ReportPage() {
                     table: 'reports',
                     filter: `user_id=eq.${userId}`,
                 },
-                                (payload) => {
+                (payload) => {
                     if (payload.eventType === 'UPDATE') {
                         const updated = payload.new as ReportItem;
                         setReports((prev) =>
@@ -450,7 +467,8 @@ export default function ReportPage() {
         return () => {
             void supabase.removeChannel(channel);
         };
-    }, [userId, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId]);
 
     const handleOpenHistoryTab = () => {
         setActiveTab('history');
@@ -533,10 +551,9 @@ export default function ReportPage() {
             if (cycle) reportPayload.cycle = cycle;
             if (hasDate) reportPayload.incident_date = incidentDate;
             if (uploadedUrls.length > 0) {
-    reportPayload.image_url = uploadedUrls[0];
-    // Attach all URLs so admin side can display multiple photos
-    (reportPayload as Record<string, unknown>).image_urls = uploadedUrls;
-}
+                reportPayload.image_url = uploadedUrls[0];
+                (reportPayload as Record<string, unknown>).image_urls = uploadedUrls;
+            }
 
             let { data: newReport, error: insertError } = await supabase
                 .from('reports')
@@ -548,13 +565,13 @@ export default function ReportPage() {
             if (insertError && insertError.message?.includes('column')) {
                 console.warn('Retrying with standard base columns:', insertError.message);
                 const basePayload = {
-    user_id: userId,
-    category,
-    subject: title.trim(),
-    description: richDescription,
-    image_url: uploadedUrls.join(','), // comma-separated so both images are kept even if column is text
-    status: 'open',
-};
+                    user_id: userId,
+                    category,
+                    subject: title.trim(),
+                    description: richDescription,
+                    image_url: uploadedUrls.join(','),
+                    status: 'open',
+                };
                 const retry = await supabase.from('reports').insert(basePayload).select().maybeSingle();
                 newReport = retry.data;
                 insertError = retry.error;
@@ -565,14 +582,30 @@ export default function ReportPage() {
                 throw insertError;
             }
 
+            const assignedTicketId = newReport?.ticket_id || 'REP-' + Math.floor(1000 + Math.random() * 9000);
+
             if (newReport) {
                 setReports((prev) => [newReport as ReportItem, ...prev]);
-                setSubmitSuccessTicket(
-                    newReport.ticket_id || 'REP-' + Math.floor(1000 + Math.random() * 9000)
-                );
+                setSubmitSuccessTicket(assignedTicketId);
             } else {
-                setSubmitSuccessTicket('REP-' + Math.floor(1000 + Math.random() * 9000));
+                setSubmitSuccessTicket(assignedTicketId);
             }
+
+            // 📝 Log student activity to audit trail for live pulse on /admin
+            const isIdea = category === 'suggestion';
+            const logEventType = isIdea ? 'suggestion_submitted' : 'report_submitted';
+            const logDescription = isIdea
+                ? `Submitted Suggestion: "${title.trim()}"`
+                : `Filed Support Ticket #${assignedTicketId}: "${title.trim()}" (${category})`;
+
+            await logActivity(logEventType, logDescription, {
+                category,
+                title: title.trim(),
+                ticket_id: assignedTicketId,
+                incident_date: hasDate ? incidentDate : null,
+                has_images: uploadedUrls.length > 0,
+                images_count: uploadedUrls.length,
+            });
 
             setTitle('');
             setDescription('');
@@ -641,7 +674,7 @@ export default function ReportPage() {
                         </h1>
                         <p className="text-[10px] text-[#94A3B8] font-mono">STUDENT APP SUPPORT</p>
                     </div>
-                    {/* Top Right Refresh Button to reload status */}
+                    {/* Top Right Refresh Button */}
                     <button
                         type="button"
                         onClick={() => void handleManualRefresh()}
@@ -697,7 +730,6 @@ export default function ReportPage() {
                                 {reports.length}
                             </span>
                         )}
-                        {/* 🔔 Pulsing glow dot if an admin replied and student hasn't opened history yet */}
                         {hasUnreadResponse && (
                             <span className="absolute -top-1 -right-1 flex h-3 w-3">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -830,7 +862,7 @@ export default function ReportPage() {
                                                 <p className="text-xs text-[#94A3B8]">
                                                     Laundry Tag:{' '}
                                                     <span className="font-bold text-amber-400 font-mono">
-                                                        {laundryNumber ? '#' + laundryNumber : 'Not assigned'}
+                                                        {laundryNumber ? '#' + laundryNumber : 'Not assigned'}\r
                                                     </span>
                                                 </p>
                                                 <p className="text-xs text-[#94A3B8]">
@@ -962,7 +994,7 @@ export default function ReportPage() {
                                     </div>
                                 )}
 
-                                {/* Photo Evidence Upload (Available for Wrong Cycle and all problem categories) */}
+                                {/* Photo Evidence Upload */}
                                 {hasPhotoUpload && (
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-center text-xs">
@@ -1043,7 +1075,7 @@ export default function ReportPage() {
                 {/* ====== TAB 2: MY TICKETS ====== */}
                 {activeTab === 'history' && (
                     <div className="space-y-3">
-                        {/* Sub-header with sync status and manual refresh button */}
+                        {/* Sub-header */}
                         <div className="flex items-center justify-between px-1 text-xs">
                             <span className="text-[#94A3B8] font-mono text-[11px]">
                                 Tracking {reports.length} {reports.length === 1 ? 'ticket' : 'tickets'}
@@ -1074,7 +1106,6 @@ export default function ReportPage() {
                                 const CatIcon = matchedCat.icon;
                                 const statusInfo = STATUS_CONFIG[rep.status] || STATUS_CONFIG.open;
 
-                                // Clean title and description separation
                                 const rawDesc = rep.description || '';
                                 const cleanDescription = rawDesc.startsWith('[') && rawDesc.includes(']')
                                     ? rawDesc.substring(rawDesc.indexOf(']') + 1).replace(/^(\r\n|\n)+/, '').trim()

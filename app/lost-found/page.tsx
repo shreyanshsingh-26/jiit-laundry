@@ -115,7 +115,8 @@ export default function LostFoundPage() {
             isMounted = false;
             void supabase.removeChannel(channel);
         };
-    }, [supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         let isMounted = true;
@@ -180,7 +181,8 @@ export default function LostFoundPage() {
             isMounted = false;
             void supabase.removeChannel(channel);
         };
-    }, [supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const lostCount = useMemo(() => posts.filter((p) => p.type === 'lost').length, [posts]);
     const foundCount = useMemo(() => posts.filter((p) => p.type === 'found').length, [posts]);
@@ -362,8 +364,8 @@ export default function LostFoundPage() {
                             setIsNotificationOpen(true);
                         }}
                         className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
-                                ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                                : 'border-white/15 bg-white/[0.06]'
+                            ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                            : 'border-white/15 bg-white/[0.06]'
                             }`}
                         style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
@@ -371,8 +373,8 @@ export default function LostFoundPage() {
                         {/* Bell Icon with neon drop-shadow glow if unread */}
                         <Bell
                             className={`w-4 h-4 transition ${unreadCount > 0
-                                    ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
-                                    : 'text-[#2DD4BF]'
+                                ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                                : 'text-[#2DD4BF]'
                                 }`}
                         />
 
@@ -573,7 +575,7 @@ export default function LostFoundPage() {
                     </p>
                 </div>
             )}
-            
+
 
             {/* ====== NOTIFICATIONS DRAWER ====== */}
             <NotificationDrawer

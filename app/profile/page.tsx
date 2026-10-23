@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
@@ -115,7 +115,7 @@ function GlassCard({
 
 export default function ProfilePage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loading, setLoading] = useState(true);
     const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -187,7 +187,8 @@ export default function ProfilePage() {
             isMounted = false;
             void supabase.removeChannel(channel);
         };
-    }, [supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         async function loadProfile() {
@@ -215,7 +216,8 @@ export default function ProfilePage() {
         }
         loadProfile();
 
-    }, [router, supabase]);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router]);
 
     const handleSaveName = async (e: React.FormEvent) => {
         e.preventDefault();

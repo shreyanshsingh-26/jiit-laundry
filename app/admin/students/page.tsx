@@ -1,6 +1,7 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
     Users,
@@ -9,18 +10,15 @@ import {
     Phone,
     CreditCard,
     FileText,
-    CalendarDays,
     ChevronRight,
     Edit3,
     CheckCircle2,
     AlertTriangle,
     X,
-    ExternalLink,
     Loader2,
     ZoomIn,
     MessageCircle,
 } from 'lucide-react';
-
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
 
 interface StudentAssignment {
@@ -75,7 +73,7 @@ const CYCLE_CONFIG: Record<LaundryCycle, { label: string; days: string; color: s
 };
 
 export default function StudentRosterPage() {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [students, setStudents] = useState<StudentItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -171,7 +169,29 @@ export default function StudentRosterPage() {
         return () => {
             isMounted = false;
         };
-    }, [refreshKey, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]);
+
+    // Live Realtime sync for student roster changes
+    useEffect(() => {
+        const channel = supabase
+            .channel('admin_students_realtime')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'laundry_assignments' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'profiles' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [supabase]);
 
     // Open Student Modal & fetch their slips history
     async function handleSelectStudent(student: StudentItem) {
@@ -202,7 +222,6 @@ export default function StudentRosterPage() {
     }
 
     // Save Reassignment & Dispatch Notification
-    // 1. Initial Validation & Trigger Confirmation Popup
     function handleTriggerConfirmation() {
         if (!selectedStudent) return;
         setEditError('');
@@ -211,11 +230,9 @@ export default function StudentRosterPage() {
             setEditError('Laundry Number is required.');
             return;
         }
-        // Open confirmation modal
         setShowConfirmModal(true);
     }
 
-    // 2. Perform Save, Update Local State, and Auto-Close Edit Form
     async function handleConfirmSave() {
         if (!selectedStudent) return;
         setEditError('');
@@ -275,7 +292,29 @@ export default function StudentRosterPage() {
                 type: 'assignment_update',
             });
 
-            // 3. Immediately update local state so numbers change instantly on screen
+            // 3. Write to audit activity trail for Overview & Pulse stream
+            try {
+                const { data: { user: adminUser } } = await supabase.auth.getUser();
+                if (adminUser) {
+                    await supabase.from('activity_logs').insert({
+                        user_id: adminUser.id,
+                        actor_name: adminUser.email || 'Admin',
+                        event_type: 'student_updated',
+                        description: `Updated ${selectedStudent.full_name}: Laundry #${cleanNo} (${cycleDaysLabel})`,
+                        meta: {
+                            student_id: selectedStudent.id,
+                            student_name: selectedStudent.full_name,
+                            laundry_number: cleanNo,
+                            cycle: editCycle,
+                        },
+                        created_at: new Date().toISOString(),
+                    });
+                }
+            } catch (auditErr) {
+                console.error('Audit trail logging failed:', auditErr);
+            }
+
+            // 4. Immediately update local state so numbers change instantly on screen
             setSelectedStudent((prev) => {
                 if (!prev) return null;
                 return {
@@ -296,9 +335,9 @@ export default function StudentRosterPage() {
                 };
             });
 
-            // 4. Close confirmation modal AND immediately close the edit form back to Assignment Controls!
+            // 5. Close confirmation modal AND edit form
             setShowConfirmModal(false);
-            setIsEditing(false); // <--- Closes edit form automatically!
+            setIsEditing(false);
             setEditSuccess(`Updated! #${cleanNo} · ${cycleDaysLabel}`);
             setRefreshKey((k) => k + 1);
         } catch (err) {
@@ -389,7 +428,6 @@ export default function StudentRosterPage() {
 
             {/* Search Bar & Cycle Filter Pills */}
             <div className="flex flex-col sm:flex-row gap-3">
-                {/* Search input */}
                 <div className="relative flex-1">
                     <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -602,7 +640,7 @@ export default function StudentRosterPage() {
                             </div>
                         </div>
 
-                        {/* Admin Power Action: Edit Laundry # and Cycle (Mobile-Optimized) */}
+                        {/* Admin Power Action: Edit Laundry # and Cycle */}
                         <div className="p-4 rounded-2xl bg-sky-950/20 border border-sky-500/30 space-y-3">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] sm:text-xs font-bold text-sky-300 flex items-center gap-1.5 uppercase font-mono truncate">
@@ -659,7 +697,7 @@ export default function StudentRosterPage() {
                                             className="w-full py-2 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 transition"
                                         >
                                             <MessageCircle className="w-3.5 h-3.5" />
-                                            <span>Update Student on Whatsapp</span>
+                                            <span>Update Student on WhatsApp</span>
                                         </a>
                                     )}
                                 </div>
@@ -743,7 +781,6 @@ export default function StudentRosterPage() {
                                     onClick={() => setZoomedImage(selectedStudent.assignment?.card_image_url || null)}
                                     className="relative rounded-2xl overflow-hidden border border-white/10 group cursor-pointer h-40 bg-black/40 flex items-center justify-center"
                                 >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
                                         src={selectedStudent.assignment.card_image_url}
                                         alt="Laundry Card"
@@ -785,7 +822,6 @@ export default function StudentRosterPage() {
                                             className="rounded-xl overflow-hidden border border-white/10 bg-black/40 p-1.5 space-y-1 cursor-pointer group hover:border-sky-500/40 transition"
                                         >
                                             <div className="h-20 rounded-lg overflow-hidden bg-white/[0.02]">
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img
                                                     src={slip.file_url}
                                                     alt="Slip"
@@ -811,7 +847,6 @@ export default function StudentRosterPage() {
                     className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
                 >
                     <div className="relative max-w-2xl max-h-[90vh]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={zoomedImage}
                             alt="Zoomed"
@@ -828,7 +863,7 @@ export default function StudentRosterPage() {
                 </div>
             )}
 
-            {/* ====== PASTE CONFIRMATION POPUP RIGHT HERE ====== */}
+            {/* ====== CONFIRMATION POPUP ====== */}
             {showConfirmModal && selectedStudent && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-sky-500/40 shadow-[0_0_40px_rgba(56,189,248,0.2)] p-5 space-y-4 animate-in zoom-in-95 duration-200">

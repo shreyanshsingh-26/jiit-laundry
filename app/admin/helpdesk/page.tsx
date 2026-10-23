@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -168,7 +168,7 @@ const CYCLE_LABELS: Record<string, string> = {
 };
 
 export default function ModHelpdeskPage() {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const [activeTab, setActiveTab] = useState<'reports' | 'notices'>('reports');
     const [reports, setReports] = useState<ReportItem[]>([]);
     const [notices, setNotices] = useState<AnnouncementItem[]>([]);
@@ -195,7 +195,7 @@ export default function ModHelpdeskPage() {
     // Deleting Notice state
     const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
 
-    // ---- Broadcast Notice Modal ----
+    // Broadcast Notice Modal
     const [showCreateNoticeModal, setShowCreateNoticeModal] = useState(false);
     const [newNoticeTitle, setNewNoticeTitle] = useState('');
     const [newNoticeMessage, setNewNoticeMessage] = useState('');
@@ -203,13 +203,31 @@ export default function ModHelpdeskPage() {
     const [creatingNotice, setCreatingNotice] = useState(false);
     const [createNoticeError, setCreateNoticeError] = useState('');
 
-    // ---- Notice Detail Modal ----
+    // Notice Detail Modal
     const [selectedNotice, setSelectedNotice] = useState<AnnouncementItem | null>(null);
     const [noticeUpvoters, setNoticeUpvoters] = useState<UpvoterInfo[]>([]);
     const [loadingUpvoters, setLoadingUpvoters] = useState(false);
 
-    // ---- Delete Confirmation ----
+    // Delete Confirmation
     const [confirmDeleteNotice, setConfirmDeleteNotice] = useState<AnnouncementItem | null>(null);
+
+    // Helper for audit trail logging
+    const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+            await supabase.from('activity_logs').insert({
+                user_id: user.id,
+                actor_name: user.email || 'Admin',
+                event_type: eventType,
+                description,
+                meta,
+                created_at: new Date().toISOString(),
+            });
+        } catch (err) {
+            console.error('Failed to log activity:', err);
+        }
+    };
 
     useEffect(() => {
         let isMounted = true;
@@ -276,7 +294,8 @@ export default function ModHelpdeskPage() {
         return () => {
             isMounted = false;
         };
-    }, [refreshKey, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]);
 
     // Auto-open broadcast modal if navigated from Counter Desk with ?create=lot_delayed
     useEffect(() => {
@@ -296,7 +315,7 @@ export default function ModHelpdeskPage() {
         }
     }, []);
 
-        // ⚡ Realtime Channel: Instantly sync new student tickets and notice changes
+    // Realtime Channel: Instantly sync new student tickets and notice changes
     useEffect(() => {
         const channel = supabase
             .channel('admin_helpdesk_realtime')
@@ -309,7 +328,6 @@ export default function ModHelpdeskPage() {
                 },
                 (payload) => {
                     if (payload.eventType === 'INSERT') {
-                        // New ticket submitted by student -> trigger refresh to attach profile details
                         setRefreshKey((k) => k + 1);
                     } else if (payload.eventType === 'UPDATE') {
                         const updated = payload.new as ReportItem;
@@ -381,9 +399,21 @@ export default function ModHelpdeskPage() {
                 type: 'report_update',
             });
 
+            // Audit trail log for Overview & Pulse
+            await logActivity(
+                'report_updated',
+                `Ticket #${selectedReport.id.slice(0, 8)} (${selectedReport.category.replace('_', ' ')}) updated to ${newStatus.replace('_', ' ').toUpperCase()}`,
+                {
+                    report_id: selectedReport.id,
+                    student_id: selectedReport.user_id,
+                    student_name: selectedReport.studentName,
+                    status: newStatus,
+                    reply_note: replyNote.trim() || null,
+                }
+            );
+
             setActionMsg(`Ticket updated to ${newStatus.replace('_', ' ')}!`);
 
-            // Update local state instantly
             setReports((prev) =>
                 prev.map((r) =>
                     r.id === selectedReport.id
@@ -412,6 +442,9 @@ export default function ModHelpdeskPage() {
             setDeletingNoticeId(id);
             const { error } = await supabase.from('announcements').delete().eq('id', id);
             if (error) throw error;
+
+            await logActivity('notice_deleted', `Deleted announcement #${id.slice(0, 8)}`, { notice_id: id });
+
             setNotices((prev) => prev.filter((n) => n.id !== id));
         } catch (err) {
             console.error('Failed to delete notice:', err);
@@ -454,6 +487,15 @@ export default function ModHelpdeskPage() {
                 setCreateNoticeError(error.message || 'Failed to publish notice.');
                 return;
             }
+
+            await logActivity(
+                'notice_broadcast',
+                `Broadcasted Notice: "${newNoticeTitle.trim()}"${newNoticeUrgent ? ' (URGENT)' : ''}`,
+                {
+                    title: newNoticeTitle.trim(),
+                    is_urgent: newNoticeUrgent,
+                }
+            );
 
             if (inserted) {
                 setNotices((prev) => [inserted as AnnouncementItem, ...prev]);
@@ -545,7 +587,6 @@ export default function ModHelpdeskPage() {
                 ? expiredNotices
                 : notices;
 
-    // Helpers to parse title and description cleanly
     const parsedTitle = selectedReport
         ? selectedReport.subject ||
         selectedReport.title ||
@@ -560,7 +601,6 @@ export default function ModHelpdeskPage() {
             : selectedReport.description || ''
         : '';
 
-    // Collect all proof images
     const reportImages = selectedReport
         ? (selectedReport.image_urls && selectedReport.image_urls.length > 0
             ? selectedReport.image_urls
@@ -758,7 +798,6 @@ export default function ModHelpdeskPage() {
                                             </span>
                                         </div>
 
-                                        {/* Distinct Title Display on Card */}
                                         {cardTitle && (
                                             <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
                                                 <Tag className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -766,12 +805,10 @@ export default function ModHelpdeskPage() {
                                             </h4>
                                         )}
 
-                                        {/* Description */}
                                         <p className="text-xs text-white/80 leading-relaxed line-clamp-2">
                                             {cardDesc}
                                         </p>
 
-                                        {/* Footer meta */}
                                         <div className="flex items-center justify-between text-xs pt-2 border-t border-white/5 text-[#94A3B8]">
                                             <span className="font-medium text-white/90">
                                                 Student: <strong className="text-white">{rep.studentName}</strong>
@@ -794,7 +831,6 @@ export default function ModHelpdeskPage() {
             {/* ====== TAB 2: ACTIVE & EXPIRED NOTICES ====== */}
             {activeTab === 'notices' && (
                 <div className="space-y-4">
-                    {/* Active / Expired Sub-Filters + Broadcast Button */}
                     <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
@@ -955,7 +991,6 @@ export default function ModHelpdeskPage() {
             {selectedReport && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
-                        {/* Header */}
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div>
                                 <span
@@ -984,7 +1019,6 @@ export default function ModHelpdeskPage() {
                             </button>
                         </div>
 
-                        {/* Special Banner for Card Clash tickets */}
                         {selectedReport.category === 'card_clash' && (
                             <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3">
                                 <div>
@@ -1003,7 +1037,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Status feedback */}
                         {actionMsg && (
                             <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2">
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -1011,7 +1044,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Distinct Ticket Title Box */}
                         <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1">
                             <div className="flex items-center gap-1.5 text-amber-400">
                                 <Tag className="w-3.5 h-3.5" />
@@ -1022,7 +1054,6 @@ export default function ModHelpdeskPage() {
                             </p>
                         </div>
 
-                        {/* Distinct Detailed Description Box */}
                         <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
                             <div className="flex items-center gap-1.5 text-[#94A3B8]">
                                 <FileText className="w-3.5 h-3.5" />
@@ -1033,7 +1064,6 @@ export default function ModHelpdeskPage() {
                             </p>
                         </div>
 
-                        {/* Attached Image Evidence (Supports up to 2 uploaded photos) */}
                         {reportImages.length > 0 && (
                             <div className="space-y-1.5">
                                 <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
@@ -1061,7 +1091,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Direct WhatsApp Contact Button */}
                         {selectedReport.studentPhone && (
                             <div>
                                 <a
@@ -1078,7 +1107,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Quick Canned Replies */}
                         <div className="space-y-2">
                             <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1">
                                 <Sparkles className="w-3 h-3 text-amber-400" />
@@ -1099,7 +1127,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         </div>
 
-                        {/* Admin Response Note */}
                         <div className="space-y-2">
                             <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold block">
                                 Admin Reply Note (Saved to student&apos;s ticket + Bell notification)
@@ -1113,7 +1140,6 @@ export default function ModHelpdeskPage() {
                             />
                         </div>
 
-                        {/* Status Change Buttons Row (Clicking prompts confirmation modal) */}
                         <div className="space-y-2 pt-2 border-t border-white/10">
                             <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
                                 Update Status & Send Student Notification
@@ -1162,7 +1188,6 @@ export default function ModHelpdeskPage() {
             {statusToConfirm && selectedReport && (
                 <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.9)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
-                        {/* Modal Header */}
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div className="flex items-center gap-3">
                                 <div
@@ -1203,7 +1228,6 @@ export default function ModHelpdeskPage() {
                             </button>
                         </div>
 
-                        {/* Target Action Summary */}
                         <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 text-xs">
                             <div className="flex items-center justify-between text-[#94A3B8]">
                                 <span>Target Status:</span>
@@ -1230,7 +1254,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         </div>
 
-                        {/* Reply Note Preview */}
                         <div className="space-y-1.5">
                             <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1">
                                 <MessageSquare className="w-3 h-3 text-amber-400" />
@@ -1247,7 +1270,6 @@ export default function ModHelpdeskPage() {
                             )}
                         </div>
 
-                        {/* Action Buttons */}
                         <div className="flex gap-3 pt-2 border-t border-white/10">
                             <button
                                 type="button"
@@ -1383,7 +1405,6 @@ export default function ModHelpdeskPage() {
             {showCreateNoticeModal && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-emerald-500/40 shadow-[0_0_40px_rgba(16,185,129,0.15)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
-                        {/* Header */}
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
@@ -1403,14 +1424,12 @@ export default function ModHelpdeskPage() {
                             </button>
                         </div>
 
-                        {/* Error */}
                         {createNoticeError && (
                             <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
                                 {createNoticeError}
                             </div>
                         )}
 
-                        {/* Title */}
                         <div>
                             <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
                                 Notice Title *
@@ -1424,7 +1443,6 @@ export default function ModHelpdeskPage() {
                             />
                         </div>
 
-                        {/* Message */}
                         <div>
                             <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
                                 Message (optional)
@@ -1438,7 +1456,6 @@ export default function ModHelpdeskPage() {
                             />
                         </div>
 
-                        {/* Urgent Toggle */}
                         <label className="flex items-center gap-2.5 cursor-pointer">
                             <input
                                 type="checkbox"
@@ -1450,7 +1467,6 @@ export default function ModHelpdeskPage() {
                             <span className="text-[10px] text-[#94A3B8]">(shows red badge to students)</span>
                         </label>
 
-                        {/* Preview */}
                         {newNoticeTitle.trim() && (
                             <div className={`p-3 rounded-xl border space-y-1 ${newNoticeUrgent ? 'bg-rose-950/20 border-rose-500/30' : 'bg-white/[0.02] border-white/10'}`}>
                                 <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">👁 Students Will See:</p>
@@ -1462,7 +1478,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Buttons */}
                         <div className="flex gap-3 pt-2 border-t border-white/10">
                             <button
                                 type="button"
@@ -1489,7 +1504,6 @@ export default function ModHelpdeskPage() {
             {selectedNotice && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
-                        {/* Header */}
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div className="space-y-1.5">
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -1521,7 +1535,6 @@ export default function ModHelpdeskPage() {
                             </button>
                         </div>
 
-                        {/* Posted By */}
                         <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10 flex items-center gap-3">
                             <div className="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
                                 <User className="w-4 h-4" />
@@ -1532,7 +1545,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         </div>
 
-                        {/* Message */}
                         {selectedNotice.message && (
                             <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-1.5">
                                 <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Notice Message</p>
@@ -1540,7 +1552,6 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        {/* Expiry Info */}
                         <div className="flex items-center gap-2 p-3 rounded-xl bg-white/[0.02] border border-white/5">
                             <Clock className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
                             <p className="text-[11px] font-mono text-[#94A3B8]">
@@ -1549,7 +1560,6 @@ export default function ModHelpdeskPage() {
                             </p>
                         </div>
 
-                        {/* Verified Upvoters */}
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
                                 <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1.5">
@@ -1591,7 +1601,6 @@ export default function ModHelpdeskPage() {
                             )}
                         </div>
 
-                        {/* Quick Actions */}
                         <div className="flex gap-2 pt-2 border-t border-white/10">
                             <button
                                 type="button"

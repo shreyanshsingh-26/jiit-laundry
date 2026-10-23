@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -22,20 +22,35 @@ interface UserProfile {
 }
 
 // Client-side image compressor for quick mobile uploads
-async function compressImage(file: File, maxDim = 1280, quality = 0.85): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = document.createElement('img');
-            img.src = event.target?.result as string;
-            img.onload = () => {
+async function compressImage(file: File, maxDim = 1280, quality = 0.85): Promise<Blob | File> {
+    if (file.size < 500 * 1024) return file;
+
+    return new Promise((resolve) => {
+        let objectUrl = '';
+        try {
+            objectUrl = URL.createObjectURL(file);
+        } catch {
+            return resolve(file);
+        }
+
+        const img = new Image();
+        img.src = objectUrl;
+
+        img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            try {
                 let width = img.width;
                 let height = img.height;
                 if (width > height) {
-                    if (width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; }
+                    if (width > maxDim) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    }
                 } else {
-                    if (height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; }
+                    if (height > maxDim) {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
                 }
                 const canvas = document.createElement('canvas');
                 canvas.width = width;
@@ -44,16 +59,20 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.85): Promise
                 if (!ctx) return resolve(file);
                 ctx.drawImage(img, 0, 0, width, height);
                 canvas.toBlob((blob) => (blob ? resolve(blob) : resolve(file)), 'image/jpeg', quality);
-            };
-            img.onerror = () => reject(new Error('Failed to compress image'));
+            } catch {
+                resolve(file);
+            }
         };
-        reader.onerror = () => reject(new Error('Failed to read file'));
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+        };
     });
 }
 
 export default function CreateLostFoundPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -71,10 +90,16 @@ export default function CreateLostFoundPage() {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
+        let isMounted = true;
+
         async function checkAuth() {
             try {
                 const { data: { user } } = await supabase.auth.getUser();
-                if (!user) { router.replace('/login'); return; }
+                if (!isMounted) return;
+                if (!user) {
+                    router.replace('/login');
+                    return;
+                }
                 setUserId(user.id);
 
                 const { data: prof } = await supabase
@@ -83,15 +108,24 @@ export default function CreateLostFoundPage() {
                     .eq('id', user.id)
                     .maybeSingle();
 
-                if (!prof) { router.replace('/onboarding'); return; }
+                if (!isMounted) return;
+                if (!prof) {
+                    router.replace('/onboarding');
+                    return;
+                }
                 setProfile(prof);
             } catch (err) {
                 console.error('Error checking user:', err);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         }
-        checkAuth();
+
+        void checkAuth();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
 
     const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -148,7 +182,7 @@ export default function CreateLostFoundPage() {
             expiresAt.setDate(expiresAt.getDate() + 21);
 
             // 3. Insert record into database
-            const { error: insertErr } = await supabase
+            const { data: newPost, error: insertErr } = await supabase
                 .from('lost_found_posts')
                 .insert({
                     user_id: userId,
@@ -162,15 +196,46 @@ export default function CreateLostFoundPage() {
                     storage_path: storagePath,
                     status: 'active',
                     expires_at: expiresAt.toISOString(),
-                });
+                })
+                .select()
+                .maybeSingle();
 
             if (insertErr) throw insertErr;
 
+            // 4. Log student activity to audit trail for live pulse on /admin
+            const itemTypeLabel = type === 'lost' ? 'Lost' : 'Found';
+            const tagInfo = laundryNumber.trim() ? ` (#${laundryNumber.trim()})` : '';
+
+            try {
+                await supabase.from('activity_logs').insert({
+                    user_id: userId,
+                    actor_name: profile.full_name,
+                    event_type: 'lost_found_posted',
+                    description: `Posted ${itemTypeLabel} Item: "${title.trim()}"${tagInfo}`,
+                    meta: {
+                        post_id: newPost?.id,
+                        type,
+                        title: title.trim(),
+                        brand: brand.trim() || null,
+                        laundry_number: laundryNumber.trim() || null,
+                        has_photo: Boolean(imageUrl),
+                    },
+                });
+            } catch (logErr) {
+                console.warn('Could not write activity log:', logErr);
+            }
+
             // Success -> Return to Lost & Found feed
             router.push('/lost-found');
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Error creating post:', err);
-            alert(err.message || 'Could not create post. Please try again.');
+            let message = 'Could not create post. Please try again.';
+            if (err instanceof Error) {
+                message = err.message;
+            } else if (typeof err === 'object' && err !== null && 'message' in err) {
+                message = String((err as Record<string, unknown>).message);
+            }
+            alert(message);
         } finally {
             setSubmitting(false);
         }
@@ -214,14 +279,14 @@ export default function CreateLostFoundPage() {
                     <div className="w-9" />
                 </div>
 
-                {/* Step 1: Big Type Switcher with Refined Colors */}
+                {/* Step 1: Big Type Switcher */}
                 <div className="grid grid-cols-2 gap-3">
                     <button
                         type="button"
                         onClick={() => setType('lost')}
                         className={`p-4 rounded-2xl border transition-all text-left space-y-1 relative cursor-pointer active:scale-98 ${type === 'lost'
-                                ? 'bg-rose-950/30 border-rose-500/50 shadow-[0_0_20px_rgba(225,29,72,0.18)]'
-                                : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
+                            ? 'bg-rose-950/30 border-rose-500/50 shadow-[0_0_20px_rgba(225,29,72,0.18)]'
+                            : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
                             }`}
                     >
                         <div className="flex items-center justify-between">
@@ -236,8 +301,8 @@ export default function CreateLostFoundPage() {
                         type="button"
                         onClick={() => setType('found')}
                         className={`p-4 rounded-2xl border transition-all text-left space-y-1 relative cursor-pointer active:scale-98 ${type === 'found'
-                                ? 'bg-emerald-950/30 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.18)]'
-                                : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
+                            ? 'bg-emerald-950/30 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.18)]'
+                            : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
                             }`}
                     >
                         <div className="flex items-center justify-between">
@@ -268,7 +333,7 @@ export default function CreateLostFoundPage() {
                         />
                     </div>
 
-                    {/* Brand / Make (Optional) — replaces description */}
+                    {/* Brand / Make (Optional) */}
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-white flex items-center justify-between">
                             <span className="flex items-center gap-1.5">
@@ -287,7 +352,7 @@ export default function CreateLostFoundPage() {
                         />
                     </div>
 
-                    {/* Laundry Number (Dynamic prompt) */}
+                    {/* Laundry Number */}
                     <div className="space-y-1.5">
                         <label className="text-xs font-bold text-white flex items-center justify-between">
                             <span>
@@ -367,13 +432,13 @@ export default function CreateLostFoundPage() {
                         </div>
                     </div>
 
-                    {/* Submit Button with Rich Colors */}
+                    {/* Submit Button */}
                     <button
                         type="submit"
                         disabled={submitting}
                         className={`w-full py-3.5 rounded-2xl font-bold text-xs tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-98 ${type === 'lost'
-                                ? 'bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_4px_20px_rgba(225,29,72,0.3)]'
-                                : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-[0_4px_20px_rgba(16,185,129,0.3)]'
+                            ? 'bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_4px_20px_rgba(225,29,72,0.3)]'
+                            : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-[0_4px_20px_rgba(16,185,129,0.3)]'
                             }`}
                     >
                         {submitting ? (

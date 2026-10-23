@@ -81,7 +81,7 @@ const CYCLE_LABELS: Record<string, string> = {
 const ADMIN_SUPPORT_WA = '918586992630';
 
 export default function CardClashesPage() {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     // Navigation & Tabs
     const [activeTab, setActiveTab] = useState<'disputes' | 'scans' | 'history'>('disputes');
@@ -114,6 +114,24 @@ export default function CardClashesPage() {
     const [savingResolution, setSavingResolution] = useState(false);
     const [resolveError, setResolveError] = useState('');
     const [resolveSuccess, setResolveSuccess] = useState('');
+
+    // Helper for audit logging
+    const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+            await supabase.from('activity_logs').insert({
+                user_id: user.id,
+                actor_name: user.email || 'Admin',
+                event_type: eventType,
+                description,
+                meta,
+                created_at: new Date().toISOString(),
+            });
+        } catch (err) {
+            console.error('Failed to log activity:', err);
+        }
+    };
 
     // Load data from Supabase
     useEffect(() => {
@@ -253,7 +271,29 @@ export default function CardClashesPage() {
         return () => {
             isMounted = false;
         };
-    }, [refreshKey, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]);
+
+    // Live Realtime listener for card conflicts and reports
+    useEffect(() => {
+        const channel = supabase
+            .channel('admin_card_clashes_realtime')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'reports' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'laundry_assignments' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [supabase]);
 
     // Statistics calculations
     const stats = useMemo(() => {
@@ -382,6 +422,18 @@ export default function CardClashesPage() {
                     type: 'assignment_update',
                 });
 
+                // 5. Write to audit trail
+                await logActivity(
+                    'card_clash_awarded',
+                    `Card #${cardNum} awarded to ${claimantName}. Previous owner (${registeredOwner?.fullName || 'Student A'}) unlinked.`,
+                    {
+                        card_number: cardNum,
+                        claimant_id: claimantId,
+                        claimant_name: claimantName,
+                        previous_owner_id: registeredOwner?.userId,
+                    }
+                );
+
                 setDecisionSuccess(`Card #${cardNum} awarded to ${claimantName}! Student A unlinked.`);
             } else if (decisionType === 'reject') {
                 // OUTCOME 2: REJECT CLAIMANT'S CLAIM (STUDENT A REMAINS OWNER)
@@ -406,6 +458,16 @@ export default function CardClashesPage() {
                     type: 'report_update',
                 });
 
+                await logActivity(
+                    'card_clash_rejected',
+                    `Dispute claim for Card #${cardNum} by ${claimantName} was rejected.`,
+                    {
+                        card_number: cardNum,
+                        claimant_id: claimantId,
+                        claimant_name: claimantName,
+                    }
+                );
+
                 setDecisionSuccess(`Claim rejected for Card #${cardNum}. Student A retained.`);
             } else if (decisionType === 'review') {
                 // OUTCOME 3: MARK IN REVIEW / REQUEST MORE EVIDENCE
@@ -422,13 +484,22 @@ export default function CardClashesPage() {
                     .eq('id', decisionCase.id);
                 if (repReviewErr) throw repReviewErr;
 
-                // Notify Claimant that it's being reviewed
                 await supabase.from('user_notifications').insert({
                     user_id: claimantId,
                     title: `Card #${cardNum} Dispute: Under Review`,
                     message: `Admin is currently verifying ownership with hostel records: "${reviewNote}"`,
                     type: 'report_update',
                 });
+
+                await logActivity(
+                    'card_clash_reviewed',
+                    `Dispute claim for Card #${cardNum} by ${claimantName} moved to Under Review.`,
+                    {
+                        card_number: cardNum,
+                        claimant_id: claimantId,
+                        claimant_name: claimantName,
+                    }
+                );
 
                 setDecisionSuccess(`Case marked as Under Review.`);
             }
@@ -492,6 +563,16 @@ export default function CardClashesPage() {
                 type: 'assignment_update',
             });
 
+            await logActivity(
+                'student_reassigned',
+                `Reassigned ${resolvingStudent.fullName} to Card #${cleanNo} to resolve conflict.`,
+                {
+                    student_id: resolvingStudent.userId,
+                    student_name: resolvingStudent.fullName,
+                    new_number: cleanNo,
+                }
+            );
+
             setResolveSuccess(`Reassigned ${resolvingStudent.fullName} to #${cleanNo}!`);
             setTimeout(() => {
                 setResolvingStudent(null);
@@ -507,7 +588,6 @@ export default function CardClashesPage() {
         }
     }
 
-    // Helper to open decision modal
     function openDecisionModal(item: DisputeCase, type: 'award' | 'reject' | 'review') {
         setDecisionCase(item);
         setDecisionType(type);
@@ -551,7 +631,6 @@ export default function CardClashesPage() {
 
             {/* ====== STATISTIC OVERVIEW TILES ====== */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {/* 1. Pending Disputes */}
                 <div
                     onClick={() => {
                         setActiveTab('disputes');
@@ -577,7 +656,6 @@ export default function CardClashesPage() {
                     </div>
                 </div>
 
-                {/* 2. Under Review */}
                 <div
                     onClick={() => {
                         setActiveTab('disputes');
@@ -603,7 +681,6 @@ export default function CardClashesPage() {
                     </div>
                 </div>
 
-                {/* 3. Resolved Today */}
                 <div
                     onClick={() => setActiveTab('history')}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${
@@ -626,7 +703,6 @@ export default function CardClashesPage() {
                     </div>
                 </div>
 
-                {/* 4. Database Duplicates */}
                 <div
                     onClick={() => setActiveTab('scans')}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${
@@ -702,7 +778,6 @@ export default function CardClashesPage() {
                     </button>
                 </div>
 
-                {/* Quick Search */}
                 <div className="relative min-w-[160px] sm:min-w-[220px]">
                     <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
@@ -718,7 +793,6 @@ export default function CardClashesPage() {
             {/* ====== TAB 1: OWNERSHIP DISPUTES (FACEOFF ARENA) ====== */}
             {activeTab === 'disputes' && (
                 <div className="space-y-4">
-                    {/* Status Filters Bar */}
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
@@ -757,7 +831,6 @@ export default function CardClashesPage() {
                         </button>
                     </div>
 
-                    {/* Disputes Content */}
                     {loading ? (
                         <div className="p-12 rounded-3xl bg-[#090E13] border border-white/10 flex flex-col items-center justify-center gap-3">
                             <Loader2 className="w-7 h-7 text-rose-400 animate-spin" />
@@ -787,7 +860,6 @@ export default function CardClashesPage() {
                                         key={caseItem.id}
                                         className="rounded-3xl p-5 sm:p-6 bg-[#090E13] border border-rose-500/30 space-y-5 shadow-[0_0_35px_rgba(244,63,94,0.08)]"
                                     >
-                                        {/* Case Header */}
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-white/10 gap-2">
                                             <div className="flex items-center gap-3 flex-wrap">
                                                 <span className="px-3 py-1 rounded-xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 border border-rose-500/40 font-mono font-black text-rose-300 text-sm">
@@ -815,7 +887,6 @@ export default function CardClashesPage() {
                                             </span>
                                         </div>
 
-                                        {/* Claimant Note / Reason */}
                                         {caseItem.description && (
                                             <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/10 text-xs text-white/90 leading-relaxed">
                                                 <span className="font-mono text-[#94A3B8] text-[10px] uppercase block font-bold mb-0.5">
@@ -825,7 +896,6 @@ export default function CardClashesPage() {
                                             </div>
                                         )}
 
-                                        {/* ====== THE FACEOFF ARENA (STUDENT A VS STUDENT B) ====== */}
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             {/* LEFT: CURRENT REGISTERED OWNER (STUDENT A) */}
                                             <div className="rounded-2xl p-4 bg-white/[0.02] border border-white/10 space-y-3 flex flex-col justify-between">
@@ -866,7 +936,6 @@ export default function CardClashesPage() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Registered Owner Card Photo (if any) */}
                                                     <div className="space-y-1.5 pt-2 border-t border-white/5">
                                                         <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
                                                             Registered Owner Photo on File:
@@ -895,7 +964,6 @@ export default function CardClashesPage() {
                                                     </div>
                                                 </div>
 
-                                                {/* WhatsApp Contact Student A */}
                                                 <div className="pt-2 border-t border-white/5">
                                                     {cleanOwnerPhone ? (
                                                         <a
@@ -952,7 +1020,6 @@ export default function CardClashesPage() {
                                                         </div>
                                                     </div>
 
-                                                    {/* Physical Card Photo Proof */}
                                                     <div className="space-y-1.5 pt-2 border-t border-white/5">
                                                         <p className="text-[10px] font-mono text-rose-300 uppercase font-bold flex items-center justify-between">
                                                             <span>Uploaded Physical Card Proof:</span>
@@ -981,7 +1048,6 @@ export default function CardClashesPage() {
                                                     </div>
                                                 </div>
 
-                                                {/* WhatsApp Contact Student B */}
                                                 <div className="pt-2 border-t border-white/5">
                                                     {cleanClaimantPhone ? (
                                                         <a
@@ -1004,7 +1070,6 @@ export default function CardClashesPage() {
                                             </div>
                                         </div>
 
-                                        {/* ====== TRANSACTIONAL RESOLUTION ACTION BAR ====== */}
                                         <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                                             <div className="text-[11px] text-[#94A3B8] leading-tight">
                                                 <span className="font-semibold text-white">College Hostel Rule:</span>{' '}
@@ -1235,7 +1300,6 @@ export default function CardClashesPage() {
             {decisionCase && decisionType && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-4 animate-in zoom-in-95 duration-200">
-                        {/* Header */}
                         <div className="flex items-start justify-between pb-3 border-b border-white/10">
                             <div>
                                 <span className="text-[10px] font-mono uppercase font-bold text-amber-400">
@@ -1262,7 +1326,6 @@ export default function CardClashesPage() {
                             </button>
                         </div>
 
-                        {/* Impact Alert */}
                         {decisionType === 'award' ? (
                             <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs space-y-1.5 text-rose-200">
                                 <p className="font-bold flex items-center gap-1.5 text-rose-300">
@@ -1276,7 +1339,7 @@ export default function CardClashesPage() {
                                     <li>
                                         Current holder <strong>{decisionCase.registeredOwner?.fullName || 'Student A'}</strong> will have their assignment unlinked and marked inactive.
                                     </li>
-                                                                        <li>
+                                    <li>
                                         Student A will receive an in-app notice with the admin contact WhatsApp (+91 {ADMIN_SUPPORT_WA}) to contest if they think this was made in error.
                                     </li>
                                 </ul>
@@ -1294,7 +1357,6 @@ export default function CardClashesPage() {
                             </div>
                         )}
 
-                        {/* Error / Success Banners */}
                         {decisionError && (
                             <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">
                                 {decisionError}
@@ -1307,7 +1369,6 @@ export default function CardClashesPage() {
                             </div>
                         )}
 
-                        {/* Decision Reason / Admin Note */}
                         <div className="space-y-1.5">
                             <label className="text-xs font-bold text-white block">
                                 Decision Note (Saved to student&apos;s ticket + Notification):
@@ -1321,7 +1382,6 @@ export default function CardClashesPage() {
                             />
                         </div>
 
-                        {/* Action Buttons */}
                         <div className="flex gap-2 pt-2 border-t border-white/10">
                             <button
                                 type="button"

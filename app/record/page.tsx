@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
@@ -117,9 +117,10 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<
 
 export default function RecordPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const [loading, setLoading] = useState(true);
     const [userId, setUserId] = useState<string | null>(null);
+    const [studentName, setStudentName] = useState<string>('Student');
     const [assignment, setAssignment] = useState<LaundryAssignment | null>(null);
     const [slips, setSlips] = useState<LaundrySlip[]>([]);
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -140,6 +141,23 @@ export default function RecordPage() {
 
     // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
+
+    // Helper for audit activity logging
+    const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
+        if (!userId) return;
+        try {
+            await supabase.from('activity_logs').insert({
+                user_id: userId,
+                actor_name: studentName || 'Student',
+                event_type: eventType,
+                description,
+                meta,
+                created_at: new Date().toISOString(),
+            });
+        } catch (err) {
+            console.error('Failed to log student activity:', err);
+        }
+    };
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
@@ -164,7 +182,6 @@ export default function RecordPage() {
 
         void fetchUnread();
 
-        // ⚡ Realtime: Update count immediately when a new notification arrives or is read
         const channel = supabase
             .channel('record_bell_alerts')
             .on(
@@ -184,11 +201,10 @@ export default function RecordPage() {
             isMounted = false;
             void supabase.removeChannel(channel);
         };
-    }, [supabase]);
-
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
-        // Fetch announcements helper function
         async function fetchAnnouncementsList() {
             const todayIso = new Date().toISOString();
             const { data: annData } = await supabase
@@ -225,16 +241,16 @@ export default function RecordPage() {
                 const { data: profData } = await supabase
                     .from('profiles').select('*').eq('id', user.id).maybeSingle();
                 if (!profData) { router.replace('/onboarding'); return; }
+                if (profData.full_name) setStudentName(profData.full_name);
 
                 const { data: assignData } = await supabase
                     .from('laundry_assignments').select('*')
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
                 if (assignData) setAssignment(assignData);
 
-                // ── 14-Day Rolling Auto-Purge (Storage + Database) ──
+                // 14-Day Rolling Auto-Purge
                 const nowIso = new Date().toISOString();
 
-                // 1. Find expired slips older than 14 days
                 const { data: expiredSlips } = await supabase
                     .from('laundry_slips')
                     .select('id, file_path')
@@ -249,18 +265,15 @@ export default function RecordPage() {
                         if (s.id) expiredIds.push(s.id);
                     }
 
-                    // 2. Physically remove image files from storage bucket
                     if (filePaths.length > 0) {
                         await supabase.storage.from('laundry-slips').remove(filePaths);
                     }
 
-                    // 3. Delete database records
                     if (expiredIds.length > 0) {
                         await supabase.from('laundry_slips').delete().in('id', expiredIds);
                     }
                 }
 
-                // 4. Fetch only active slips within the 14-day rolling window
                 const { data: slipsData } = await supabase
                     .from('laundry_slips')
                     .select('*')
@@ -271,10 +284,8 @@ export default function RecordPage() {
 
                 if (slipsData) setSlips(slipsData);
 
-                // 5. Fetch Announcements
                 await fetchAnnouncementsList();
 
-                // Load active Counter Override
                 const { data: overrideData } = await supabase
                     .from('counter_overrides')
                     .select('*')
@@ -294,7 +305,6 @@ export default function RecordPage() {
         loadData();
         const timer = setInterval(() => setNow(new Date()), 30000);
 
-        // ⚡ Unified Realtime subscription: counter status & announcements
         const realtimeChannel = supabase
             .channel('student_dashboard_realtime')
             .on(
@@ -319,7 +329,8 @@ export default function RecordPage() {
             clearInterval(timer);
             void supabase.removeChannel(realtimeChannel);
         };
-    }, [router, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router]);
 
     const cycleDaysMap: Record<LaundryCycle, { days: number[]; label: string }> = {
         mon_thu: { days: [1, 4], label: 'Mon / Thu' },
@@ -342,17 +353,14 @@ export default function RecordPage() {
     const openMinutes = 16 * 60;       // 4:00 PM (960m)
     const closeMinutes = 18 * 60 + 30; // 6:30 PM (1110m)
 
-    // Real-time slot logic (when NOT overridden)
     const isCounterOpen = !isCounterOverridden && isTodayCycleDay && currentMinutes >= openMinutes && currentMinutes <= closeMinutes;
     const isBeforeOpen = !isCounterOverridden && isTodayCycleDay && currentMinutes < openMinutes;
     const isAfterClose = !isCounterOverridden && isTodayCycleDay && currentMinutes > closeMinutes;
 
-    // Opening Countdown (Before 4:00 PM)
     const rawOpenDiff = Math.max(0, openMinutes - currentMinutes);
     const openingHrs = Math.floor(rawOpenDiff / 60);
     const openingMinsVal = rawOpenDiff % 60;
 
-    // Open Countdown & Progress
     const rawElapsed = Math.max(0, currentMinutes - openMinutes);
     const rawRemaining = Math.max(0, closeMinutes - currentMinutes);
     const isClosingSoon = isCounterOpen && rawRemaining <= 30;
@@ -420,12 +428,10 @@ export default function RecordPage() {
             ? Math.max(0, (ann.upvotes_count || 1) - 1)
             : (ann.upvotes_count || 0) + 1;
 
-        // Optimistically update UI
         setAnnouncements((prev) =>
             prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: newCount, upvoters: newUpvoters } : item))
         );
 
-        // Update Supabase
         const { error } = await supabase
             .from('announcements')
             .update({
@@ -436,7 +442,6 @@ export default function RecordPage() {
 
         if (error) {
             console.error('Supabase upvote error:', error);
-            // Revert state if failed
             setAnnouncements((prev) =>
                 prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: ann.upvotes_count, upvoters: ann.upvoters } : item))
             );
@@ -450,7 +455,6 @@ export default function RecordPage() {
         try {
             setUploadingCard(true);
 
-            // 1. Purge any previous card photos in this student's folder
             try {
                 const { data: existingFiles } = await supabase.storage
                     .from('laundry-cards')
@@ -466,7 +470,6 @@ export default function RecordPage() {
                 console.warn('Could not remove old card file:', cleanupErr);
             }
 
-            // 2. Compress & Upload new card photo
             const compressedBlob = await compressImage(file, 1280, 0.85);
             const fileName = `${userId}/physical_card_${Date.now()}.jpg`;
             const { error: uploadErr } = await supabase.storage
@@ -474,7 +477,6 @@ export default function RecordPage() {
                 .upload(fileName, compressedBlob, { contentType: 'image/jpeg', upsert: true });
             if (uploadErr) throw uploadErr;
 
-            // 3. Update active laundry assignment in DB
             const { data: urlData } = supabase.storage.from('laundry-cards').getPublicUrl(fileName);
             const { error: dbErr } = await supabase
                 .from('laundry_assignments')
@@ -482,6 +484,13 @@ export default function RecordPage() {
                 .eq('user_id', userId)
                 .eq('status', 'active');
             if (dbErr) throw dbErr;
+
+            // Log activity to audit trail
+            await logActivity(
+                'card_photo_uploaded',
+                `Uploaded Physical Laundry Card Photo (#${assignment?.laundry_number || 'Card'})`,
+                { laundry_number: assignment?.laundry_number }
+            );
 
             setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
         } catch (err: unknown) {
@@ -521,6 +530,8 @@ export default function RecordPage() {
             const expDate = new Date();
             expDate.setDate(expDate.getDate() + 14);
 
+            const label = mode === 'additional' ? 'Additional Slip' : 'Main Slip';
+
             if (mode === 'replace') {
                 const existingToday = slips.find((s) => s.laundry_date === todayStr);
                 if (existingToday) {
@@ -530,12 +541,19 @@ export default function RecordPage() {
                     setSlips((prev) => prev.map((s) => s.id === existingToday.id ? { ...s, file_path: fileName, file_url: publicUrl } : s));
                 }
             } else {
-                const label = mode === 'additional' ? 'Additional Slip' : 'Main Slip';
                 const { data: newSlip } = await supabase.from('laundry_slips')
                     .insert({ user_id: userId, laundry_date: todayStr, slip_label: label, file_path: fileName, file_url: publicUrl, expires_at: expDate.toISOString() })
                     .select().single();
                 if (newSlip) setSlips((prev) => [newSlip, ...prev]);
             }
+
+            // Log upload activity to audit trail
+            await logActivity(
+                'slip_uploaded',
+                `Uploaded Laundry Slip for ${todayStr} (${label})`,
+                { laundry_date: todayStr, slip_label: label, mode }
+            );
+
         } catch (err) {
             console.error('Slip upload failed:', err);
             alert('Failed to upload slip photo.');
@@ -554,6 +572,14 @@ export default function RecordPage() {
             }
             const { error } = await supabase.from('laundry_slips').delete().eq('id', slipToDelete.id);
             if (error) throw error;
+
+            // Log deletion activity to audit trail
+            await logActivity(
+                'slip_deleted',
+                `Deleted Laundry Slip for ${slipToDelete.laundry_date}`,
+                { laundry_date: slipToDelete.laundry_date, slip_id: slipToDelete.id }
+            );
+
             setSlips((prev) => prev.filter((s) => s.id !== slipToDelete.id));
             setSlipToDelete(null);
         } catch (err) {
@@ -620,7 +646,7 @@ export default function RecordPage() {
                     </button>
                     <button
                         onClick={() => {
-                            setUnreadCount(0); // Instantly clears on tap
+                            setUnreadCount(0);
                             setIsNotificationOpen(true);
                         }}
                         className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
@@ -630,7 +656,6 @@ export default function RecordPage() {
                         style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
                     >
-                        {/* Bell Icon with neon drop-shadow glow if unread */}
                         <Bell
                             className={`w-4 h-4 transition ${unreadCount > 0
                                 ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
@@ -638,13 +663,9 @@ export default function RecordPage() {
                                 }`}
                         />
 
-                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
                         {unreadCount > 0 && (
                             <span className="absolute -top-1 -right-1 flex items-center justify-center">
-                                {/* Pulsing ring animation */}
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-
-                                {/* Badge pill with count */}
                                 <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
                                     {unreadCount > 9 ? '9+' : unreadCount}
                                 </span>
@@ -658,7 +679,7 @@ export default function RecordPage() {
             </header>
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
-                {/* ====== 1. LIVE STATUS HERO CARD WITH 4-SIDE RAZOR NEON GLOW LINES ====== */}
+                {/* ====== 1. LIVE STATUS HERO CARD ====== */}
                 <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
                     ${isCounterOverridden
                         ? 'border-rose-500/40 shadow-[0_0_35px_rgba(244,63,94,0.25)] bg-rose-950/20'
@@ -701,7 +722,6 @@ export default function RecordPage() {
 
                     {/* Scenario Body */}
                     <div className="pt-3 pb-1 space-y-2 relative z-10">
-                        {/* 0. COUNTER OVERRIDE ACTIVE (DYNAMIC BASED ON DURATION) */}
                         {isCounterOverridden ? (
                             (() => {
                                 const expiresDate = counterOverride?.expires_at ? new Date(counterOverride.expires_at) : null;
@@ -755,7 +775,6 @@ export default function RecordPage() {
                                 );
                             })()
                         ) : isCounterOpen ? (
-                            /* 1. COUNTER OPEN NOW */
                             <>
                                 <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
                                     <span className={isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-400'}>●</span> Counter Open Now
@@ -793,7 +812,6 @@ export default function RecordPage() {
                                 )}
                             </>
                         ) : isBeforeOpen ? (
-                            /* 2. BEFORE 4:00 PM */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-cyan-400">●</span> Opens Today at 4:00 PM
@@ -823,7 +841,6 @@ export default function RecordPage() {
                                 </div>
                             </>
                         ) : isAfterClose ? (
-                            /* 3. CLOSED FOR TODAY */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
@@ -839,7 +856,6 @@ export default function RecordPage() {
                                 </div>
                             </>
                         ) : (
-                            /* 4. NON-CYCLE DAY */
                             <>
                                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                                     <span className="text-sky-400">●</span> Next Drop-off: {nextCycleDayName}
@@ -849,7 +865,6 @@ export default function RecordPage() {
                         )}
                     </div>
 
-                    {/* Bottom Info Row */}
                     <div className="pt-2.5 mt-2 border-t border-white/5 flex items-center justify-between text-xs relative z-10">
                         <span className="px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
                             {cycleInfo.label} Cycle
@@ -1153,9 +1168,9 @@ export default function RecordPage() {
                     </div>
                 </div>
             )}
+
             {/* ====== 5. OFFICIAL PRINTABLE A4 LAUNDRY SLIP BOOK ====== */}
             <div className="space-y-2.5 pt-2 pb-6">
-                {/* Section Header (Matches "YOUR SLIP RECORD" & "FLASH NOTICEBOARD") */}
                 <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wider uppercase">
                         <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" />
@@ -1166,9 +1181,7 @@ export default function RecordPage() {
                     </span>
                 </div>
 
-                {/* Matched Glass Card */}
                 <div className="glass-panel rounded-3xl p-5 border border-white/15 space-y-4 shadow-lg relative overflow-hidden">
-                    {/* Info Row */}
                     <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#2DD4BF] shrink-0 mt-0.5">
                             <FileText className="w-5 h-5" />
@@ -1181,9 +1194,7 @@ export default function RecordPage() {
                         </div>
                     </div>
 
-                    {/* Three Uniform Action Buttons (Matching Laundry Card) */}
                     <div className="grid grid-cols-3 gap-2 pt-1">
-                        {/* View */}
                         <a
                             href="/laundry-slip-format.pdf"
                             target="_blank"
@@ -1194,7 +1205,6 @@ export default function RecordPage() {
                             <span>View</span>
                         </a>
 
-                        {/* Download */}
                         <a
                             href="/laundry-slip-format.pdf"
                             download="JIIT_Hostel_Laundry_Slip_A4.pdf"
@@ -1204,7 +1214,6 @@ export default function RecordPage() {
                             <span>Download</span>
                         </a>
 
-                        {/* Share */}
                         <button
                             type="button"
                             onClick={() => {
@@ -1227,7 +1236,6 @@ export default function RecordPage() {
                     </div>
                 </div>
             </div>
-
 
             {/* Notifications Drawer */}
             <NotificationDrawer

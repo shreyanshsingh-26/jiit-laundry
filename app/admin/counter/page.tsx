@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
     Radio,
@@ -44,7 +44,7 @@ const CYCLE_INFO: DayInfo[] = [
     { label: 'Cycle C', cycleKey: 'wed_sat', days: 'Wed & Sat', color: 'text-emerald-400', bg: 'bg-emerald-500/15', border: 'border-emerald-500/30' },
 ];
 
-// These are COUNTER OVERRIDES — they close the counter
+// Counter overrides force-close the counter
 const OVERRIDE_REASONS = [
     { label: '🔧 Machine Breakdown', value: 'Machine breakdown — counter closed temporarily' },
     { label: '🎌 Holiday', value: 'Counter closed today due to a holiday' },
@@ -112,7 +112,7 @@ function getProgressPct(override: CounterOverride): number {
 }
 
 export default function CounterDeskPage() {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const [override, setOverride] = useState<CounterOverride | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -125,6 +125,7 @@ export default function CounterDeskPage() {
     const [errorMsg, setErrorMsg] = useState('');
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [, setTick] = useState(0);
+
     const todayCycle = getTodayCycle();
     const scheduleOpen = isCounterOpenBySchedule();
     const isOverrideActive = override?.is_override === true;
@@ -132,7 +133,25 @@ export default function CounterDeskPage() {
     const effectivelyOpen = isOverrideActive ? false : scheduleOpen;
     const selectedDurationLabel = DURATION_OPTIONS.find((d) => d.value === selectedDuration)?.label || '';
 
-    // Fetch override — auto-clears expired ones inside the fetch itself
+    // Log admin actions to activity_logs for audit trail
+    const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+            await supabase.from('activity_logs').insert({
+                user_id: user.id,
+                actor_name: user.email || 'Admin',
+                event_type: eventType,
+                description,
+                meta,
+                created_at: new Date().toISOString(),
+            });
+        } catch (err) {
+            console.error('Failed to write activity log:', err);
+        }
+    };
+
+    // Fetch override status & auto-clear if expired
     useEffect(() => {
         let isMounted = true;
         async function fetchOverride() {
@@ -147,7 +166,7 @@ export default function CounterDeskPage() {
 
                 const ovData = data as CounterOverride | null;
 
-                // Auto-clear if override has expired — handled here, no extra useEffect needed
+                // Auto-clear if override expired
                 if (ovData?.is_override && ovData.expires_at) {
                     if (new Date(ovData.expires_at).getTime() <= Date.now()) {
                         const { data: { user } } = await supabase.auth.getUser();
@@ -161,6 +180,9 @@ export default function CounterDeskPage() {
                                 updated_by: user?.email || null,
                             })
                             .eq('id', ovData.id);
+
+                        void logActivity('counter_auto_restored', 'Counter override expired and auto-restored to schedule');
+
                         if (isMounted) {
                             setOverride({ ...ovData, is_override: false, expires_at: null });
                             setLastUpdated(new Date().toLocaleTimeString());
@@ -179,12 +201,30 @@ export default function CounterDeskPage() {
                 if (isMounted) setLoading(false);
             }
         }
+
         void fetchOverride();
         return () => { isMounted = false; };
-    }, [refreshKey, supabase]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]);
 
-    // Countdown + progress bar ticker
-    // 1-second interval ticker for active timed overrides
+    // Live Realtime sync for counter override across all admin tabs/devices
+    useEffect(() => {
+        const channel = supabase
+            .channel('counter_desk_realtime')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'counter_overrides' },
+                () => {
+                    setRefreshKey((k) => k + 1);
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [supabase]);
+
     // 1-second interval ticker for active timed overrides
     useEffect(() => {
         if (!isOverrideActive || !override?.expires_at) return;
@@ -201,7 +241,6 @@ export default function CounterDeskPage() {
         return () => clearInterval(intervalId);
     }, [isOverrideActive, override?.expires_at]);
 
-    // Derived countdown & progress percentage (no synchronous setState in effect)
     const countdown = isTimed && override?.expires_at ? formatCountdown(override.expires_at) : '';
     const progressPct = isTimed && override ? getProgressPct(override) : 100;
 
@@ -229,7 +268,6 @@ export default function CounterDeskPage() {
             let resError = null;
             let currentId = override?.id;
 
-            // If we have an existing ID, update it; otherwise insert a new record
             if (currentId) {
                 const { error } = await supabase
                     .from('counter_overrides')
@@ -252,7 +290,14 @@ export default function CounterDeskPage() {
                 return;
             }
 
-            // Immediately reflect in local state so the UI turns crimson & shows restore controls
+            // Write to audit activity trail
+            await logActivity(
+                'counter_override',
+                `Counter force-closed: "${overrideReason.trim()}" (${selectedDurationLabel})`,
+                { reason: overrideReason.trim(), duration: selectedDuration, expires_at: expiresAt }
+            );
+
+            // Immediately reflect in local state
             setOverride({
                 id: currentId || 'active',
                 is_override: true,
@@ -265,7 +310,7 @@ export default function CounterDeskPage() {
             setSuccessMsg(
                 selectedDuration === 'manual'
                     ? 'Counter force-closed. Restore manually when ready.'
-                    : 'Counter force-closed. Auto-restores: ' + selectedDurationLabel + '.'
+                    : `Counter force-closed. Auto-restores: ${selectedDurationLabel}.`
             );
             setOverrideReason('');
             setSelectedDuration('manual');
@@ -299,8 +344,14 @@ export default function CounterDeskPage() {
                 return;
             }
 
+            await logActivity(
+                'counter_override',
+                `Override extended by ${minutes} minutes (until ${new Date(newExpiry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+                { minutes, new_expires_at: newExpiry }
+            );
+
             setOverride((prev) => (prev ? { ...prev, expires_at: newExpiry } : null));
-            setSuccessMsg('Override extended by ' + minutes + ' minutes.');
+            setSuccessMsg(`Override extended by ${minutes} minutes.`);
             setRefreshKey((k) => k + 1);
         } catch (err) {
             console.error('Failed to extend override:', err);
@@ -344,7 +395,8 @@ export default function CounterDeskPage() {
                 return;
             }
 
-            // Immediately restore auto-schedule in local state
+            await logActivity('counter_restored', 'Counter restored to automatic schedule');
+
             setOverride((prev) =>
                 prev ? { ...prev, is_override: false, reason: null, expires_at: null } : null
             );
@@ -407,7 +459,7 @@ export default function CounterDeskPage() {
                             </h2>
                             <p className="text-xs text-[#94A3B8] mt-0.5">
                                 {isOverrideActive
-                                    ? '"' + (override?.reason || 'No reason given') + '" · Students see the crimson alert'
+                                    ? `"${override?.reason || 'No reason given'}" · Students see the crimson alert`
                                     : effectivelyOpen
                                         ? 'Automatic schedule — 4:00 PM to 6:30 PM'
                                         : 'Outside counter hours · Auto-resumes on next cycle day'}
@@ -442,7 +494,7 @@ export default function CounterDeskPage() {
                         <div className="w-full h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
                             <div
                                 className="h-full rounded-full bg-rose-400 transition-all duration-1000"
-                                style={{ width: progressPct + '%' }}
+                                style={{ width: `${progressPct}%` }}
                             />
                         </div>
                         <p className="text-[10px] font-mono text-[#94A3B8]">Override duration remaining</p>
@@ -452,7 +504,7 @@ export default function CounterDeskPage() {
                 {override?.updated_at && (
                     <p className="text-[10px] font-mono text-[#94A3B8] mt-3 pt-3 border-t border-white/5">
                         Last changed: {new Date(override.updated_at).toLocaleString()}
-                        {override.updated_by ? ' · by ' + override.updated_by : ''}
+                        {override.updated_by ? ` · by ${override.updated_by}` : ''}
                     </p>
                 )}
             </div>
@@ -491,8 +543,7 @@ export default function CounterDeskPage() {
                         <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Weekly Cycle Schedule</p>
                         <div className="space-y-1.5">
                             {CYCLE_INFO.map((c) => (
-                                <div key={c.cycleKey} className={`flex items-center justify-between px-3 py-2 rounded-xl ${todayCycle?.cycleKey === c.cycleKey ? `${c.bg} border ${c.border}` : 'bg-white/[0.02] border border-white/5'
-                                    }`}>
+                                <div key={c.cycleKey} className={`flex items-center justify-between px-3 py-2 rounded-xl ${todayCycle?.cycleKey === c.cycleKey ? `${c.bg} border ${c.border}` : 'bg-white/[0.02] border border-white/5'}`}>
                                     <span className={`text-xs font-semibold ${todayCycle?.cycleKey === c.cycleKey ? c.color : 'text-[#94A3B8]'}`}>{c.label}</span>
                                     <span className="text-[11px] font-mono text-white/70">{c.days}</span>
                                     {todayCycle?.cycleKey === c.cycleKey && (
@@ -509,8 +560,7 @@ export default function CounterDeskPage() {
                             <p className="text-[11px] font-bold text-white">Daily Counter Window</p>
                             <p className="text-[10px] text-[#94A3B8] font-mono">4:00 PM – 6:30 PM (Mon–Sat)</p>
                         </div>
-                        <span className={`ml-auto text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${scheduleOpen ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-white/[0.04] text-[#94A3B8] border border-white/10'
-                            }`}>
+                        <span className={`ml-auto text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${scheduleOpen ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-white/[0.04] text-[#94A3B8] border border-white/10'}`}>
                             {scheduleOpen ? 'NOW OPEN' : 'CLOSED'}
                         </span>
                     </div>

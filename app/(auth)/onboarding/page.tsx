@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -52,20 +52,41 @@ const CYCLE_OPTIONS: { id: LaundryCycle; label: string; days: string; desc: stri
     },
 ];
 
-async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = document.createElement('img');
-            img.src = event.target?.result as string;
-            img.onload = () => {
+const CYCLE_LABELS: Record<LaundryCycle, string> = {
+    mon_thu: 'Mon & Thu',
+    tue_fri: 'Tue & Fri',
+    wed_sat: 'Wed & Sat',
+};
+
+async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob | File> {
+    if (file.size < 500 * 1024) return file;
+
+    return new Promise((resolve) => {
+        let objectUrl = '';
+        try {
+            objectUrl = URL.createObjectURL(file);
+        } catch {
+            return resolve(file);
+        }
+
+        const img = new window.Image();
+        img.src = objectUrl;
+
+        img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            try {
                 let width = img.width;
                 let height = img.height;
                 if (width > height) {
-                    if (width > maxDim) { height = Math.round((height * maxDim) / width); width = maxDim; }
+                    if (width > maxDim) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    }
                 } else {
-                    if (height > maxDim) { width = Math.round((width * maxDim) / height); height = maxDim; }
+                    if (height > maxDim) {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
                 }
                 const canvas = document.createElement('canvas');
                 canvas.width = width;
@@ -74,16 +95,20 @@ async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<
                 if (!ctx) return resolve(file);
                 ctx.drawImage(img, 0, 0, width, height);
                 canvas.toBlob((blob) => (blob ? resolve(blob) : resolve(file)), 'image/jpeg', quality);
-            };
-            img.onerror = () => reject(new Error('Failed to compress image'));
+            } catch {
+                resolve(file);
+            }
         };
-        reader.onerror = () => reject(new Error('Failed to read file'));
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+        };
     });
 }
 
 export default function OnboardingPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     const [initialLoading, setInitialLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -113,6 +138,8 @@ export default function OnboardingPage() {
 
     // Verify auth session on page load
     useEffect(() => {
+        let isMounted = true;
+
         async function checkUser() {
             try {
                 const { data: { user }, error } = await supabase.auth.getUser();
@@ -127,6 +154,8 @@ export default function OnboardingPage() {
                     .select('id, role')
                     .eq('id', user.id)
                     .maybeSingle();
+
+                if (!isMounted) return;
 
                 if (profile) {
                     if (profile.role === 'admin') {
@@ -146,11 +175,15 @@ export default function OnboardingPage() {
             } catch (err: unknown) {
                 console.error('Auth check error:', err);
             } finally {
-                setInitialLoading(false);
+                if (isMounted) setInitialLoading(false);
             }
         }
 
-        checkUser();
+        void checkUser();
+
+        return () => {
+            isMounted = false;
+        };
     }, [router, supabase]);
 
     const isFormValid =
@@ -255,6 +288,24 @@ export default function OnboardingPage() {
                 role: 'student',
             });
 
+            // 📝 Log Dispute to activity_logs for Admin Pulse
+            try {
+                await supabase.from('activity_logs').insert({
+                    user_id: userId,
+                    actor_name: fullName.trim() || 'Student',
+                    event_type: 'card_clash_reported',
+                    description: `Raised Card Clash dispute for Card #${cleanNumber}`,
+                    meta: {
+                        laundry_number: cleanNumber,
+                        phone: cleanPhone,
+                        has_card_proof: Boolean(uploadedUrl),
+                        incident_date: new Date().toISOString().split('T')[0],
+                    },
+                });
+            } catch (logErr) {
+                console.warn('Could not write dispute activity log:', logErr);
+            }
+
             setDisputeSubmitted(true);
         } catch (err) {
             console.error('Failed to submit dispute:', err);
@@ -331,6 +382,25 @@ export default function OnboardingPage() {
             });
 
             if (assignmentError) throw assignmentError;
+
+            // 📝 Log successful onboarding to activity_logs for Admin Pulse
+            try {
+                const cycleLabel = CYCLE_LABELS[cycle] || cycle;
+                await supabase.from('activity_logs').insert({
+                    user_id: currentUserId,
+                    actor_name: fullName.trim(),
+                    event_type: 'student_onboarded',
+                    description: `Completed onboarding: Laundry #${cleanNumber} (${cycleLabel})`,
+                    meta: {
+                        laundry_number: cleanNumber,
+                        cycle,
+                        phone: cleanPhone,
+                        email: user?.email || email,
+                    },
+                });
+            } catch (logErr) {
+                console.warn('Could not write onboarding activity log:', logErr);
+            }
 
             setShowSuccessToast(true);
             setTimeout(() => {
