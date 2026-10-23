@@ -427,7 +427,7 @@ export default function ReportPage() {
                     table: 'reports',
                     filter: `user_id=eq.${userId}`,
                 },
-                (payload) => {
+                                (payload) => {
                     if (payload.eventType === 'UPDATE') {
                         const updated = payload.new as ReportItem;
                         setReports((prev) =>
@@ -435,7 +435,10 @@ export default function ReportPage() {
                         );
                     } else if (payload.eventType === 'INSERT') {
                         const inserted = payload.new as ReportItem;
-                        setReports((prev) => [inserted, ...prev]);
+                        setReports((prev) => {
+                            if (prev.some((r) => r.id === inserted.id)) return prev;
+                            return [inserted, ...prev];
+                        });
                     } else if (payload.eventType === 'DELETE') {
                         const deleted = payload.old as { id: string };
                         setReports((prev) => prev.filter((r) => r.id !== deleted.id));

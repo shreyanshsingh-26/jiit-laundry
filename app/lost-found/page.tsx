@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
@@ -62,15 +62,15 @@ function formatWhatsAppUrl(number: string, itemTitle: string, type: 'lost' | 'fo
 
 export default function LostFoundPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
-    
     const [loading, setLoading] = useState(true);
     const [posts, setPosts] = useState<LostFoundPost[]>([]);
     const [filter, setFilter] = useState<FilterType>('all');
-        const [zoomImage, setZoomImage] = useState<string | null>(null);
+    const [zoomImage, setZoomImage] = useState<string | null>(null);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-        useEffect(() => {
+
+    useEffect(() => {
         let isMounted = true;
 
         async function fetchPosts() {
@@ -94,7 +94,7 @@ export default function LostFoundPage() {
 
         void fetchPosts();
 
-        // ⚡ Realtime Channel: Instantly sync new posts, claims & deletions
+        // ⚡ Stable Realtime Channel
         const channel = supabase
             .channel('lost_found_feed_realtime')
             .on(
@@ -114,7 +114,6 @@ export default function LostFoundPage() {
                         }
                     } else if (payload.eventType === 'UPDATE') {
                         const updated = payload.new as LostFoundPost;
-                        // If marked inactive/resolved/claimed, remove from feed, else update
                         if (updated.status !== 'active' || updated.expires_at <= nowIso) {
                             setPosts((prev) => prev.filter((p) => p.id !== updated.id));
                         } else {
@@ -135,13 +134,14 @@ export default function LostFoundPage() {
             void supabase.removeChannel(channel);
         };
     }, [supabase]);
-    const lostCount = posts.filter((p) => p.type === 'lost').length;
-    const foundCount = posts.filter((p) => p.type === 'found').length;
 
-    const filteredPosts = posts.filter((post) => {
-        if (filter === 'all') return true;
-        return post.type === filter;
-    });
+    const lostCount = useMemo(() => posts.filter((p) => p.type === 'lost').length, [posts]);
+    const foundCount = useMemo(() => posts.filter((p) => p.type === 'found').length, [posts]);
+
+    const filteredPosts = useMemo(() => {
+        if (filter === 'all') return posts;
+        return posts.filter((post) => post.type === filter);
+    }, [posts, filter]);
 
     const handleShare = async (post: LostFoundPost) => {
         const text = `${post.type === 'lost' ? '🔴 LOST' : '🟢 FOUND'}: ${post.title}${post.laundry_number_tagged ? ` (#${post.laundry_number_tagged})` : ''
@@ -167,15 +167,11 @@ export default function LostFoundPage() {
         return (
             <div
                 key={post.id}
-                className="relative rounded-2xl border border-white/10 overflow-hidden flex flex-col justify-between shadow-lg group transition hover:border-white/20"
-                style={{
-                    background: 'linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)',
-                    backdropFilter: 'blur(16px)',
-                }}
+                className="relative rounded-2xl border border-white/10 overflow-hidden flex flex-col justify-between shadow-md group transition hover:border-white/20 bg-[#0d1217]"
             >
                 {/* ── CARD WITH PHOTO ── */}
                 {hasImage ? (
-                    <div className="relative w-full h-36 bg-black/50 overflow-hidden cursor-pointer">
+                    <div className="relative w-full h-36 bg-black/60 overflow-hidden cursor-pointer">
                         <img
                             src={post.image_url!}
                             alt={post.title}
@@ -192,17 +188,17 @@ export default function LostFoundPage() {
                         {/* Top Overlay Pills */}
                         <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
                             <span
-                                className={`h-6 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide backdrop-blur-md shadow-sm border flex items-center gap-1.5 ${isLost
-                                        ? 'bg-rose-950/80 border-rose-500/60 text-rose-200'
-                                        : 'bg-emerald-950/80 border-emerald-500/60 text-emerald-200'
+                                className={`h-6 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shadow-md border flex items-center gap-1.5 ${isLost
+                                        ? 'bg-rose-950/90 border-rose-500/60 text-rose-200'
+                                        : 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200'
                                     }`}
                             >
-                                <span className={`w-1.5 h-1.5 rounded-full ${isLost ? 'bg-rose-500 shadow-[0_0_6px_#f43f5e]' : 'bg-emerald-400 shadow-[0_0_6px_#34d399]'}`} />
+                                <span className={`w-1.5 h-1.5 rounded-full ${isLost ? 'bg-rose-500' : 'bg-emerald-400'}`} />
                                 <span>{isLost ? 'LOST' : 'FOUND'}</span>
                             </span>
 
                             {post.laundry_number_tagged && (
-                                <span className="h-6 px-2.5 rounded-full text-[11px] font-mono font-black bg-black/85 border border-cyan-400/50 text-cyan-300 backdrop-blur-md shadow-sm flex items-center">
+                                <span className="h-6 px-2.5 rounded-full text-[11px] font-mono font-black bg-black/90 border border-cyan-400/50 text-cyan-300 shadow-md flex items-center">
                                     #{post.laundry_number_tagged}
                                 </span>
                             )}
@@ -269,7 +265,7 @@ export default function LostFoundPage() {
                         rel="noopener noreferrer"
                         className="col-span-3 py-1.5 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[10px] flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
                     >
-                        <MessageCircle className="w-3 h-3 text-emerald-400" />
+                        <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Connect</span>
                     </a>
                 </div>
@@ -313,14 +309,14 @@ export default function LostFoundPage() {
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                         <span>Report</span>
                     </button>
-                   <button
-    onClick={() => setIsNotificationOpen(true)}
-    className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
-    title="Open Notifications"
->
-    <Bell className="w-4 h-4 text-cyan-400" />
-    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
-</button>
+                    <button
+                        onClick={() => setIsNotificationOpen(true)}
+                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+                        title="Open Notifications"
+                    >
+                        <Bell className="w-4 h-4 text-cyan-400" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
+                    </button>
                     <button
                         onClick={() => router.push('/profile')}
                         className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
@@ -332,16 +328,12 @@ export default function LostFoundPage() {
 
             {/* ====== MAIN CONTENT ====== */}
             <main className="relative z-20 max-w-md w-full mx-auto space-y-3 pt-1">
-                {/* ── ACTION BAR (Glassmorphic Buttons) ── */}
+                {/* ── ACTION BAR ── */}
                 <div className="grid grid-cols-2 gap-2.5 pt-0.5">
-                    {/* My Posts Button — Rose / Ruby Glass */}
+                    {/* My Posts Button */}
                     <button
                         onClick={() => router.push('/lost-found/my-posts')}
-                        className="py-3 px-3.5 rounded-2xl border border-rose-500/25 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm"
-                        style={{
-                            background: 'linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(255,255,255,0.02) 100%)',
-                            backdropFilter: 'blur(16px)',
-                        }}
+                        className="py-3 px-3.5 rounded-2xl border border-rose-500/25 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm bg-[#0d1217]"
                     >
                         <div
                             className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full"
@@ -358,14 +350,10 @@ export default function LostFoundPage() {
                         </div>
                     </button>
 
-                    {/* Post Item Button — Matching Cyan Glass */}
+                    {/* Post Item Button */}
                     <button
                         onClick={() => router.push('/lost-found/create')}
-                        className="py-3 px-3.5 rounded-2xl border border-cyan-500/30 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm"
-                        style={{
-                            background: 'linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(255,255,255,0.02) 100%)',
-                            backdropFilter: 'blur(16px)',
-                        }}
+                        className="py-3 px-3.5 rounded-2xl border border-cyan-500/30 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm bg-[#0d1217]"
                     >
                         <div
                             className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full"
@@ -388,7 +376,7 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('all')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'all'
-                                ? 'bg-white/15 border border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.15)]'
+                                ? 'bg-white/15 border border-white/30 text-white shadow-sm'
                                 : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
@@ -401,7 +389,7 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('lost')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'lost'
-                                ? 'bg-rose-950/60 border border-rose-500/60 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.25)]'
+                                ? 'bg-rose-950/60 border border-rose-500/60 text-rose-300 shadow-sm'
                                 : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
@@ -415,7 +403,7 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('found')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'found'
-                                ? 'bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
+                                ? 'bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 shadow-sm'
                                 : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
@@ -429,7 +417,7 @@ export default function LostFoundPage() {
 
                 {/* ====== 2-COLUMN MASONRY FEED ====== */}
                 {filteredPosts.length === 0 ? (
-                    <div className="rounded-3xl p-8 border border-white/10 bg-white/[0.02] text-center space-y-3.5 my-4 backdrop-blur-md">
+                    <div className="rounded-3xl p-8 border border-white/10 bg-[#0d1217] text-center space-y-3.5 my-4">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
                             <Search className="w-6 h-6" />
                         </div>
@@ -474,10 +462,9 @@ export default function LostFoundPage() {
             <div className="fixed bottom-24 right-5 z-40 pointer-events-none">
                 <button
                     onClick={() => router.push('/lost-found/create')}
-                    className="pointer-events-auto px-4 py-2.5 rounded-full border border-cyan-300/60 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-[0_0_22px_rgba(6,182,212,0.5),0_6px_20px_rgba(0,0,0,0.5)] active:scale-95 transition cursor-pointer"
+                    className="pointer-events-auto px-4 py-2.5 rounded-full border border-cyan-300/60 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition cursor-pointer"
                     style={{
                         background: 'linear-gradient(135deg, #22d3ee 0%, #0284c7 100%)',
-                        backdropFilter: 'blur(16px)',
                     }}
                 >
                     <Plus className="w-4 h-4 text-black stroke-[3]" />
@@ -492,7 +479,7 @@ export default function LostFoundPage() {
             {zoomImage && (
                 <div
                     onClick={() => setZoomImage(null)}
-                    className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 animate-in fade-in duration-150"
+                    className="fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 animate-in fade-in duration-150"
                 >
                     <div className="flex justify-end p-2">
                         <button
@@ -514,6 +501,7 @@ export default function LostFoundPage() {
                     </p>
                 </div>
             )}
+
             {/* ====== NOTIFICATIONS DRAWER ====== */}
             <NotificationDrawer
                 isOpen={isNotificationOpen}
