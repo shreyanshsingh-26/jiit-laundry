@@ -138,25 +138,73 @@ export default function RecordPage() {
     const slipInputRef = useRef<HTMLInputElement>(null);
     const cardInputRef = useRef<HTMLInputElement>(null);
 
-    
+    // Notification unread count state
+    const [unreadCount, setUnreadCount] = useState(0);
+
+    // Fetch unread count & listen to Realtime alerts
+    useEffect(() => {
+        let isMounted = true;
+
+        async function fetchUnread() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user || !isMounted) return;
+
+                const { count } = await supabase
+                    .from('user_notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('is_read', false);
+
+                if (isMounted) setUnreadCount(count || 0);
+            } catch (err) {
+                console.error('Error fetching notification count:', err);
+            }
+        }
+
+        void fetchUnread();
+
+        // ⚡ Realtime: Update count immediately when a new notification arrives or is read
+        const channel = supabase
+            .channel('record_bell_alerts')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'user_notifications',
+                },
+                () => {
+                    void fetchUnread();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            isMounted = false;
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase]);
+
+
     useEffect(() => {
         // Fetch announcements helper function
-    async function fetchAnnouncementsList() {
-        const todayIso = new Date().toISOString();
-        const { data: annData } = await supabase
-            .from('announcements')
-            .select('*')
-            .gt('expires_at', todayIso);
-        if (annData) {
-            const sorted = [...annData].sort((a, b) => {
-                if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
-                    return a.is_urgent ? -1 : 1;
-                }
-                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-            });
-            setAnnouncements(sorted);
+        async function fetchAnnouncementsList() {
+            const todayIso = new Date().toISOString();
+            const { data: annData } = await supabase
+                .from('announcements')
+                .select('*')
+                .gt('expires_at', todayIso);
+            if (annData) {
+                const sorted = [...annData].sort((a, b) => {
+                    if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
+                        return a.is_urgent ? -1 : 1;
+                    }
+                    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                });
+                setAnnouncements(sorted);
+            }
         }
-    }
 
         async function loadData() {
             try {
@@ -571,13 +619,38 @@ export default function RecordPage() {
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
                     <button
-    onClick={() => setIsNotificationOpen(true)}
-    className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
-    title="Open Notifications"
->
-    <Bell className="w-4 h-4 text-[#2DD4BF]" />
-    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
-</button>
+                        onClick={() => {
+                            setUnreadCount(0); // Instantly clears on tap
+                            setIsNotificationOpen(true);
+                        }}
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
+                            ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                            : 'border-white/15 bg-white/[0.06]'
+                            }`}
+                        style={{ backdropFilter: 'blur(10px)' }}
+                        title="Open Notifications"
+                    >
+                        {/* Bell Icon with neon drop-shadow glow if unread */}
+                        <Bell
+                            className={`w-4 h-4 transition ${unreadCount > 0
+                                ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                                : 'text-[#2DD4BF]'
+                                }`}
+                        />
+
+                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 flex items-center justify-center">
+                                {/* Pulsing ring animation */}
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+
+                                {/* Badge pill with count */}
+                                <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            </span>
+                        )}
+                    </button>
                     <button onClick={() => router.push('/profile')} className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer">
                         <User className="w-4 h-4 text-white/80" />
                     </button>
@@ -1080,8 +1153,83 @@ export default function RecordPage() {
                     </div>
                 </div>
             )}
+            {/* ====== 5. OFFICIAL PRINTABLE A4 LAUNDRY SLIP BOOK ====== */}
+            <div className="space-y-2.5 pt-2 pb-6">
+                {/* Section Header (Matches "YOUR SLIP RECORD" & "FLASH NOTICEBOARD") */}
+                <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wider uppercase">
+                        <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                        <span>Official Slip Template</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-teal-500/15 border border-teal-500/30 text-[#2DD4BF]">
+                        A4 FORMAT
+                    </span>
+                </div>
 
-                        {/* Notifications Drawer */}
+                {/* Matched Glass Card */}
+                <div className="glass-panel rounded-3xl p-5 border border-white/15 space-y-4 shadow-lg relative overflow-hidden">
+                    {/* Info Row */}
+                    <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#2DD4BF] shrink-0 mt-0.5">
+                            <FileText className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                            <h4 className="text-sm font-bold text-white">Printable Laundry Slip Sheet</h4>
+                            <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                Ran out of physical slips? Download or print 4 official slips on a standard A4 page.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Three Uniform Action Buttons (Matching Laundry Card) */}
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                        {/* View */}
+                        <a
+                            href="/laundry-slip-format.pdf"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-teal-500/40 hover:bg-white/[0.08] text-white/90 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer text-center"
+                        >
+                            <ZoomIn className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                            <span>View</span>
+                        </a>
+
+                        {/* Download */}
+                        <a
+                            href="/laundry-slip-format.pdf"
+                            download="JIIT_Hostel_Laundry_Slip_A4.pdf"
+                            className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-sky-500/40 hover:bg-white/[0.08] text-white/90 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer text-center"
+                        >
+                            <Download className="w-3.5 h-3.5 text-sky-400" />
+                            <span>Download</span>
+                        </a>
+
+                        {/* Share */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const url = typeof window !== 'undefined' ? `${window.location.origin}/laundry-slip-format.pdf` : '/laundry-slip-format.pdf';
+                                if (navigator.share) {
+                                    navigator.share({
+                                        title: 'JIIT Laundry Slip Format',
+                                        text: 'Official printable A4 laundry slip format for JIIT Hostel Laundry:',
+                                        url: url,
+                                    }).catch(() => { });
+                                } else {
+                                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent('Official JIIT Hostel Laundry Slip Format (A4): ' + url)}`, '_blank');
+                                }
+                            }}
+                            className="py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer text-center"
+                        >
+                            <Share2 className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>Share</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+
+            {/* Notifications Drawer */}
             <NotificationDrawer
                 isOpen={isNotificationOpen}
                 onClose={() => setIsNotificationOpen(false)}

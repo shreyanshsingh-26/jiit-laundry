@@ -134,12 +134,60 @@ export default function ProfilePage() {
     // Notifications state
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [pushEnabled, setPushEnabled] = useState(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-        return Notification.permission === 'granted';
-    }
-    return false;
-});
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+            return Notification.permission === 'granted';
+        }
+        return false;
+    });
     const [pushLoading, setPushLoading] = useState(false);
+
+    // Notification unread count state
+    const [unreadCount, setUnreadCount] = useState(0);
+
+    // Fetch unread count & listen to Realtime alerts
+    useEffect(() => {
+        let isMounted = true;
+
+        async function fetchUnread() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user || !isMounted) return;
+
+                const { count } = await supabase
+                    .from('user_notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('is_read', false);
+
+                if (isMounted) setUnreadCount(count || 0);
+            } catch (err) {
+                console.error('Error fetching notification count:', err);
+            }
+        }
+
+        void fetchUnread();
+
+        // ⚡ Listen for new in-app alerts in Realtime
+        const channel = supabase
+            .channel('profile_bell_alerts')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'user_notifications',
+                },
+                () => {
+                    void fetchUnread();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            isMounted = false;
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase]);
 
     useEffect(() => {
         async function loadProfile() {
@@ -362,12 +410,37 @@ export default function ProfilePage() {
                         style={{ background: 'rgba(245,158,11,0.08)', backdropFilter: 'blur(10px)' }}>
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
-                    <button onClick={() => setIsNotificationOpen(true)}
-                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
-                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}
-                        title="Open Notifications">
-                        <Bell className="w-4 h-4" style={{ color: accent }} />
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-1.5 right-1.5 ring-2 ring-[#070B0E]" />
+                    <button
+                        onClick={() => {
+                            setUnreadCount(0); // Clears badge instantly on tap
+                            setIsNotificationOpen(true);
+                        }}
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
+                                ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                                : 'border-white/15 bg-white/[0.06]'
+                            }`}
+                        style={{ backdropFilter: 'blur(10px)' }}
+                        title="Open Notifications"
+                    >
+                        {/* Bell Icon with drop-shadow glow if unread */}
+                        <Bell
+                            className={`w-4 h-4 transition ${unreadCount > 0 ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]' : ''
+                                }`}
+                            style={unreadCount === 0 ? { color: accent } : undefined}
+                        />
+
+                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 flex items-center justify-center">
+                                {/* Pulsing ring animation */}
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+
+                                {/* Badge pill with count */}
+                                <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            </span>
+                        )}
                     </button>
                     <div className="w-8 h-8 rounded-xl border flex items-center justify-center"
                         style={{ backgroundColor: `${accent}20`, borderColor: `${accent}40`, backdropFilter: 'blur(10px)' }}>
@@ -531,14 +604,12 @@ export default function ProfilePage() {
                                 type="button"
                                 onClick={handleTogglePush}
                                 disabled={pushLoading}
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                                    pushEnabled ? 'bg-purple-500' : 'bg-white/15'
-                                }`}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${pushEnabled ? 'bg-purple-500' : 'bg-white/15'
+                                    }`}
                             >
                                 <span
-                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${
-                                        pushEnabled ? 'translate-x-6' : 'translate-x-1'
-                                    }`}
+                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${pushEnabled ? 'translate-x-6' : 'translate-x-1'
+                                        }`}
                                 />
                             </button>
                         </div>

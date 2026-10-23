@@ -69,6 +69,53 @@ export default function LostFoundPage() {
     const [filter, setFilter] = useState<FilterType>('all');
     const [zoomImage, setZoomImage] = useState<string | null>(null);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+    // Notification unread count state
+    const [unreadCount, setUnreadCount] = useState(0);
+
+    // Fetch unread count & listen to Realtime alerts
+    useEffect(() => {
+        let isMounted = true;
+
+        async function fetchUnread() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user || !isMounted) return;
+
+                const { count } = await supabase
+                    .from('user_notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('is_read', false);
+
+                if (isMounted) setUnreadCount(count || 0);
+            } catch (err) {
+                console.error('Error fetching notification count:', err);
+            }
+        }
+
+        void fetchUnread();
+
+        // ⚡ Realtime: Update count immediately when a new notification arrives or is read
+        const channel = supabase
+            .channel('record_bell_alerts')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'user_notifications',
+                },
+                () => {
+                    void fetchUnread();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            isMounted = false;
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase]);
 
     useEffect(() => {
         let isMounted = true;
@@ -189,8 +236,8 @@ export default function LostFoundPage() {
                         <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
                             <span
                                 className={`h-6 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide shadow-md border flex items-center gap-1.5 ${isLost
-                                        ? 'bg-rose-950/90 border-rose-500/60 text-rose-200'
-                                        : 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200'
+                                    ? 'bg-rose-950/90 border-rose-500/60 text-rose-200'
+                                    : 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200'
                                     }`}
                             >
                                 <span className={`w-1.5 h-1.5 rounded-full ${isLost ? 'bg-rose-500' : 'bg-emerald-400'}`} />
@@ -209,8 +256,8 @@ export default function LostFoundPage() {
                     <div className="p-3 pb-0 flex items-center justify-between gap-1">
                         <span
                             className={`h-6 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide border flex items-center ${isLost
-                                    ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
-                                    : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                                ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
+                                : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
                                 }`}
                         >
                             {isLost ? '🔴 LOST' : '🟢 FOUND'}
@@ -310,12 +357,37 @@ export default function LostFoundPage() {
                         <span>Report</span>
                     </button>
                     <button
-                        onClick={() => setIsNotificationOpen(true)}
-                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+                        onClick={() => {
+                            setUnreadCount(0); // Instantly clears on tap
+                            setIsNotificationOpen(true);
+                        }}
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
+                                ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                                : 'border-white/15 bg-white/[0.06]'
+                            }`}
+                        style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
                     >
-                        <Bell className="w-4 h-4 text-cyan-400" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
+                        {/* Bell Icon with neon drop-shadow glow if unread */}
+                        <Bell
+                            className={`w-4 h-4 transition ${unreadCount > 0
+                                    ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                                    : 'text-[#2DD4BF]'
+                                }`}
+                        />
+
+                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 flex items-center justify-center">
+                                {/* Pulsing ring animation */}
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+
+                                {/* Badge pill with count */}
+                                <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            </span>
+                        )}
                     </button>
                     <button
                         onClick={() => router.push('/profile')}
@@ -376,8 +448,8 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('all')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'all'
-                                ? 'bg-white/15 border border-white/30 text-white shadow-sm'
-                                : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
+                            ? 'bg-white/15 border border-white/30 text-white shadow-sm'
+                            : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
                         <span>All</span>
@@ -389,8 +461,8 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('lost')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'lost'
-                                ? 'bg-rose-950/60 border border-rose-500/60 text-rose-300 shadow-sm'
-                                : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
+                            ? 'bg-rose-950/60 border border-rose-500/60 text-rose-300 shadow-sm'
+                            : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
@@ -403,8 +475,8 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => setFilter('found')}
                         className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 ${filter === 'found'
-                                ? 'bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 shadow-sm'
-                                : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
+                            ? 'bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 shadow-sm'
+                            : 'bg-white/[0.04] border border-white/10 text-white/60 hover:text-white'
                             }`}
                     >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -501,6 +573,7 @@ export default function LostFoundPage() {
                     </p>
                 </div>
             )}
+            
 
             {/* ====== NOTIFICATIONS DRAWER ====== */}
             <NotificationDrawer
