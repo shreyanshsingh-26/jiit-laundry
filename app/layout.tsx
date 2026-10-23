@@ -3,8 +3,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "JIIT Laundry",
-  description: "Smart Hostel Laundry Management PWA",
-  manifest: "/manifest.json",
+  description: "Hostel Laundry Management Platform",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export const viewport: Viewport = {
