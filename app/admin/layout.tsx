@@ -20,7 +20,6 @@ import {
     ShieldCheck,
     Sparkles,
     RefreshCw,
-    Layers,
     BadgeCheck,
 } from 'lucide-react';
 const ADMIN_EMAILS = [
@@ -252,7 +251,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </button>
 
-                    {/* 🔴 Solid Crimson Red (No glow) */}
                     <div className="flex items-center gap-2">
                         <h1 className="text-[17px] sm:text-base font-black text-rose-500 tracking-tight">
                             JIIT Laundry Desk

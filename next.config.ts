@@ -12,6 +12,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // ── PWA Service Worker headers (required for push notifications) ──
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

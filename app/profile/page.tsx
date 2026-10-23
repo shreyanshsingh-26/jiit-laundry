@@ -68,6 +68,22 @@ const cycleTheme: Record<
 const ADMIN_EMAIL = 'jiitlaundry.help@gmail.com';
 const ADMIN_WA = '918586992630';
 
+// ── VAPID Key Converter for Web Push ──
+function urlBase64ToUint8Array(base64String: string) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding)
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
 function SectionDivider({ color }: { color: string }) {
     return (
         <div className="relative w-full py-2 pointer-events-none">
@@ -135,7 +151,8 @@ export default function ProfilePage() {
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [pushEnabled, setPushEnabled] = useState(() => {
         if (typeof window !== 'undefined' && 'Notification' in window) {
-            return Notification.permission === 'granted';
+            const userPref = localStorage.getItem('push_notifications_enabled');
+            return Notification.permission === 'granted' && userPref !== 'false';
         }
         return false;
     });
@@ -216,7 +233,7 @@ export default function ProfilePage() {
         }
         loadProfile();
 
-            // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 
     const handleSaveName = async (e: React.FormEvent) => {
@@ -278,59 +295,93 @@ export default function ProfilePage() {
         } finally { setDeletingAccount(false); }
     };
 
-    // Toggle Lockscreen Push Notifications
+    // ── Toggle Push Notifications (ON / OFF) ──
     const handleTogglePush = async () => {
-        if (typeof window === 'undefined' || !('Notification' in window)) {
-            alert('Push notifications are not supported on this browser.');
-            return;
-        }
-
-        if (Notification.permission === 'denied') {
-            alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
-            return;
-        }
-
-        if (pushEnabled) {
-            alert('To disable push notifications, please toggle them in your browser site permissions.');
+        if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+            alert('Push notifications are not supported on this browser/device.');
             return;
         }
 
         try {
             setPushLoading(true);
-            const permission = await Notification.requestPermission();
-            if (permission === 'granted') {
-                setPushEnabled(true);
-                // Register service worker push subscription if supported
-                if ('serviceWorker' in navigator) {
-                    try {
-                        const reg = await navigator.serviceWorker.ready;
-                        if (reg.pushManager) {
-                            let sub = await reg.pushManager.getSubscription();
-                            if (!sub && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
-                                sub = await reg.pushManager.subscribe({
-                                    userVisibleOnly: true,
-                                    applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-                                });
-                            }
-                            if (sub && profile) {
-                                const subJson = sub.toJSON();
-                                await supabase.from('push_subscriptions').upsert({
-                                    user_id: profile.id,
-                                    endpoint: sub.endpoint,
-                                    p256dh: subJson.keys?.p256dh || '',
-                                    auth: subJson.keys?.auth || '',
-                                }, { onConflict: 'user_id,endpoint' });
-                            }
-                        }
-                    } catch (swErr) {
-                        console.warn('Push registration skipped:', swErr);
+
+            // ==========================================
+            // 🔴 CASE 1: TURNING OFF
+            // ==========================================
+            if (pushEnabled) {
+                try {
+                    const registration = await navigator.serviceWorker.ready;
+                    const subscription = await registration.pushManager.getSubscription();
+                    if (subscription) {
+                        await subscription.unsubscribe();
                     }
+                } catch (unsubErr) {
+                    console.warn('Could not unsubscribe pushManager:', unsubErr);
                 }
-            } else {
+
+                if (profile) {
+                    await supabase
+                        .from('push_subscriptions')
+                        .delete()
+                        .eq('user_id', profile.id);
+                }
+
+                localStorage.setItem('push_notifications_enabled', 'false');
                 setPushEnabled(false);
+                return;
             }
+
+            // ==========================================
+            // 🟢 CASE 2: TURNING ON
+            // ==========================================
+            if (Notification.permission === 'denied') {
+                alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                alert('Notification permission was not granted. Please enable it in your browser settings.');
+                setPushEnabled(false);
+                localStorage.setItem('push_notifications_enabled', 'false');
+                return;
+            }
+
+            const registration = await navigator.serviceWorker.ready;
+            const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+
+            if (vapidPublicKey && registration.pushManager) {
+                const convertedVapidKey = urlBase64ToUint8Array(vapidPublicKey);
+                let subscription = await registration.pushManager.getSubscription();
+
+                if (!subscription) {
+                    subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: convertedVapidKey,
+                    });
+                }
+
+                if (subscription && profile) {
+                    const subJson = subscription.toJSON();
+                    await supabase.from('push_subscriptions').upsert(
+                        {
+                            user_id: profile.id,
+                            endpoint: subscription.endpoint,
+                            p256dh: subJson.keys?.p256dh || '',
+                            auth: subJson.keys?.auth || '',
+                            subscription_json: JSON.stringify(subscription),
+                            updated_at: new Date().toISOString(),
+                        },
+                        { onConflict: 'user_id' }
+                    );
+                }
+            }
+
+            localStorage.setItem('push_notifications_enabled', 'true');
+            setPushEnabled(true);
         } catch (err: unknown) {
-            console.error(err);
+            console.error('Error toggling push notifications:', err);
+            alert(err instanceof Error ? err.message : 'Failed to update push notifications.');
         } finally {
             setPushLoading(false);
         }
@@ -424,20 +475,15 @@ export default function ProfilePage() {
                         style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
                     >
-                        {/* Bell Icon with drop-shadow glow if unread */}
                         <Bell
                             className={`w-4 h-4 transition ${unreadCount > 0 ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]' : ''
                                 }`}
                             style={unreadCount === 0 ? { color: accent } : undefined}
                         />
 
-                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
                         {unreadCount > 0 && (
                             <span className="absolute -top-1 -right-1 flex items-center justify-center">
-                                {/* Pulsing ring animation */}
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-
-                                {/* Badge pill with count */}
                                 <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
                                     {unreadCount > 9 ? '9+' : unreadCount}
                                 </span>
