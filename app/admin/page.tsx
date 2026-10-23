@@ -347,79 +347,83 @@ export default function AdminOverviewPage() {
                 </div>
             </div>
 
-            {/* 4 Live Metric Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {/* 4 Live Metric Cards — 2x2 on Mobile, 4x1 on Desktop */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+                {/* 1. Hostel Mates */}
                 <Link
                     href="/admin/students"
-                    className="rounded-2xl p-5 bg-[#090E13] border border-violet-500/30 hover:border-violet-500/50 shadow-[0_0_20px_rgba(139,92,246,0.12)] space-y-3 transition group cursor-pointer"
+                    className="rounded-2xl p-3.5 sm:p-5 bg-[#090E13] border border-violet-500/30 hover:border-violet-500/50 shadow-[0_0_20px_rgba(139,92,246,0.12)] flex flex-col justify-between space-y-2 sm:space-y-3 transition group cursor-pointer"
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-violet-300 uppercase tracking-wider font-mono">
+                        <span className="text-[10px] sm:text-xs font-bold text-violet-300 uppercase tracking-wider font-mono truncate">
                             Hostel Mates
                         </span>
-                        <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 group-hover:scale-105 transition">
-                            <Users className="w-4 h-4" />
+                        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shrink-0">
+                            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </div>
                     </div>
                     <div>
-                        <span className="text-3xl font-black text-white font-mono">
+                        <span className="text-2xl sm:text-3xl font-black text-white font-mono">
                             {loading ? '-' : stats.totalStudents}
                         </span>
-                        <p className="text-[11px] text-[#94A3B8] mt-1">Verified on laundry roster →</p>
+                        <p className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-0.5 truncate">On roster →</p>
                     </div>
                 </Link>
 
-                <div className="rounded-2xl p-5 bg-[#090E13] border border-emerald-500/30 shadow-[0_0_20px_rgba(52,211,153,0.12)] space-y-3">
+                {/* 2. Slips Today */}
+                <div className="rounded-2xl p-3.5 sm:p-5 bg-[#090E13] border border-emerald-500/30 shadow-[0_0_20px_rgba(52,211,153,0.12)] flex flex-col justify-between space-y-2 sm:space-y-3">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider font-mono">
+                        <span className="text-[10px] sm:text-xs font-bold text-emerald-300 uppercase tracking-wider font-mono truncate">
                             Slips Today
                         </span>
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                            <FileText className="w-4 h-4" />
+                        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </div>
                     </div>
                     <div>
-                        <span className="text-3xl font-black text-white font-mono">
+                        <span className="text-2xl sm:text-3xl font-black text-white font-mono">
                             {loading ? '-' : stats.slipsToday}
                         </span>
-                        <p className="text-[11px] text-[#94A3B8] mt-1">Submitted at counter today</p>
+                        <p className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-0.5 truncate">Submitted today</p>
                     </div>
                 </div>
 
-                <div className="rounded-2xl p-5 bg-[#090E13] border border-sky-500/30 shadow-[0_0_20px_rgba(56,189,248,0.12)] space-y-3">
+                {/* 3. Slips in Vault */}
+                <div className="rounded-2xl p-3.5 sm:p-5 bg-[#090E13] border border-sky-500/30 shadow-[0_0_20px_rgba(56,189,248,0.12)] flex flex-col justify-between space-y-2 sm:space-y-3">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono">
-                            Slips in Vault
+                        <span className="text-[10px] sm:text-xs font-bold text-sky-300 uppercase tracking-wider font-mono truncate">
+                            In Vault
                         </span>
-                        <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
-                            <Activity className="w-4 h-4" />
+                        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+                            <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </div>
                     </div>
                     <div>
-                        <span className="text-3xl font-black text-white font-mono">
+                        <span className="text-2xl sm:text-3xl font-black text-white font-mono">
                             {loading ? '-' : stats.slipsTotal}
                         </span>
-                        <p className="text-[11px] text-[#94A3B8] mt-1">Stored across all students</p>
+                        <p className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-0.5 truncate">Across students</p>
                     </div>
                 </div>
 
+                {/* 4. Active Notices */}
                 <Link
                     href="/admin/helpdesk"
-                    className="rounded-2xl p-5 bg-[#090E13] border border-amber-500/30 hover:border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.12)] space-y-3 transition group cursor-pointer"
+                    className="rounded-2xl p-3.5 sm:p-5 bg-[#090E13] border border-amber-500/30 hover:border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.12)] flex flex-col justify-between space-y-2 sm:space-y-3 transition group cursor-pointer"
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-amber-300 uppercase tracking-wider font-mono">
-                            Active Notices
+                        <span className="text-[10px] sm:text-xs font-bold text-amber-300 uppercase tracking-wider font-mono truncate">
+                            Notices
                         </span>
-                        <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-105 transition">
-                            <Zap className="w-4 h-4" />
+                        <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                            <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </div>
                     </div>
                     <div>
-                        <span className="text-3xl font-black text-white font-mono">
+                        <span className="text-2xl sm:text-3xl font-black text-white font-mono">
                             {loading ? '-' : stats.activeNotices}
                         </span>
-                        <p className="text-[11px] text-[#94A3B8] mt-1">Live on hostel board →</p>
+                        <p className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-0.5 truncate">Live on board →</p>
                     </div>
                 </Link>
             </div>

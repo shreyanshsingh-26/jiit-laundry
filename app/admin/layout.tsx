@@ -19,9 +19,10 @@ import {
     Loader2,
     ShieldCheck,
     Sparkles,
-    RefreshCw, 
+    RefreshCw,
+    Layers,
+    BadgeCheck,
 } from 'lucide-react';
-
 const ADMIN_EMAILS = [
     'shreyxnshsingh@gmail.com',
     'jiitpool@gmail.com',
@@ -238,42 +239,41 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col lg:flex-row antialiased selection:bg-amber-400 selection:text-black">
-                        {/* Mobile Header Bar */}
-            <div className="lg:hidden flex items-center justify-between p-4 border-b border-white/10 bg-[#070B0E]/80 backdrop-blur-md sticky top-0 z-40">
+            {/* Mobile Header Bar */}
+            <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#070B0E]/90 backdrop-blur-md sticky top-0 z-40">
                 <div className="flex items-center gap-2.5">
+                    {/* ☰ Hamburger Menu */}
                     <button
                         type="button"
                         onClick={() => setMobileOpen(!mobileOpen)}
-                        className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white active:scale-95 transition cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/80 hover:text-white active:scale-95 transition cursor-pointer"
                         aria-label="Toggle Menu"
                     >
                         {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </button>
-                    <div>
-                        <h2 className="text-xs font-extrabold text-white flex items-center gap-1.5">
-                            <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                            <span>JIIT Laundry Desk</span>
-                            {/* Subtle status dot so counter mode awareness is preserved */}
-                            <span
-                                className={`w-1.5 h-1.5 rounded-full ${isOverride ? 'bg-rose-400 animate-pulse' : 'bg-emerald-400'}`}
-                                title={isOverride ? 'Counter: Override' : 'Counter: Auto Mode'}
-                            />
-                        </h2>
-                        <span className="text-[10px] text-[#94A3B8] font-mono">STUDENT COMMUNITY DESK</span>
+
+                    {/* 🔴 Solid Crimson Red (No glow) */}
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-[17px] sm:text-base font-black text-rose-500 tracking-tight">
+                            JIIT Laundry Desk
+                        </h1>
+                        <BadgeCheck className="w-4 h-4 text-rose-500 shrink-0" />
                     </div>
                 </div>
 
-                {/* 🔄 Refresh Button (Replaced Auto Mode pill) */}
+                {/* 💜 Purple Refresh Button */}
                 <button
                     type="button"
                     onClick={handleRefresh}
                     disabled={isRefreshing}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] active:scale-95 transition text-[#94A3B8] hover:text-white cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/30 hover:bg-violet-500/25 active:scale-95 transition cursor-pointer disabled:opacity-50 shadow-[0_0_15px_rgba(139,92,246,0.2)]"
                     title="Refresh Page"
                     aria-label="Refresh Page"
                 >
-                    <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-                    <span className="text-[11px] font-mono font-medium text-white/90">Refresh</span>
+                    <RefreshCw className={`w-3.5 h-3.5 text-violet-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    <span className="text-[11px] font-mono font-bold text-violet-200">
+                        Refresh
+                    </span>
                 </button>
             </div>
 
