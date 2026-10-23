@@ -5,11 +5,27 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import NotificationDrawer from '@/app/components/NotificationDrawer';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
-    Bell, User, FileText, Search, MessageSquare, AlertTriangle,
-    MessageCircle, Mail, Edit3, LogOut, Trash2, Shield, CreditCard,
-    Loader2, X, ChevronRight, Megaphone, CheckCircle2,
+    Bell,
+    User,
+    FileText,
+    Search,
+    AlertTriangle,
+    MessageCircle,
+    Mail,
+    Edit3,
+    LogOut,
+    Trash2,
+    Shield,
+    CreditCard,
+    Loader2,
+    X,
+    ChevronRight,
+    Megaphone,
+    CheckCircle2,
+    Smartphone,
 } from 'lucide-react';
 
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
@@ -51,13 +67,6 @@ const cycleTheme: Record<
 
 const ADMIN_EMAIL = 'jiitlaundry.help@gmail.com';
 const ADMIN_WA = '918586992630';
-
-const TABS = [
-    { name: 'Records', href: '/record', icon: FileText },
-    { name: 'Lost/Found', href: '/lost-found', icon: Search },
-    { name: 'Community', href: '/community', icon: MessageSquare },
-    { name: 'Profile', href: '/profile', icon: User },
-];
 
 function SectionDivider({ color }: { color: string }) {
     return (
@@ -122,6 +131,16 @@ export default function ProfilePage() {
     const [confirmDeleteChecked, setConfirmDeleteChecked] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
 
+    // Notifications state
+    const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+    const [pushEnabled, setPushEnabled] = useState(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+        return Notification.permission === 'granted';
+    }
+    return false;
+});
+    const [pushLoading, setPushLoading] = useState(false);
+
     useEffect(() => {
         async function loadProfile() {
             try {
@@ -147,6 +166,7 @@ export default function ProfilePage() {
             }
         }
         loadProfile();
+
     }, [router, supabase]);
 
     const handleSaveName = async (e: React.FormEvent) => {
@@ -208,6 +228,64 @@ export default function ProfilePage() {
         } finally { setDeletingAccount(false); }
     };
 
+    // Toggle Lockscreen Push Notifications
+    const handleTogglePush = async () => {
+        if (typeof window === 'undefined' || !('Notification' in window)) {
+            alert('Push notifications are not supported on this browser.');
+            return;
+        }
+
+        if (Notification.permission === 'denied') {
+            alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
+            return;
+        }
+
+        if (pushEnabled) {
+            alert('To disable push notifications, please toggle them in your browser site permissions.');
+            return;
+        }
+
+        try {
+            setPushLoading(true);
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                setPushEnabled(true);
+                // Register service worker push subscription if supported
+                if ('serviceWorker' in navigator) {
+                    try {
+                        const reg = await navigator.serviceWorker.ready;
+                        if (reg.pushManager) {
+                            let sub = await reg.pushManager.getSubscription();
+                            if (!sub && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+                                sub = await reg.pushManager.subscribe({
+                                    userVisibleOnly: true,
+                                    applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+                                });
+                            }
+                            if (sub && profile) {
+                                const subJson = sub.toJSON();
+                                await supabase.from('push_subscriptions').upsert({
+                                    user_id: profile.id,
+                                    endpoint: sub.endpoint,
+                                    p256dh: subJson.keys?.p256dh || '',
+                                    auth: subJson.keys?.auth || '',
+                                }, { onConflict: 'user_id,endpoint' });
+                            }
+                        }
+                    } catch (swErr) {
+                        console.warn('Push registration skipped:', swErr);
+                    }
+                }
+            } else {
+                setPushEnabled(false);
+            }
+        } catch (err: unknown) {
+            console.error(err);
+        } finally {
+            setPushLoading(false);
+        }
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen bg-[#070B0E] flex items-center justify-center gap-3">
@@ -253,10 +331,6 @@ export default function ProfilePage() {
         'Requested Change: \nReason: \n\nThank you,\n' + profile.full_name
     );
 
-    // Profile is activeIndex = 3 (4th tab)
-    const activeIndex = 3;
-    const centerPercent = activeIndex * 25 + 12.5; // 87.5%
-
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
 
@@ -288,9 +362,10 @@ export default function ProfilePage() {
                         style={{ background: 'rgba(245,158,11,0.08)', backdropFilter: 'blur(10px)' }}>
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
-                    <button onClick={() => alert('Notification Center coming soon!')}
+                    <button onClick={() => setIsNotificationOpen(true)}
                         className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer"
-                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}>
+                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}
+                        title="Open Notifications">
                         <Bell className="w-4 h-4" style={{ color: accent }} />
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-1.5 right-1.5 ring-2 ring-[#070B0E]" />
                     </button>
@@ -434,6 +509,41 @@ export default function ProfilePage() {
                 <div className="space-y-2">
                     <p className="text-[10px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">Account Settings</p>
                     <div className="grid grid-cols-1 gap-2">
+
+                        {/* Push Notification Toggle Card */}
+                        <div
+                            className="p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between"
+                            style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
+                        >
+                            <div className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"
+                                style={{ background: 'linear-gradient(to bottom, transparent, #a855f7, transparent)' }} />
+                            <div className="flex items-center gap-3">
+                                <div className="w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center shrink-0">
+                                    <Smartphone className="w-3.5 h-3.5 text-purple-400" />
+                                </div>
+                                <div>
+                                    <p className="text-[9px] font-mono uppercase tracking-wider text-[#94A3B8]">Alerts & Reminders</p>
+                                    <p className="text-xs font-bold text-white">Push Notifications</p>
+                                    <p className="text-[10px] text-white/50">Cycle reminders & lost item tags</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleTogglePush}
+                                disabled={pushLoading}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
+                                    pushEnabled ? 'bg-purple-500' : 'bg-white/15'
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${
+                                        pushEnabled ? 'translate-x-6' : 'translate-x-1'
+                                    }`}
+                                />
+                            </button>
+                        </div>
+
+                        {/* Full Name Edit */}
                         <button onClick={() => { setNewName(profile.full_name); setIsEditingName(true); }}
                             className="p-3 pl-4 rounded-xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
                             style={{ background: 'linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}>
@@ -450,6 +560,8 @@ export default function ProfilePage() {
                             </div>
                             <span className="text-[10px] font-bold text-cyan-400 px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25">Edit</span>
                         </button>
+
+                        {/* WhatsApp Contact Edit */}
                         <button onClick={() => { setNewPhone(getPhoneForEdit()); setIsEditingPhone(true); }}
                             className="p-3 pl-4 rounded-xl border border-white/10 text-left transition group active:scale-[0.99] cursor-pointer relative overflow-hidden flex items-center justify-between"
                             style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}>
@@ -730,6 +842,12 @@ export default function ProfilePage() {
                     </div>
                 </div>
             )}
+
+            {/* ── NOTIFICATION DRAWER ── */}
+            <NotificationDrawer
+                isOpen={isNotificationOpen}
+                onClose={() => setIsNotificationOpen(false)}
+            />
 
             <StudentNavbar activeTab="profile" />
         </div>
