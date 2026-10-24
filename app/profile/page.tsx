@@ -351,7 +351,7 @@ export default function ProfilePage() {
         }
     };
 
-    const handleTogglePush = async () => {
+       const handleTogglePush = async () => {
         if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
             alert('Push notifications are not supported on this browser/device.');
             return;
@@ -360,6 +360,7 @@ export default function ProfilePage() {
         try {
             setPushLoading(true);
 
+            // 1. If currently ON -> Turn OFF
             if (pushEnabled) {
                 try {
                     const registration = await navigator.serviceWorker.ready;
@@ -371,11 +372,12 @@ export default function ProfilePage() {
                     console.warn('Could not unsubscribe pushManager:', unsubErr);
                 }
 
-                if (profile) {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (user) {
                     await supabase
                         .from('push_subscriptions')
                         .delete()
-                        .eq('user_id', profile.id);
+                        .eq('user_id', user.id);
                 }
 
                 localStorage.setItem('push_notifications_enabled', 'false');
@@ -383,6 +385,7 @@ export default function ProfilePage() {
                 return;
             }
 
+            // 2. Request Permission
             if (Notification.permission === 'denied') {
                 alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
                 return;
@@ -390,12 +393,13 @@ export default function ProfilePage() {
 
             const permission = await Notification.requestPermission();
             if (permission !== 'granted') {
-                alert('Notification permission was not granted. Please enable it in your browser settings.');
+                alert('Notification permission was not granted.');
                 setPushEnabled(false);
                 localStorage.setItem('push_notifications_enabled', 'false');
                 return;
             }
 
+            // 3. Subscribe with VAPID Key
             const registration = await navigator.serviceWorker.ready;
             const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -411,19 +415,26 @@ export default function ProfilePage() {
                 }
 
                 const { data: { user } } = await supabase.auth.getUser();
+
                 if (subscription && user) {
                     const subJson = subscription.toJSON();
-                    await supabase.from('push_subscriptions').upsert(
+
+                    // ✅ Fixed: Matches your exact DB schema columns and unique constraint on 'endpoint'
+                    const { error: dbError } = await supabase.from('push_subscriptions').upsert(
                         {
                             user_id: user.id,
                             endpoint: subscription.endpoint,
                             p256dh: subJson.keys?.p256dh || '',
                             auth: subJson.keys?.auth || '',
-                            subscription_json: JSON.stringify(subscription),
-                            updated_at: new Date().toISOString(),
                         },
-                        { onConflict: 'user_id' }
+                        { onConflict: 'endpoint' }
                     );
+
+                    if (dbError) {
+                        console.error('Supabase DB error:', dbError);
+                        alert('Could not save subscription: ' + dbError.message);
+                        return;
+                    }
                 }
             }
 
