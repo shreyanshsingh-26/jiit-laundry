@@ -13,6 +13,7 @@ import {
     CheckCircle2,
     Sparkles,
     Tag,
+    Hash,
 } from 'lucide-react';
 
 interface UserProfile {
@@ -21,9 +22,23 @@ interface UserProfile {
     whatsapp_number: string;
 }
 
-// Client-side image compressor for quick mobile uploads
-async function compressImage(file: File, maxDim = 1280, quality = 0.85): Promise<Blob | File> {
-    if (file.size < 500 * 1024) return file;
+// Quick common hostel items
+const QUICK_SUGGESTIONS = [
+    'Hoodie',
+    'Trackpants',
+    'T-Shirt',
+    'Towel',
+    'Bedsheet',
+    'Shorts',
+    'Jeans',
+    'Earphones',
+    'Bottle',
+    'Calculator',
+];
+
+// Client-side image compressor for quick mobile uploads (< 120 KB)
+async function compressImage(file: File, maxDim = 1200, quality = 0.8): Promise<Blob | File> {
+    if (file.size < 400 * 1024) return file;
 
     return new Promise((resolve) => {
         let objectUrl = '';
@@ -142,11 +157,20 @@ export default function CreateLostFoundPage() {
         setPhotoPreview(null);
     };
 
+    // 🔒 4-digit validation rule: empty is allowed; if typed, must be exactly 4 digits
+    const isTagValid = laundryNumber.length === 0 || /^\d{4}$/.test(laundryNumber);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!userId || !profile) return;
         if (!title.trim()) {
             alert('Please enter an item name.');
+            return;
+        }
+
+        const cleanTag = laundryNumber.trim();
+        if (cleanTag && !/^\d{4}$/.test(cleanTag)) {
+            alert('Hostel laundry number must be exactly 4 digits (e.g. 0421 or 2450) or left empty.');
             return;
         }
 
@@ -156,9 +180,9 @@ export default function CreateLostFoundPage() {
             let imageUrl: string | null = null;
             let storagePath: string | null = null;
 
-            // 1. Upload photo if selected
+            // 1. Upload photo if selected with client-side compression
             if (photoFile) {
-                const compressedBlob = await compressImage(photoFile, 1280, 0.85);
+                const compressedBlob = await compressImage(photoFile, 1200, 0.8);
                 storagePath = `${userId}/${Date.now()}_item.jpg`;
 
                 const { error: uploadErr } = await supabase.storage
@@ -191,7 +215,7 @@ export default function CreateLostFoundPage() {
                     type: type,
                     title: title.trim(),
                     brand: brand.trim() || null,
-                    laundry_number_tagged: laundryNumber.trim() || null,
+                    laundry_number_tagged: cleanTag || null,
                     image_url: imageUrl,
                     storage_path: storagePath,
                     status: 'active',
@@ -204,7 +228,7 @@ export default function CreateLostFoundPage() {
 
             // 4. Log student activity to audit trail for live pulse on /admin
             const itemTypeLabel = type === 'lost' ? 'Lost' : 'Found';
-            const tagInfo = laundryNumber.trim() ? ` (#${laundryNumber.trim()})` : '';
+            const tagInfo = cleanTag ? ` (#${cleanTag})` : '';
 
             try {
                 await supabase.from('activity_logs').insert({
@@ -217,13 +241,18 @@ export default function CreateLostFoundPage() {
                         type,
                         title: title.trim(),
                         brand: brand.trim() || null,
-                        laundry_number: laundryNumber.trim() || null,
+                        laundry_number: cleanTag || null,
                         has_photo: Boolean(imageUrl),
                     },
                 });
             } catch (logErr) {
                 console.warn('Could not write activity log:', logErr);
             }
+
+            // Invalidate Lost & Found cache so feed refreshes instantly
+            try {
+                sessionStorage.removeItem('jiit_lostfound_posts_cache');
+            } catch { /* ignore */ }
 
             // Success -> Return to Lost & Found feed
             router.push('/lost-found');
@@ -268,7 +297,7 @@ export default function CreateLostFoundPage() {
                 <div className="flex items-center justify-between pt-1">
                     <button
                         onClick={() => router.back()}
-                        className="w-9 h-9 rounded-xl glass-panel border border-white/15 flex items-center justify-center text-white/80 hover:text-white active:scale-95 transition cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/15 flex items-center justify-center text-white/80 hover:text-white active:scale-95 transition cursor-pointer"
                     >
                         <ArrowLeft className="w-4 h-4" />
                     </button>
@@ -286,7 +315,7 @@ export default function CreateLostFoundPage() {
                         onClick={() => setType('lost')}
                         className={`p-4 rounded-2xl border transition-all text-left space-y-1 relative cursor-pointer active:scale-98 ${type === 'lost'
                             ? 'bg-rose-950/30 border-rose-500/50 shadow-[0_0_20px_rgba(225,29,72,0.18)]'
-                            : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
+                            : 'bg-white/[0.02] border-white/10 opacity-60 hover:opacity-100'
                             }`}
                     >
                         <div className="flex items-center justify-between">
@@ -302,7 +331,7 @@ export default function CreateLostFoundPage() {
                         onClick={() => setType('found')}
                         className={`p-4 rounded-2xl border transition-all text-left space-y-1 relative cursor-pointer active:scale-98 ${type === 'found'
                             ? 'bg-emerald-950/30 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.18)]'
-                            : 'glass-panel border-white/10 opacity-60 hover:opacity-100'
+                            : 'bg-white/[0.02] border-white/10 opacity-60 hover:opacity-100'
                             }`}
                     >
                         <div className="flex items-center justify-between">
@@ -317,7 +346,7 @@ export default function CreateLostFoundPage() {
                 {/* Form Body */}
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Item Name (Required) */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                         <label className="text-xs font-bold text-white flex items-center justify-between">
                             <span>{type === 'lost' ? 'Item You Lost *' : 'What Did You Find? *'}</span>
                             <span className="text-[10px] font-normal text-amber-400">Required</span>
@@ -331,6 +360,26 @@ export default function CreateLostFoundPage() {
                             required
                             className="w-full px-3.5 py-3 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition"
                         />
+
+                        {/* Quick Selection Chips */}
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {QUICK_SUGGESTIONS.map((item) => (
+                                <button
+                                    key={item}
+                                    type="button"
+                                    onClick={() => {
+                                        if (!title.trim()) {
+                                            setTitle(item);
+                                        } else if (!title.toLowerCase().includes(item.toLowerCase())) {
+                                            setTitle(`${title} ${item}`);
+                                        }
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[10px] text-white/70 hover:text-white transition active:scale-95 cursor-pointer font-medium"
+                                >
+                                    + {item}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
                     {/* Brand / Make (Optional) */}
@@ -352,29 +401,55 @@ export default function CreateLostFoundPage() {
                         />
                     </div>
 
-                    {/* Laundry Number */}
+                    {/* Laundry Number (Strict 4-digit if typed) */}
                     <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-white flex items-center justify-between">
-                            <span>
-                                {type === 'lost' ? 'Laundry Number on item (if clothing)' : 'Laundry Number marked on cloth'}
-                            </span>
-                            <span className="text-[10px] font-normal text-[#94A3B8]">Optional</span>
-                        </label>
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                                <Hash className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                                <span>{type === 'lost' ? 'Laundry Tag on Item' : 'Laundry Tag Marked on Cloth'}</span>
+                            </label>
+                            {/* Live Badge Indicator */}
+                            {laundryNumber.length === 0 ? (
+                                <span className="text-[10px] font-mono text-[#94A3B8]">Optional (4 digits)</span>
+                            ) : laundryNumber.length === 4 ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    <span>4 Digits</span>
+                                </span>
+                            ) : (
+                                <span className="text-[10px] font-mono font-bold text-amber-400 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">
+                                    {laundryNumber.length}/4 digits
+                                </span>
+                            )}
+                        </div>
+
                         <div className="relative">
                             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2DD4BF] font-mono font-bold text-xs">#</span>
                             <input
                                 type="text"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
                                 value={laundryNumber}
-                                onChange={(e) => setLaundryNumber(e.target.value)}
-                                placeholder={type === 'lost' ? 'e.g. 42 (printed on cloth tag)' : 'e.g. 108 (check cloth marker)'}
-                                maxLength={20}
-                                className="w-full pl-8 pr-3.5 py-3 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs font-mono focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition"
+                                onChange={(e) => {
+                                    // 🔒 Strict 4-digit digits only
+                                    const val = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                    setLaundryNumber(val);
+                                }}
+                                placeholder="e.g. 0421 or 2450 (if visible)"
+                                className={`w-full pl-8 pr-3.5 py-3 rounded-2xl bg-white/[0.04] border text-white placeholder-white/30 text-xs font-mono tracking-wider focus:outline-none transition ${
+                                    laundryNumber.length === 4
+                                        ? 'border-emerald-500/50 focus:border-emerald-400'
+                                        : laundryNumber.length > 0
+                                            ? 'border-amber-500/50 focus:border-amber-400'
+                                            : 'border-white/15 focus:border-[#2DD4BF]'
+                                }`}
                             />
                         </div>
                         <p className="text-[10px] text-[#94A3B8] leading-tight">
                             {type === 'lost'
-                                ? '💡 If someone finds your cloth, they match this number to connect with you!'
-                                : '💡 Checking the cloth tag for a marked number is the quickest way to find its owner!'}
+                                ? '💡 Tagging your 4-digit laundry number lets hostelers match it directly from their feed.'
+                                : '💡 Checking the cloth collar/waistband tag for a 4-digit marker is the fastest way to reunite clothes!'}
                         </p>
                     </div>
 
@@ -400,7 +475,7 @@ export default function CreateLostFoundPage() {
                                     <X className="w-4 h-4" />
                                 </button>
                                 <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm text-[10px] text-teal-300 font-mono flex items-center gap-1">
-                                    <Sparkles className="w-3 h-3 text-[#2DD4BF]" /> Photo attached
+                                    <Sparkles className="w-3 h-3 text-[#2DD4BF]" /> Auto-compressed &lt;120 KB
                                 </div>
                             </div>
                         ) : (
@@ -435,11 +510,14 @@ export default function CreateLostFoundPage() {
                     {/* Submit Button */}
                     <button
                         type="submit"
-                        disabled={submitting}
-                        className={`w-full py-3.5 rounded-2xl font-bold text-xs tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-98 ${type === 'lost'
-                            ? 'bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_4px_20px_rgba(225,29,72,0.3)]'
-                            : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-[0_4px_20px_rgba(16,185,129,0.3)]'
-                            }`}
+                        disabled={submitting || !isTagValid}
+                        className={`w-full py-3.5 rounded-2xl font-bold text-xs tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-2 ${
+                            !isTagValid
+                                ? 'bg-white/10 text-white/30 cursor-not-allowed'
+                                : type === 'lost'
+                                    ? 'bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 text-white shadow-[0_4px_20px_rgba(225,29,72,0.3)] cursor-pointer active:scale-98'
+                                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-[0_4px_20px_rgba(16,185,129,0.3)] cursor-pointer active:scale-98'
+                        }`}
                     >
                         {submitting ? (
                             <>

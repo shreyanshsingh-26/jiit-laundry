@@ -186,16 +186,18 @@ export default function OnboardingPage() {
         };
     }, [router, supabase]);
 
+    // 🔒 Strict Form Validation: Name >= 3, WhatsApp = 10 digits, Laundry = Exactly 4 digits
+    const isLaundryNumberValid = /^\d{4}$/.test(laundryNumber);
     const isFormValid =
         fullName.trim().length >= 3 &&
         whatsapp.replace(/\D/g, '').length === 10 &&
-        laundryNumber.trim().length >= 1;
+        isLaundryNumberValid;
 
     // Contact Admin Helpers
     const handleWhatsAppConflict = () => {
         const text =
             `Hi Admin, I am trying to complete my onboarding on JIIT Laundry, ` +
-            `but my card #${laundryNumber.trim().toUpperCase()} is showing as already registered to someone else.\n\n` +
+            `but my card #${laundryNumber.trim()} is showing as already registered to someone else.\n\n` +
             `• Student: ${fullName.trim()}\n` +
             `• Email: ${email}\n` +
             `• Mobile: +91${whatsapp.replace(/\D/g, '')}\n\n` +
@@ -214,9 +216,9 @@ export default function OnboardingPage() {
     };
 
     const handleEmailConflict = () => {
-        const subject = `Laundry #${laundryNumber.trim().toUpperCase()} Already Registered - ${fullName.trim()}`;
+        const subject = `Laundry #${laundryNumber.trim()} Already Registered - ${fullName.trim()}`;
         const body =
-            `Hi Admin,\n\nI am trying to complete onboarding on JIIT Laundry, but my laundry card number #${laundryNumber.trim().toUpperCase()} is already registered to another student.\n\n` +
+            `Hi Admin,\n\nI am trying to complete onboarding on JIIT Laundry, but my laundry card number #${laundryNumber.trim()} is already registered to another student.\n\n` +
             `Student Name: ${fullName.trim()}\n` +
             `College Email: ${email}\n` +
             `WhatsApp: +91${whatsapp.replace(/\D/g, '')}\n\n` +
@@ -261,7 +263,7 @@ export default function OnboardingPage() {
                 }
             }
 
-            const cleanNumber = laundryNumber.trim().toUpperCase();
+            const cleanNumber = laundryNumber.trim();
             const cleanPhone = whatsapp.replace(/\D/g, '');
 
             const { error: repError } = await supabase.from('reports').insert({
@@ -331,9 +333,9 @@ export default function OnboardingPage() {
             return;
         }
 
-        const cleanNumber = laundryNumber.trim().toUpperCase();
-        if (!cleanNumber) {
-            setErrorMessage('Please enter your assigned hostel laundry card/token number.');
+        const cleanNumber = laundryNumber.trim();
+        if (!/^\d{4}$/.test(cleanNumber)) {
+            setErrorMessage('Hostel laundry card number must be exactly 4 digits (e.g. 0421 or 2450).');
             return;
         }
 
@@ -550,16 +552,54 @@ export default function OnboardingPage() {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">Physical Laundry Card Number</label>
-                            <input
-                                type="text"
-                                value={laundryNumber}
-                                onChange={(e) => setLaundryNumber(e.target.value.toUpperCase())}
-                                placeholder="e.g. 2450"
-                                className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white text-sm font-mono tracking-widest focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition placeholder:text-white/30 placeholder:tracking-normal uppercase"
-                            />
+                            <div className="flex items-center justify-between mb-1.5">
+                                <label className="block text-xs font-semibold text-[#94A3B8]">
+                                    Physical Laundry Card Number
+                                </label>
+                                {/* 🔢 Live 4-Digit Validation Indicator */}
+                                {laundryNumber.length === 0 ? (
+                                    <span className="text-[10px] font-mono font-bold text-slate-400">
+                                        4 digits required
+                                    </span>
+                                ) : isLaundryNumberValid ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        <span>4 Digits</span>
+                                    </span>
+                                ) : (
+                                    <span className="text-[10px] font-mono font-bold text-amber-400 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">
+                                        {laundryNumber.length}/4 digits
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="relative">
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="\d{4}"
+                                    maxLength={4}
+                                    value={laundryNumber}
+                                    onChange={(e) => {
+                                        // 🔒 Strictly allow only digits and max 4 characters
+                                        const cleanVal = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                        setLaundryNumber(cleanVal);
+                                    }}
+                                    placeholder="e.g. 0421 or 2450"
+                                    className={`w-full px-4 py-3 rounded-xl bg-white/[0.06] border text-white text-base font-mono tracking-widest focus:outline-none transition placeholder:text-white/30 placeholder:tracking-normal ${
+                                        isLaundryNumberValid
+                                            ? 'border-emerald-500/50 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400'
+                                            : laundryNumber.length > 0
+                                                ? 'border-amber-500/50 focus:border-amber-400 focus:ring-1 focus:ring-amber-400'
+                                                : 'border-white/15 focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF]'
+                                    }`}
+                                />
+                                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-white/30 pointer-events-none">
+                                    #ID
+                                </span>
+                            </div>
                             <p className="text-[11px] text-[#94A3B8]/70 mt-1">
-                                The printed number on your physical hostel laundry card.
+                                The 4-digit number printed on your physical hostel laundry card (e.g. <span className="text-white font-mono">0421</span>, <span className="text-white font-mono">2450</span>).
                             </p>
                         </div>
 
@@ -729,7 +769,7 @@ export default function OnboardingPage() {
                                 <div>
                                     <h3 className="text-sm font-bold text-white">Raise Ownership Dispute</h3>
                                     <p className="text-[11px] text-[#94A3B8] font-mono">
-                                        CARD #{laundryNumber.trim().toUpperCase()}
+                                        CARD #{laundryNumber.trim()}
                                     </p>
                                 </div>
                             </div>
@@ -749,7 +789,7 @@ export default function OnboardingPage() {
                                 </div>
                                 <h4 className="text-sm font-bold text-white">Dispute Dispatched!</h4>
                                 <p className="text-xs text-[#94A3B8] leading-relaxed">
-                                    Your claim for Card #{laundryNumber.trim().toUpperCase()} has been submitted to the Admin Clash Resolver. The admin will verify your card photo and reach out to you via WhatsApp at +91 {whatsapp}.
+                                    Your claim for Card #{laundryNumber.trim()} has been submitted to the Admin Clash Resolver. The admin will verify your card photo and reach out to you via WhatsApp at +91 {whatsapp}.
                                 </p>
                                 <button
                                     type="button"
