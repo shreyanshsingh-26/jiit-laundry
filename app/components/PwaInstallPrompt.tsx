@@ -31,7 +31,7 @@ interface PwaInstallPromptProps {
 
 // React 19 safe browser checks
 function subscribeNoop() {
-    return () => {};
+    return () => { };
 }
 
 function getIsStandalone(): boolean {
@@ -68,8 +68,8 @@ export default function PwaInstallPrompt({
 
     // 🗓️ 1-Week Auto-Snooze on Cross (X) or Dismissal
     const handleCloseWithSnooze = () => {
-        const oneWeekFromNow = Date.now() + 7 * 24 * 60 * 60 * 1000;
-        localStorage.setItem('pwa_prompt_dismissed_until', oneWeekFromNow.toString());
+        const oneDayFromNow = Date.now() + 24 * 60 * 60 * 1000;
+        localStorage.setItem('pwa_prompt_dismissed_until', oneDayFromNow.toString());
         setInternalModalOpen(false);
         setPreviewIosMode(false);
         setShowBanner(false);
