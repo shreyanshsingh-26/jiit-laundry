@@ -201,9 +201,9 @@ export default function CreateLostFoundPage() {
                 imageUrl = urlData.publicUrl;
             }
 
-            // 2. 21 Days expiry timestamp
+            // 2. 30 Days expiry timestamp
             const expiresAt = new Date();
-            expiresAt.setDate(expiresAt.getDate() + 21);
+            expiresAt.setDate(expiresAt.getDate() + 30);
 
             // 3. Insert record into database
             const { data: newPost, error: insertErr } = await supabase
