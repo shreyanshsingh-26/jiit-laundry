@@ -1,13 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+// 🚀 Import PWA Installer component
+import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
 
 export const metadata: Metadata = {
   title: "JIIT Laundry",
   description: "Hostel Laundry Management Platform",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "JIIT Laundry",
+  },
   icons: {
-    icon: "/logo.png",
-    shortcut: "/logo.png",
-    apple: "/logo.png",
+    icon: "/icon.png",
+    shortcut: "/icon.png",
+    apple: "/icon.png",
   },
 };
 
@@ -28,6 +36,8 @@ export default function RootLayout({
     <html lang="en" className="h-full antialiased dark" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC]">
         {children}
+        {/* 🌟 Floating PWA Install Prompt (Pops up automatically for Android & iOS) */}
+        <PwaInstallPrompt />
       </body>
     </html>
   );
