@@ -112,7 +112,7 @@ export default function PwaInstallPrompt({
         if (!dismissedUntil || now > parseInt(dismissedUntil, 10)) {
             timer = setTimeout(() => {
                 setShowBanner(true);
-            }, 2500);
+            }, 1000);
         }
 
         return () => {
