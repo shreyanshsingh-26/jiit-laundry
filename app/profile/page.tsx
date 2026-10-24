@@ -410,11 +410,12 @@ export default function ProfilePage() {
                     });
                 }
 
-                if (subscription && profile) {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (subscription && user) {
                     const subJson = subscription.toJSON();
                     await supabase.from('push_subscriptions').upsert(
                         {
-                            user_id: profile.id,
+                            user_id: user.id,
                             endpoint: subscription.endpoint,
                             p256dh: subJson.keys?.p256dh || '',
                             auth: subJson.keys?.auth || '',
@@ -773,8 +774,8 @@ export default function ProfilePage() {
                                     role="button"
                                     tabIndex={0}
                                     className={`p-3 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between select-none ${isInstalledApp
-                                            ? 'cursor-default'
-                                            : 'cursor-pointer active:scale-[0.99] hover:border-white/20'
+                                        ? 'cursor-default'
+                                        : 'cursor-pointer active:scale-[0.99] hover:border-white/20'
                                         }`}
                                     style={{ background: 'linear-gradient(135deg, rgba(45,212,191,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
                                 >
@@ -801,8 +802,8 @@ export default function ProfilePage() {
                                     <div className="pointer-events-none shrink-0">
                                         <span
                                             className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold border transition ${isInstalledApp
-                                                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                    : 'bg-teal-500/20 border-teal-500/40 text-teal-300'
+                                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                : 'bg-teal-500/20 border-teal-500/40 text-teal-300'
                                                 }`}
                                         >
                                             {isInstalledApp ? 'Installed ✓' : 'Install'}

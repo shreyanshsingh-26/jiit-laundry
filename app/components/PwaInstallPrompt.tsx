@@ -29,6 +29,13 @@ interface PwaInstallPromptProps {
     onCloseForce?: () => void;
 }
 
+// Extend window to hold early-captured install prompt
+declare global {
+    interface Window {
+        __deferredInstallPrompt: BeforeInstallPromptEvent | null;
+    }
+}
+
 // React 19 safe browser checks
 function subscribeNoop() {
     return () => { };
@@ -54,7 +61,14 @@ export default function PwaInstallPrompt({
     const isStandalone = useSyncExternalStore(subscribeNoop, getIsStandalone, () => false);
     const systemIsIos = useSyncExternalStore(subscribeNoop, getIsIos, () => false);
 
-    const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+    // Initialized directly from global cache to satisfy React 19 ESLint rules
+    const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+        if (typeof window !== 'undefined' && window.__deferredInstallPrompt) {
+            return window.__deferredInstallPrompt;
+        }
+        return null;
+    });
+
     const [showBanner, setShowBanner] = useState(false);
     const [internalModalOpen, setInternalModalOpen] = useState(false);
     const [installedSuccess, setInstalledSuccess] = useState(false);
@@ -66,7 +80,7 @@ export default function PwaInstallPrompt({
     const isModalOpen = forceOpen || internalModalOpen;
     const showIosView = systemIsIos || previewIosMode;
 
-    // 🗓️ 1-Week Auto-Snooze on Cross (X) or Dismissal
+    // 1-Day Auto-Snooze on Close or Dismissal
     const handleCloseWithSnooze = () => {
         const oneDayFromNow = Date.now() + 24 * 60 * 60 * 1000;
         localStorage.setItem('pwa_prompt_dismissed_until', oneDayFromNow.toString());
@@ -81,13 +95,16 @@ export default function PwaInstallPrompt({
     useEffect(() => {
         if (isStandalone) return;
 
+        // Listen for beforeinstallprompt event asynchronously
         const handleBeforeInstall = (e: Event) => {
             e.preventDefault();
+            window.__deferredInstallPrompt = e as BeforeInstallPromptEvent;
             setDeferredPrompt(e as BeforeInstallPromptEvent);
         };
 
         window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
+        // Show banner after 2.5s if not snoozed
         const dismissedUntil = localStorage.getItem('pwa_prompt_dismissed_until');
         const now = Date.now();
 
@@ -104,16 +121,23 @@ export default function PwaInstallPrompt({
         };
     }, [isStandalone]);
 
-    // 🚀 ONE-CLICK NATIVE INSTALL
+    // One-Click Native Install
     const handleOneClickInstall = async () => {
-        if (deferredPrompt) {
+        const promptToUse =
+            deferredPrompt ||
+            (typeof window !== 'undefined' ? window.__deferredInstallPrompt : null);
+
+        if (promptToUse) {
             try {
-                await deferredPrompt.prompt();
-                const { outcome } = await deferredPrompt.userChoice;
+                await promptToUse.prompt();
+                const { outcome } = await promptToUse.userChoice;
                 if (outcome === 'accepted') {
                     setInstalledSuccess(true);
-                    // Permanently snooze
-                    localStorage.setItem('pwa_prompt_dismissed_until', (Date.now() + 365 * 24 * 60 * 60 * 1000).toString());
+                    // Permanently snooze after install
+                    localStorage.setItem(
+                        'pwa_prompt_dismissed_until',
+                        (Date.now() + 365 * 24 * 60 * 60 * 1000).toString()
+                    );
                     setTimeout(() => {
                         handleCloseWithSnooze();
                     }, 1600);
@@ -122,18 +146,22 @@ export default function PwaInstallPrompt({
                 console.error('Install prompt error:', err);
             } finally {
                 setDeferredPrompt(null);
+                if (typeof window !== 'undefined') {
+                    window.__deferredInstallPrompt = null;
+                }
             }
         } else if (!showIosView) {
+            // Fallback: guide user to address bar install icon
             alert('Click the Install (⊕) icon in your browser address bar to finish installing!');
         }
     };
 
-    // 🛡️ Once installed in Standalone mode, completely destroy from DOM
+    // Once installed in Standalone mode, destroy from DOM
     if (isStandalone) return null;
 
     return (
         <>
-            {/* 🌟 FLOATING NEON BOTTOM BANNER */}
+            {/* FLOATING NEON BOTTOM BANNER */}
             {showBanner && !isModalOpen && (
                 <div className="fixed bottom-24 left-4 right-4 z-40 max-w-md mx-auto animate-in fade-in slide-in-from-bottom-5 duration-300">
                     <div className="relative rounded-2xl p-3.5 bg-[#090D11]/95 backdrop-blur-2xl border border-teal-500/35 shadow-[0_15px_40px_rgba(0,0,0,0.8),0_0_25px_rgba(45,212,191,0.2)] flex items-center justify-between gap-3 overflow-hidden">
@@ -168,7 +196,7 @@ export default function PwaInstallPrompt({
                             </button>
                             <button
                                 onClick={handleCloseWithSnooze}
-                                aria-label="Dismiss banner for 1 week"
+                                aria-label="Dismiss banner"
                                 className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
@@ -178,7 +206,7 @@ export default function PwaInstallPrompt({
                 </div>
             )}
 
-            {/* 💎 HIGH-TECH INSTALL MODAL */}
+            {/* HIGH-TECH INSTALL MODAL */}
             {isModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
                     <div className="w-full max-w-sm rounded-3xl p-5 sm:p-6 bg-[#090D11]/95 backdrop-blur-2xl border border-teal-500/35 shadow-[0_25px_60px_rgba(0,0,0,0.95),0_0_40px_rgba(45,212,191,0.18)] relative overflow-hidden space-y-4 animate-in zoom-in-95 duration-200">
@@ -212,14 +240,14 @@ export default function PwaInstallPrompt({
                             </div>
                             <button
                                 onClick={handleCloseWithSnooze}
-                                aria-label="Close and snooze for 1 week"
+                                aria-label="Close and snooze"
                                 className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
 
-                        {/* Accurate 3-Metric Specifications */}
+                        {/* 3-Metric Specs */}
                         <div className="grid grid-cols-3 gap-2 text-center relative z-10 pt-1">
                             <div className="p-2.5 rounded-2xl bg-white/[0.03] border border-amber-500/20 backdrop-blur-sm space-y-0.5">
                                 <Zap className="w-3.5 h-3.5 text-amber-400 mx-auto" />
@@ -248,7 +276,7 @@ export default function PwaInstallPrompt({
                                 <p className="text-xs text-[#94A3B8]">App icon added to your device home screen.</p>
                             </div>
                         ) : showIosView ? (
-                            /* 🍏 Apple Safari Guide with Sleek Visual Cards */
+                            /* iOS Safari Guide */
                             <div className="space-y-2.5 relative z-10">
                                 <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0">
@@ -256,10 +284,9 @@ export default function PwaInstallPrompt({
                                     </div>
                                     <div className="min-w-0">
                                         <p className="text-xs font-bold text-white">Step 1: Tap Share</p>
-                                        <p className="text-[11px] text-[#94A3B8]">Find the Share icon in Safari’s bottom bar</p>
+                                        <p className="text-[11px] text-[#94A3B8]">Find the Share icon in Safari&apos;s bottom bar</p>
                                     </div>
                                 </div>
-
                                 <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-xl bg-teal-500/15 border border-teal-500/30 text-[#2DD4BF] flex items-center justify-center shrink-0">
                                         <PlusSquare className="w-4 h-4" />
@@ -269,7 +296,6 @@ export default function PwaInstallPrompt({
                                         <p className="text-[11px] text-[#94A3B8]">Scroll down and tap &quot;Add to Home Screen&quot;</p>
                                     </div>
                                 </div>
-
                                 <button
                                     onClick={handleCloseWithSnooze}
                                     className="w-full py-3 rounded-2xl bg-white/[0.06] hover:bg-white/10 border border-white/15 text-white font-bold text-xs transition active:scale-98 cursor-pointer"
@@ -278,7 +304,7 @@ export default function PwaInstallPrompt({
                                 </button>
                             </div>
                         ) : (
-                            /* ⚡ Android / Chromium 1-Click Install */
+                            /* Android 1-Click Install */
                             <div className="space-y-2.5 relative z-10">
                                 <button
                                     onClick={handleOneClickInstall}
@@ -293,7 +319,7 @@ export default function PwaInstallPrompt({
                             </div>
                         )}
 
-                        {/* Discrete Desktop Preview Switcher (Only visible on desktop) */}
+                        {/* Desktop Preview Switcher */}
                         {!systemIsIos && (
                             <div className="pt-2 border-t border-white/5 flex items-center justify-center relative z-10">
                                 <button
