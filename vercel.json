@@ -1,0 +1,8 @@
+{
+    "crons": [
+        {
+            "path": "/api/cron/laundry-reminder",
+            "schedule": "30 8 * * *"
+        }
+    ]
+}

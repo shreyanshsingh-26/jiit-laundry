@@ -35,6 +35,26 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased dark" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC]">
+
+        {/* ── Service Worker Registration for Push Notifications ── */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js')
+                    .then(function(reg) {
+                      console.log('[SW] Registered:', reg.scope);
+                    })
+                    .catch(function(err) {
+                      console.warn('[SW] Registration failed:', err);
+                    });
+                });
+              }
+            `,
+          }}
+        />
+
         {children}
         {/* 🌟 Floating PWA Install Prompt (Pops up automatically for Android & iOS) */}
         <PwaInstallPrompt />
