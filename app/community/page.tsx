@@ -1,18 +1,17 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import NotificationDrawer from '@/app/components/NotificationDrawer';
 import {
     Bell,
-    User,
-    FileText,
+    Settings,
     Search,
-    MessageSquare,
     AlertTriangle,
     MessageCircle,
-    Loader2,
     Users,
     Hash,
     ArrowDownAZ,
@@ -79,23 +78,75 @@ function formatWhatsAppUrl(number: string, studentName: string): string {
     return `https://wa.me/${clean}?text=${text}`;
 }
 
-const TABS = [
-    { name: 'Records', href: '/record', icon: FileText },
-    { name: 'Lost/Found', href: '/lost-found', icon: Search },
-    { name: 'Community', href: '/community', icon: MessageSquare },
-    { name: 'Profile', href: '/profile', icon: User },
-];
-
 export default function CommunityDirectoryPage() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
-    const [loading, setLoading] = useState(true);
-    const [members, setMembers] = useState<DirectoryMember[]>([]);
+    // Stale-While-Revalidate Instant State Initialization
+    const [members, setMembers] = useState<DirectoryMember[]>(() => {
+        if (typeof window !== 'undefined') {
+            const cached = sessionStorage.getItem('jiit_community_members_cache');
+            if (cached) {
+                try { return JSON.parse(cached); } catch { /* ignore */ }
+            }
+        }
+        return [];
+    });
+
+    const [loading, setLoading] = useState<boolean>(() => {
+        if (typeof window !== 'undefined') {
+            return !Boolean(sessionStorage.getItem('jiit_community_members_cache'));
+        }
+        return true;
+    });
+
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCycle, setSelectedCycle] = useState<'all' | LaundryCycle>('all');
     const [sortMode, setSortMode] = useState<SortMode>('name');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+    // Notifications state
+    const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
+
+    // Fetch live unread count & listen to Realtime bell alerts
+    useEffect(() => {
+        let isMounted = true;
+
+        async function fetchUnread() {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user || !isMounted) return;
+
+                const { count } = await supabase
+                    .from('user_notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('is_read', false);
+
+                if (isMounted) setUnreadCount(count || 0);
+            } catch (err) {
+                console.error('Error fetching notification count:', err);
+            }
+        }
+
+        void fetchUnread();
+
+        const channel = supabase
+            .channel('community_bell_alerts')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'user_notifications' },
+                () => { void fetchUnread(); }
+            )
+            .subscribe();
+
+        return () => {
+            isMounted = false;
+            void supabase.removeChannel(channel);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         async function fetchDirectory() {
@@ -135,6 +186,9 @@ export default function CommunityDirectoryPage() {
                     .filter(Boolean) as DirectoryMember[];
 
                 setMembers(combined);
+                try {
+                    sessionStorage.setItem('jiit_community_members_cache', JSON.stringify(combined));
+                } catch { /* ignore */ }
             } catch (err: unknown) {
                 const msg = err instanceof Error ? err.message : String(err);
                 console.error('Error fetching directory details:', msg);
@@ -260,22 +314,9 @@ export default function CommunityDirectoryPage() {
         );
     };
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
-                <p className="text-xs text-[#94A3B8] font-mono">Syncing hostel directory...</p>
-            </div>
-        );
-    }
-
-    // Active tab in Community is index 2
-    const activeIndex = 2;
-    const centerPercent = activeIndex * 25 + 12.5; // 62.5%
-
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
-            <div className="absolute top-0 left-1/4 w-[340px] sm:w-[500px] h-[300px] bg-indigo-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
+            <div className="absolute top-0 left-1/4 w-[340px] sm:w-[500px] h-[300px] bg-rose-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
             <div className="absolute top-1/3 right-[-60px] w-64 h-64 bg-pink-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
             <div className="absolute bottom-1/4 left-[-60px] w-64 h-64 bg-orange-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
 
@@ -287,7 +328,7 @@ export default function CommunityDirectoryPage() {
                     </div>
                     <div>
                         <h1 className="font-extrabold text-sm tracking-wide text-white">JIIT Laundry</h1>
-                        <p className="text-[9px] text-indigo-400 font-mono font-semibold tracking-wider">
+                        <p className="text-[9px] text-[#2DD4BF] font-mono font-semibold tracking-wider">
                             HOSTEL {new Date().getFullYear()}
                         </p>
                     </div>
@@ -301,17 +342,40 @@ export default function CommunityDirectoryPage() {
                         <span>Report</span>
                     </button>
                     <button
-                        onClick={() => alert('Notification Center coming soon!')}
-                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center relative active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+                        onClick={() => {
+                            setUnreadCount(0);
+                            setIsNotificationOpen(true);
+                        }}
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${
+                            unreadCount > 0
+                                ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                                : 'border-white/15 bg-white/[0.06]'
+                        }`}
+                        style={{ backdropFilter: 'blur(10px)' }}
+                        title="Open Notifications"
                     >
-                        <Bell className="w-4 h-4 text-indigo-400" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-2 right-2 ring-2 ring-[#070B0E]" />
+                        <Bell
+                            className={`w-4 h-4 transition ${
+                                unreadCount > 0
+                                    ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                                    : 'text-[#2DD4BF]'
+                            }`}
+                        />
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 flex items-center justify-center">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                                <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            </span>
+                        )}
                     </button>
                     <button
                         onClick={() => router.push('/profile')}
-                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+                        className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md hover:border-[#2DD4BF]/40"
+                        title="Settings & Profile"
                     >
-                        <User className="w-4 h-4 text-white/80" />
+                        <Settings className="w-4 h-4 text-white/80" />
                     </button>
                 </div>
             </header>
@@ -320,7 +384,7 @@ export default function CommunityDirectoryPage() {
                 {/* TITLE & STATS */}
                 <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                        <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
                             <Users className="w-4 h-4" />
                         </div>
                         <div>
@@ -328,7 +392,7 @@ export default function CommunityDirectoryPage() {
                             <p className="text-[10px] text-[#94A3B8]">Verified students & laundry cycles</p>
                         </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono text-indigo-400">
+                    <span className="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono text-rose-400 font-bold">
                         {filteredMembers.length} {filteredMembers.length === 1 ? 'student' : 'students'}
                     </span>
                 </div>
@@ -341,7 +405,7 @@ export default function CommunityDirectoryPage() {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search by name or #laundry number..."
-                        className="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-indigo-400 transition"
+                        className="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-rose-400 transition"
                     />
                     {searchQuery && (
                         <button
@@ -392,7 +456,7 @@ export default function CommunityDirectoryPage() {
                                 onClick={() => handleSortClick(mode)}
                                 className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer active:scale-95 ${
                                     sortMode === mode
-                                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold'
+                                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold'
                                         : 'bg-white/[0.04] border border-white/10 text-white/50 hover:text-white'
                                 }`}
                             >
@@ -405,7 +469,13 @@ export default function CommunityDirectoryPage() {
                 </div>
 
                 {/* DIRECTORY CONTENT */}
-                {filteredMembers.length === 0 ? (
+                {loading && members.length === 0 ? (
+                    <div className="space-y-2.5 animate-pulse pt-1">
+                        {[1, 2, 3, 4, 5, 6].map((i) => (
+                            <div key={i} className="h-16 rounded-2xl bg-white/[0.04] border border-white/10" />
+                        ))}
+                    </div>
+                ) : filteredMembers.length === 0 ? (
                     <div className="rounded-3xl p-8 border border-white/10 bg-white/[0.02] text-center space-y-3 my-4 backdrop-blur-md">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-center mx-auto text-white/30">
                             <Search className="w-6 h-6" />
@@ -465,6 +535,12 @@ export default function CommunityDirectoryPage() {
                     </div>
                 )}
             </main>
+
+            {/* Notifications Drawer */}
+            <NotificationDrawer
+                isOpen={isNotificationOpen}
+                onClose={() => setIsNotificationOpen(false)}
+            />
 
             <StudentNavbar activeTab="community" />
         </div>

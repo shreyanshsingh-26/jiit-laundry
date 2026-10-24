@@ -24,7 +24,7 @@ const SLIDES = [
   {
     icon: '📸',
     badge: '14-Day Slip Book',
-    title: 'Photo Verification Log',
+    title: 'Laundry Slip Log',
     description: 'Snap your handwritten book slip before heading down. Cross-check returned clean clothes with zoom.',
     highlight: 'Pinch-to-zoom photo proof',
   },
@@ -49,7 +49,7 @@ function LoginContent() {
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
-    }, 4000);
+    }, 3800);
     return () => clearInterval(timer);
   }, []);
 

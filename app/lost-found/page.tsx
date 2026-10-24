@@ -8,13 +8,12 @@ import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
-    User,
+    Settings,
     Search,
     AlertTriangle,
     Plus,
     Share2,
     MessageCircle,
-    Loader2,
     ZoomIn,
     X,
     Tag,
@@ -51,11 +50,14 @@ function formatRelativeTime(dateStr: string): string {
     return new Date(dateStr).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function formatWhatsAppUrl(number: string, itemTitle: string, type: 'lost' | 'found'): string {
+// 💬 Premium WhatsApp Connect Template
+function formatWhatsAppUrl(number: string, itemTitle: string, type: 'lost' | 'found', laundryTag?: string | null): string {
     let clean = number.replace(/[^0-9]/g, '');
     if (clean.length === 10) clean = `91${clean}`;
     const text = encodeURIComponent(
-        `Hi! I saw your ${type === 'lost' ? 'Lost' : 'Found'} post for "${itemTitle}" on the JIIT Laundry app.`
+        `*JIIT Hostel Laundry — Lost & Found*\n\n` +
+        `Hey! I saw your *${type === 'lost' ? '🔴 LOST' : '🟢 FOUND'}* post for "*${itemTitle}*"${laundryTag ? ` (Tag #${laundryTag})` : ''} on the JIIT Laundry App.\n\n` +
+        `I'd like to connect regarding this item.`
     );
     return `https://wa.me/${clean}?text=${text}`;
 }
@@ -64,12 +66,27 @@ export default function LostFoundPage() {
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
 
-    const [loading, setLoading] = useState(true);
-    const [posts, setPosts] = useState<LostFoundPost[]>([]);
+    // ⚡ Instant Cache Hydration (0ms Load)
+    const [posts, setPosts] = useState<LostFoundPost[]>(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const cached = sessionStorage.getItem('jiit_lf_posts_cache');
+                if (cached) return JSON.parse(cached);
+            } catch { }
+        }
+        return [];
+    });
+
+    const [loading, setLoading] = useState(() => {
+        if (typeof window !== 'undefined' && sessionStorage.getItem('jiit_lf_posts_cache')) {
+            return false;
+        }
+        return true;
+    });
+
     const [filter, setFilter] = useState<FilterType>('all');
     const [zoomImage, setZoomImage] = useState<string | null>(null);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-    // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
 
     // Fetch unread count & listen to Realtime alerts
@@ -95,9 +112,8 @@ export default function LostFoundPage() {
 
         void fetchUnread();
 
-        // ⚡ Realtime: Update count immediately when a new notification arrives or is read
         const channel = supabase
-            .channel('record_bell_alerts')
+            .channel('lost_found_bell_alerts')
             .on(
                 'postgres_changes',
                 {
@@ -118,6 +134,7 @@ export default function LostFoundPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Fetch posts silently & update cache
     useEffect(() => {
         let isMounted = true;
 
@@ -132,7 +149,11 @@ export default function LostFoundPage() {
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
-                if (isMounted && data) setPosts(data);
+                if (isMounted && data) {
+                    setPosts(data);
+                    // Update cache for next instant load
+                    sessionStorage.setItem('jiit_lf_posts_cache', JSON.stringify(data));
+                }
             } catch (err) {
                 console.error('Error fetching lost & found posts:', err);
             } finally {
@@ -158,20 +179,31 @@ export default function LostFoundPage() {
                     if (payload.eventType === 'INSERT') {
                         const newPost = payload.new as LostFoundPost;
                         if (newPost.status === 'active' && newPost.expires_at > nowIso) {
-                            setPosts((prev) => [newPost, ...prev.filter((p) => p.id !== newPost.id)]);
+                            setPosts((prev) => {
+                                const next = [newPost, ...prev.filter((p) => p.id !== newPost.id)];
+                                sessionStorage.setItem('jiit_lf_posts_cache', JSON.stringify(next));
+                                return next;
+                            });
                         }
                     } else if (payload.eventType === 'UPDATE') {
                         const updated = payload.new as LostFoundPost;
-                        if (updated.status !== 'active' || updated.expires_at <= nowIso) {
-                            setPosts((prev) => prev.filter((p) => p.id !== updated.id));
-                        } else {
-                            setPosts((prev) =>
-                                prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
-                            );
-                        }
+                        setPosts((prev) => {
+                            let next: LostFoundPost[];
+                            if (updated.status !== 'active' || updated.expires_at <= nowIso) {
+                                next = prev.filter((p) => p.id !== updated.id);
+                            } else {
+                                next = prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p));
+                            }
+                            sessionStorage.setItem('jiit_lf_posts_cache', JSON.stringify(next));
+                            return next;
+                        });
                     } else if (payload.eventType === 'DELETE') {
                         const deleted = payload.old as { id: string };
-                        setPosts((prev) => prev.filter((p) => p.id !== deleted.id));
+                        setPosts((prev) => {
+                            const next = prev.filter((p) => p.id !== deleted.id);
+                            sessionStorage.setItem('jiit_lf_posts_cache', JSON.stringify(next));
+                            return next;
+                        });
                     }
                 }
             )
@@ -192,16 +224,22 @@ export default function LostFoundPage() {
         return posts.filter((post) => post.type === filter);
     }, [posts, filter]);
 
+    // 📤 WhatsApp / Native Share Template
     const handleShare = async (post: LostFoundPost) => {
-        const text = `${post.type === 'lost' ? '🔴 LOST' : '🟢 FOUND'}: ${post.title}${post.laundry_number_tagged ? ` (#${post.laundry_number_tagged})` : ''
-            }${post.brand ? ` [${post.brand}]` : ''} - Check on JIIT Laundry App!`;
+        const text =
+            `*JIIT Hostel Laundry — Lost & Found Alert*\n\n` +
+            `${post.type === 'lost' ? '🔴 LOST ITEM' : '🟢 FOUND ITEM'}: *${post.title}*\n` +
+            `${post.laundry_number_tagged ? `🏷️ Tag: #${post.laundry_number_tagged}\n` : ''}` +
+            `${post.brand ? `🏷️ Brand: ${post.brand}\n` : ''}` +
+            `👤 Reported by: ${post.author_name.split(' ')[0]}\n\n` +
+            `👉 View & claim on JIIT Laundry App:\nhttps://jiit-laundry.vercel.app/lost-found`;
 
         if (navigator.share) {
             try {
                 await navigator.share({
                     title: `JIIT Laundry - ${post.title}`,
                     text: text,
-                    url: window.location.href,
+                    url: 'https://jiit-laundry.vercel.app/lost-found',
                 });
             } catch { }
         } else {
@@ -309,7 +347,7 @@ export default function LostFoundPage() {
                     </button>
 
                     <a
-                        href={formatWhatsAppUrl(post.author_whatsapp, post.title, post.type)}
+                        href={formatWhatsAppUrl(post.author_whatsapp, post.title, post.type, post.laundry_number_tagged)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="col-span-3 py-1.5 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[10px] flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
@@ -321,15 +359,6 @@ export default function LostFoundPage() {
             </div>
         );
     };
-
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
-                <p className="text-xs text-[#94A3B8] font-mono">Loading listings...</p>
-            </div>
-        );
-    }
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
@@ -360,7 +389,7 @@ export default function LostFoundPage() {
                     </button>
                     <button
                         onClick={() => {
-                            setUnreadCount(0); // Instantly clears on tap
+                            setUnreadCount(0);
                             setIsNotificationOpen(true);
                         }}
                         className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
@@ -370,21 +399,16 @@ export default function LostFoundPage() {
                         style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
                     >
-                        {/* Bell Icon with neon drop-shadow glow if unread */}
                         <Bell
                             className={`w-4 h-4 transition ${unreadCount > 0
                                 ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
-                                : 'text-[#2DD4BF]'
+                                : 'text-cyan-400'
                                 }`}
                         />
 
-                        {/* Glowing Count Badge (Only rendered if unreadCount > 0) */}
                         {unreadCount > 0 && (
                             <span className="absolute -top-1 -right-1 flex items-center justify-center">
-                                {/* Pulsing ring animation */}
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-
-                                {/* Badge pill with count */}
                                 <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
                                     {unreadCount > 9 ? '9+' : unreadCount}
                                 </span>
@@ -394,8 +418,9 @@ export default function LostFoundPage() {
                     <button
                         onClick={() => router.push('/profile')}
                         className="w-8 h-8 rounded-xl border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer bg-white/[0.06] backdrop-blur-md"
+                        title="Settings & Profile"
                     >
-                        <User className="w-4 h-4 text-white/80" />
+                        <Settings className="w-4 h-4 text-white/80" />
                     </button>
                 </div>
             </header>
@@ -404,7 +429,6 @@ export default function LostFoundPage() {
             <main className="relative z-20 max-w-md w-full mx-auto space-y-3 pt-1">
                 {/* ── ACTION BAR ── */}
                 <div className="grid grid-cols-2 gap-2.5 pt-0.5">
-                    {/* My Posts Button */}
                     <button
                         onClick={() => router.push('/lost-found/my-posts')}
                         className="py-3 px-3.5 rounded-2xl border border-rose-500/25 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm bg-[#0d1217]"
@@ -424,7 +448,6 @@ export default function LostFoundPage() {
                         </div>
                     </button>
 
-                    {/* Post Item Button */}
                     <button
                         onClick={() => router.push('/lost-found/create')}
                         className="py-3 px-3.5 rounded-2xl border border-cyan-500/30 text-left transition group active:scale-[0.98] cursor-pointer relative overflow-hidden flex items-center justify-between shadow-sm bg-[#0d1217]"
@@ -489,8 +512,19 @@ export default function LostFoundPage() {
                     </button>
                 </div>
 
-                {/* ====== 2-COLUMN MASONRY FEED ====== */}
-                {filteredPosts.length === 0 ? (
+                {/* ====== SKELETON LOADERS (Only on very first empty visit) ====== */}
+                {loading && posts.length === 0 ? (
+                    <div className="grid grid-cols-2 gap-3 pt-1 animate-pulse">
+                        {[1, 2, 3, 4].map((i) => (
+                            <div key={i} className="h-44 rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-3">
+                                <div className="w-full h-24 rounded-xl bg-white/5" />
+                                <div className="h-3 w-3/4 bg-white/10 rounded" />
+                                <div className="h-2 w-1/2 bg-white/5 rounded" />
+                            </div>
+                        ))}
+                    </div>
+                ) : filteredPosts.length === 0 ? (
+                    /* ====== EMPTY STATE ====== */
                     <div className="rounded-3xl p-8 border border-white/10 bg-[#0d1217] text-center space-y-3.5 my-4">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
                             <Search className="w-6 h-6" />
@@ -514,15 +548,13 @@ export default function LostFoundPage() {
                         </button>
                     </div>
                 ) : (
+                    /* ====== 2-COLUMN MASONRY FEED ====== */
                     <div className="grid grid-cols-2 gap-3 items-start pt-1">
-                        {/* ── LEFT COLUMN ── */}
                         <div className="space-y-3">
                             {filteredPosts
                                 .filter((_, idx) => idx % 2 === 0)
                                 .map((post) => renderCard(post))}
                         </div>
-
-                        {/* ── RIGHT COLUMN ── */}
                         <div className="space-y-3">
                             {filteredPosts
                                 .filter((_, idx) => idx % 2 !== 0)
@@ -575,7 +607,6 @@ export default function LostFoundPage() {
                     </p>
                 </div>
             )}
-
 
             {/* ====== NOTIFICATIONS DRAWER ====== */}
             <NotificationDrawer

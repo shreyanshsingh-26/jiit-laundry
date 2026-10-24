@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { FileText, Search, MessageSquare, User } from 'lucide-react';
 
 export type StudentNavTab = 'record' | 'lost-found' | 'community' | 'profile';
@@ -19,7 +19,6 @@ interface TabTheme {
     tileBg: string;
     glowShadow: string;
     indicatorBar: string;
-    ambientAura: string;
 }
 
 const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
@@ -27,12 +26,11 @@ const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
         name: 'Records',
         href: '/record',
         icon: FileText,
-        textColor: 'text-lime-500',
-        tileBorder: 'border-lime-500/40',
-        tileBg: 'from-lime-600/25 via-lime-600/10 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_12px_rgba(132,204,22,0.8)]',
-        indicatorBar: 'bg-gradient-to-r from-lime-500 to-emerald-600 shadow-[0_0_10px_#84cc16]',
-        ambientAura: 'bg-lime-600/20',
+        textColor: 'text-lime-400',
+        tileBorder: 'border-lime-500/35',
+        tileBg: 'from-lime-500/20 via-lime-500/10 to-transparent',
+        glowShadow: 'drop-shadow-[0_0_8px_rgba(163,230,53,0.6)]',
+        indicatorBar: 'bg-lime-400 shadow-[0_0_8px_#a3e635]',
     },
     'lost-found': {
         name: 'Lost/Found',
@@ -40,10 +38,9 @@ const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
         icon: Search,
         textColor: 'text-amber-400',
         tileBorder: 'border-amber-500/35',
-        tileBg: 'from-amber-500/20 via-amber-500/5 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]',
-        indicatorBar: 'bg-gradient-to-r from-amber-400 to-orange-400 shadow-[0_0_10px_#F59E0B]',
-        ambientAura: 'bg-amber-500/15',
+        tileBg: 'from-amber-500/20 via-amber-500/10 to-transparent',
+        glowShadow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]',
+        indicatorBar: 'bg-amber-400 shadow-[0_0_8px_#f59e0b]',
     },
     community: {
         name: 'Community',
@@ -51,10 +48,9 @@ const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
         icon: MessageSquare,
         textColor: 'text-rose-400',
         tileBorder: 'border-rose-500/35',
-        tileBg: 'from-rose-500/20 via-rose-500/5 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_10px_rgba(244,63,94,0.7)]',
-        indicatorBar: 'bg-gradient-to-r from-rose-400 to-red-500 shadow-[0_0_10px_#F43F5E]',
-        ambientAura: 'bg-rose-500/15',
+        tileBg: 'from-rose-500/20 via-rose-500/10 to-transparent',
+        glowShadow: 'drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]',
+        indicatorBar: 'bg-rose-400 shadow-[0_0_8px_#f43f5e]',
     },
     profile: {
         name: 'Profile',
@@ -62,69 +58,70 @@ const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
         icon: User,
         textColor: 'text-fuchsia-400',
         tileBorder: 'border-fuchsia-500/35',
-        tileBg: 'from-fuchsia-500/20 via-fuchsia-500/5 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_10px_rgba(232,121,249,0.7)]',
-        indicatorBar: 'bg-gradient-to-r from-fuchsia-400 to-pink-500 shadow-[0_0_10px_#E879F9]',
-        ambientAura: 'bg-fuchsia-500/15',
+        tileBg: 'from-fuchsia-500/20 via-fuchsia-500/10 to-transparent',
+        glowShadow: 'drop-shadow-[0_0_8px_rgba(232,121,249,0.6)]',
+        indicatorBar: 'bg-fuchsia-400 shadow-[0_0_8px_#e879f9]',
     },
 };
 
-const TAB_KEYS: StudentNavTab[] = ['record', 'lost-found', 'community', 'profile'];
-
 export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
-    const router = useRouter();
-    const currentTheme = TAB_THEMES[activeTab] || TAB_THEMES.record;
+    const tabs: StudentNavTab[] = ['record', 'lost-found', 'community', 'profile'];
 
     return (
-        <nav className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-[390px] select-none">
-            {/* Dynamic Ambient Aura */}
+        <nav
+            aria-label="Student primary navigation"
+            className="fixed bottom-4 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
+        >
             <div
-                className={`absolute inset-0 ${currentTheme.ambientAura} rounded-full blur-xl pointer-events-none transition-all duration-500`}
-            />
-
-            {/* Frosted Glass Capsule */}
-            <div className="relative rounded-full px-2 py-2 bg-[#080D11]/90 backdrop-blur-2xl border border-white/[0.12] shadow-[0_16px_40px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.15)] flex items-center justify-around">
-                {/* Razor Specular Rim */}
-                <div className="absolute inset-x-10 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
-
-                {TAB_KEYS.map((key) => {
-                    const theme = TAB_THEMES[key];
+                className="w-full max-w-[345px] py-1.5 px-2.5 rounded-3xl border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.85),0_0_20px_rgba(255,255,255,0.03)] flex items-center justify-between gap-1 pointer-events-auto"
+                style={{
+                    background: 'rgba(7, 11, 14, 0.88)',
+                    backdropFilter: 'blur(24px)',
+                }}
+            >
+                {tabs.map((tab) => {
+                    const theme = TAB_THEMES[tab];
                     const Icon = theme.icon;
-                    const isActive = key === activeTab;
+                    const isActive = activeTab === tab;
 
                     return (
-                        <button
-                            key={key}
-                            onClick={() => router.push(theme.href)}
-                            className={`relative flex flex-col items-center justify-center py-2 px-3.5 sm:px-4 rounded-2xl transition-all duration-300 cursor-pointer active:scale-90 ${isActive ? theme.textColor : 'text-white/40 hover:text-white/80'
-                                }`}
+                        <Link
+                            key={tab}
+                            href={theme.href}
+                            prefetch={true}
+                            className={`relative flex flex-1 flex-col items-center justify-center py-2 px-2 rounded-2xl transition-all duration-200 cursor-pointer active:scale-95 ${
+                                isActive ? theme.textColor : 'text-white/40 hover:text-white/70'
+                            }`}
                         >
-                            {/* Color-specific Frosted Active Tile */}
+                            {/* Option A: Sleek Squircle Frosted Tile */}
                             {isActive && (
                                 <div
-                                    className={`absolute inset-0 bg-gradient-to-b ${theme.tileBg} rounded-2xl border ${theme.tileBorder} shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] pointer-events-none transition-all duration-300`}
+                                    className={`absolute inset-0 bg-gradient-to-b ${theme.tileBg} ${theme.tileBorder} border rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none transition-all duration-200`}
                                 />
                             )}
 
                             <Icon
-                                className={`w-5 h-5 relative z-10 transition-transform duration-300 ${isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/45'
-                                    }`}
-                                strokeWidth={isActive ? 2.2 : 1.8}
+                                className={`w-4 h-4 relative z-10 transition-transform duration-200 ${
+                                    isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/40'
+                                }`}
+                                strokeWidth={isActive ? 2.3 : 1.8}
                             />
+
                             <span
-                                className={`text-[10px] mt-1 relative z-10 font-semibold tracking-wide transition-colors ${isActive ? `${theme.textColor} font-bold` : 'text-white/45'
-                                    }`}
+                                className={`text-[9.5px] mt-0.5 relative z-10 tracking-tight transition-colors ${
+                                    isActive ? `${theme.textColor} font-bold` : 'text-white/40 font-medium'
+                                }`}
                             >
                                 {theme.name}
                             </span>
 
-                            {/* Color-specific Luminous Indicator Bar */}
+                            {/* Crisp Luminous Indicator Bar */}
                             {isActive && (
                                 <div
-                                    className={`absolute -bottom-1 w-4 h-[2.5px] rounded-full ${theme.indicatorBar} transition-all duration-300`}
+                                    className={`absolute -bottom-0.5 w-4 h-[2px] rounded-full ${theme.indicatorBar} transition-all duration-200`}
                                 />
                             )}
-                        </button>
+                        </Link>
                     );
                 })}
             </div>

@@ -8,7 +8,7 @@ import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import {
     Bell,
-    User,
+    Settings,
     PlusCircle,
     FileText,
     Clock,
@@ -118,13 +118,67 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<
 export default function RecordPage() {
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
-    const [loading, setLoading] = useState(true);
+
+    // Stale-While-Revalidate Instant State Initialization
     const [userId, setUserId] = useState<string | null>(null);
-    const [studentName, setStudentName] = useState<string>('Student');
-    const [assignment, setAssignment] = useState<LaundryAssignment | null>(null);
-    const [slips, setSlips] = useState<LaundrySlip[]>([]);
-    const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-    const [counterOverride, setCounterOverride] = useState<CounterOverride | null>(null);
+
+    const [studentName, setStudentName] = useState<string>(() => {
+        if (typeof window !== 'undefined') {
+            return sessionStorage.getItem('jiit_record_name_cache') || 'Student';
+        }
+        return 'Student';
+    });
+
+    const [assignment, setAssignment] = useState<LaundryAssignment | null>(() => {
+        if (typeof window !== 'undefined') {
+            const cached = sessionStorage.getItem('jiit_record_assign_cache');
+            if (cached) {
+                try { return JSON.parse(cached); } catch { /* ignore */ }
+            }
+        }
+        return null;
+    });
+
+    const [slips, setSlips] = useState<LaundrySlip[]>(() => {
+        if (typeof window !== 'undefined') {
+            const cached = sessionStorage.getItem('jiit_record_slips_cache');
+            if (cached) {
+                try { return JSON.parse(cached); } catch { /* ignore */ }
+            }
+        }
+        return [];
+    });
+
+    const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
+        if (typeof window !== 'undefined') {
+            const cached = sessionStorage.getItem('jiit_record_ann_cache');
+            if (cached) {
+                try { return JSON.parse(cached); } catch { /* ignore */ }
+            }
+        }
+        return [];
+    });
+
+    const [counterOverride, setCounterOverride] = useState<CounterOverride | null>(() => {
+        if (typeof window !== 'undefined') {
+            const cached = sessionStorage.getItem('jiit_record_override_cache');
+            if (cached) {
+                try { return JSON.parse(cached); } catch { /* ignore */ }
+            }
+        }
+        return null;
+    });
+
+    // If cache already exists, don't show initial loading skeleton
+    const [loading, setLoading] = useState<boolean>(() => {
+        if (typeof window !== 'undefined') {
+            const hasAssign = Boolean(sessionStorage.getItem('jiit_record_assign_cache'));
+            const hasSlips = Boolean(sessionStorage.getItem('jiit_record_slips_cache'));
+            return !(hasAssign || hasSlips);
+        }
+        return true;
+    });
+
     const [now, setNow] = useState(new Date());
     const carouselRef = useRef<HTMLDivElement>(null);
     const [zoomImage, setZoomImage] = useState<string | null>(null);
@@ -219,6 +273,9 @@ export default function RecordPage() {
                     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
                 });
                 setAnnouncements(sorted);
+                try {
+                    sessionStorage.setItem('jiit_record_ann_cache', JSON.stringify(sorted));
+                } catch { /* ignore */ }
             }
         }
 
@@ -245,12 +302,18 @@ export default function RecordPage() {
                 const { data: profData } = await supabase
                     .from('profiles').select('*').eq('id', user.id).maybeSingle();
                 if (!profData) { router.replace('/onboarding'); return; }
-                if (profData.full_name) setStudentName(profData.full_name);
+                if (profData.full_name) {
+                    setStudentName(profData.full_name);
+                    try { sessionStorage.setItem('jiit_record_name_cache', profData.full_name); } catch { /* ignore */ }
+                }
 
                 const { data: assignData } = await supabase
                     .from('laundry_assignments').select('*')
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
-                if (assignData) setAssignment(assignData);
+                if (assignData) {
+                    setAssignment(assignData);
+                    try { sessionStorage.setItem('jiit_record_assign_cache', JSON.stringify(assignData)); } catch { /* ignore */ }
+                }
 
                 // 14-Day Rolling Auto-Purge
                 const nowIso = new Date().toISOString();
@@ -286,7 +349,10 @@ export default function RecordPage() {
                     .order('laundry_date', { ascending: false })
                     .order('created_at', { ascending: false });
 
-                if (slipsData) setSlips(slipsData);
+                if (slipsData) {
+                    setSlips(slipsData);
+                    try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(slipsData)); } catch { /* ignore */ }
+                }
 
                 await fetchAnnouncementsList();
 
@@ -298,6 +364,7 @@ export default function RecordPage() {
                     .maybeSingle();
                 if (overrideData) {
                     setCounterOverride(overrideData as CounterOverride);
+                    try { sessionStorage.setItem('jiit_record_override_cache', JSON.stringify(overrideData)); } catch { /* ignore */ }
                 }
             } catch (err) {
                 console.error('Error loading record data:', err);
@@ -317,6 +384,7 @@ export default function RecordPage() {
                 (payload) => {
                     if (payload.new) {
                         setCounterOverride(payload.new as CounterOverride);
+                        try { sessionStorage.setItem('jiit_record_override_cache', JSON.stringify(payload.new)); } catch { /* ignore */ }
                     }
                 }
             )
@@ -496,7 +564,13 @@ export default function RecordPage() {
                 { laundry_number: assignment?.laundry_number }
             );
 
-            setAssignment((prev) => (prev ? { ...prev, card_image_url: urlData.publicUrl } : null));
+            setAssignment((prev) => {
+                const updated = prev ? { ...prev, card_image_url: urlData.publicUrl } : null;
+                if (updated) {
+                    try { sessionStorage.setItem('jiit_record_assign_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                }
+                return updated;
+            });
         } catch (err: unknown) {
             console.error('Card upload failed:', err);
             const msg = err instanceof Error ? err.message : 'Could not upload laundry card photo.';
@@ -542,13 +616,23 @@ export default function RecordPage() {
                     await supabase.from('laundry_slips')
                         .update({ file_path: fileName, file_url: publicUrl, created_at: new Date().toISOString() })
                         .eq('id', existingToday.id);
-                    setSlips((prev) => prev.map((s) => s.id === existingToday.id ? { ...s, file_path: fileName, file_url: publicUrl } : s));
+                    setSlips((prev) => {
+                        const updated = prev.map((s) => s.id === existingToday.id ? { ...s, file_path: fileName, file_url: publicUrl } : s);
+                        try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                        return updated;
+                    });
                 }
             } else {
                 const { data: newSlip } = await supabase.from('laundry_slips')
                     .insert({ user_id: userId, laundry_date: todayStr, slip_label: label, file_path: fileName, file_url: publicUrl, expires_at: expDate.toISOString() })
                     .select().single();
-                if (newSlip) setSlips((prev) => [newSlip, ...prev]);
+                if (newSlip) {
+                    setSlips((prev) => {
+                        const updated = [newSlip, ...prev];
+                        try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                        return updated;
+                    });
+                }
             }
 
             // Log upload activity to audit trail
@@ -584,7 +668,11 @@ export default function RecordPage() {
                 { laundry_date: slipToDelete.laundry_date, slip_id: slipToDelete.id }
             );
 
-            setSlips((prev) => prev.filter((s) => s.id !== slipToDelete.id));
+            setSlips((prev) => {
+                const updated = prev.filter((s) => s.id !== slipToDelete.id);
+                try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                return updated;
+            });
             setSlipToDelete(null);
         } catch (err) {
             console.error('Delete slip failed:', err);
@@ -609,20 +697,12 @@ export default function RecordPage() {
 
     const handleShare = async (title: string, text: string, url: string) => {
         if (typeof navigator !== 'undefined' && navigator.share) {
-            try { await navigator.share({ title, text, url }); } catch { }
+            try { await navigator.share({ title, text, url }); } catch { /* dismissed */ }
         } else if (typeof window !== 'undefined') {
-            window.open(`https://wa.me/?text=${encodeURIComponent(`${text}: ${url}`)}`, '_blank');
+            const formatted = `🧺 *JIIT Laundry Record*\n\n${text}\n\n🔗 ${url}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(formatted)}`, '_blank');
         }
     };
-
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 text-[#2DD4BF] animate-spin" />
-                <p className="text-xs text-[#94A3B8] font-mono">Syncing laundry status...</p>
-            </div>
-        );
-    }
 
     return (
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between pb-28 p-4 sm:p-6 relative overflow-x-hidden">
@@ -676,429 +756,444 @@ export default function RecordPage() {
                             </span>
                         )}
                     </button>
-                    <button onClick={() => router.push('/profile')} className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer">
-                        <User className="w-4 h-4 text-white/80" />
+                    <button 
+                        onClick={() => router.push('/profile')} 
+                        className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer hover:border-[#2DD4BF]/40"
+                        title="Settings & Profile"
+                    >
+                        <Settings className="w-4 h-4 text-white/80" />
                     </button>
                 </div>
             </header>
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
-                {/* ====== 1. LIVE STATUS HERO CARD ====== */}
-                <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
-                    ${isCounterOverridden
-                        ? 'border-rose-500/40 shadow-[0_0_35px_rgba(244,63,94,0.25)] bg-rose-950/20'
-                        : isAfterClose
-                            ? 'border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.22)]'
-                            : isBeforeOpen
-                                ? 'border-cyan-400/30 shadow-[0_0_30px_rgba(34,211,238,0.22)]'
-                                : isCounterOpen
-                                    ? isClosingSoon
-                                        ? 'border-red-500/35 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
-                                        : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
-                                    : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
-                    }`}>
-                    {/* 4-SIDE NEON GLOW LINES */}
-                    <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
-                    <div className={`absolute top-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-                    <div className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
-                    <div className={`absolute bottom-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-                    <div className={`absolute top-0 bottom-0 left-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
-                    <div className={`absolute top-0 bottom-0 left-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-                    <div className={`absolute top-0 bottom-0 right-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
-                    <div className={`absolute top-0 bottom-0 right-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
-
-                    {/* Live Status Header */}
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
-                        <span className="uppercase tracking-widest font-bold flex items-center gap-1.5" style={{ color: statusTextColor }}>
-                            <span className="relative flex h-2 w-2">
-                                {isCounterOverridden && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />}
-                                {isCounterOpen && <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isClosingSoon ? 'bg-red-400' : 'bg-fuchsia-400'}`} />}
-                                {isBeforeOpen && <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-60" />}
-                                <span className={`relative inline-flex rounded-full h-2 w-2 ${statusDotClass}`} />
-                            </span>
-                            {isCounterOverridden ? 'SPECIAL NOTICE' : 'LIVE STATUS'}
-                        </span>
-                        <span suppressHydrationWarning className="text-white/70 font-bold flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                            {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                {/* Cold Start Skeleton Pulse Loader */}
+                {loading && !assignment && slips.length === 0 ? (
+                    <div className="space-y-4 animate-pulse">
+                        <div className="h-44 rounded-3xl bg-white/[0.04] border border-white/10" />
+                        <div className="h-28 rounded-3xl bg-white/[0.03] border border-white/10" />
+                        <div className="h-40 rounded-3xl bg-white/[0.03] border border-white/10" />
                     </div>
+                ) : (
+                    <>
+                        {/* ====== 1. LIVE STATUS HERO CARD ====== */}
+                        <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
+                            ${isCounterOverridden
+                                ? 'border-rose-500/40 shadow-[0_0_35px_rgba(244,63,94,0.25)] bg-rose-950/20'
+                                : isAfterClose
+                                    ? 'border-red-500/30 shadow-[0_0_30px_rgba(239,68,68,0.22)]'
+                                    : isBeforeOpen
+                                        ? 'border-cyan-400/30 shadow-[0_0_30px_rgba(34,211,238,0.22)]'
+                                        : isCounterOpen
+                                            ? isClosingSoon
+                                                ? 'border-red-500/35 shadow-[0_0_30px_rgba(239,68,68,0.25)]'
+                                                : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
+                                            : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
+                            }`}>
+                            {/* 4-SIDE NEON GLOW LINES */}
+                            <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute top-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
+                            <div className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute bottom-0 left-0 right-0 h-[4px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
+                            <div className={`absolute top-0 bottom-0 left-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute top-0 bottom-0 left-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
+                            <div className={`absolute top-0 bottom-0 right-0 w-[1.5px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute top-0 bottom-0 right-0 w-[4px] bg-gradient-to-b from-transparent ${glowViaColor} to-transparent blur-[2.5px] opacity-80 pointer-events-none z-10`} />
 
-                    {/* Scenario Body */}
-                    <div className="pt-3 pb-1 space-y-2 relative z-10">
-                        {isCounterOverridden ? (
-                            (() => {
-                                const expiresDate = counterOverride?.expires_at ? new Date(counterOverride.expires_at) : null;
-                                const isTemporaryPause = expiresDate && (expiresDate.getHours() !== 23);
+                            {/* Live Status Header */}
+                            <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
+                                <span className="uppercase tracking-widest font-bold flex items-center gap-1.5" style={{ color: statusTextColor }}>
+                                    <span className="relative flex h-2 w-2">
+                                        {isCounterOverridden && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />}
+                                        {isCounterOpen && <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isClosingSoon ? 'bg-red-400' : 'bg-fuchsia-400'}`} />}
+                                        {isBeforeOpen && <span className="animate-pulse absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-60" />}
+                                        <span className={`relative inline-flex rounded-full h-2 w-2 ${statusDotClass}`} />
+                                    </span>
+                                    {isCounterOverridden ? 'SPECIAL NOTICE' : 'LIVE STATUS'}
+                                </span>
+                                <span suppressHydrationWarning className="text-white/70 font-bold flex items-center gap-1">
+                                    <Clock className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                                    {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                            </div>
 
-                                const remainingMs = expiresDate ? expiresDate.getTime() - now.getTime() : 0;
-                                const remainingMins = Math.max(1, Math.round(remainingMs / 60000));
-                                const reopenTimeStr = expiresDate ? expiresDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                            {/* Scenario Body */}
+                            <div className="pt-3 pb-1 space-y-2 relative z-10">
+                                {isCounterOverridden ? (
+                                    (() => {
+                                        const expiresDate = counterOverride?.expires_at ? new Date(counterOverride.expires_at) : null;
+                                        const isTemporaryPause = expiresDate && (expiresDate.getHours() !== 23);
 
-                                return (
+                                        const remainingMs = expiresDate ? expiresDate.getTime() - now.getTime() : 0;
+                                        const remainingMins = Math.max(1, Math.round(remainingMs / 60000));
+                                        const reopenTimeStr = expiresDate ? expiresDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+                                        return (
+                                            <>
+                                                <div className="flex items-center justify-between">
+                                                    <h2 className="text-xl font-black text-rose-300 flex items-center gap-2">
+                                                        <span className="text-rose-500 animate-pulse">●</span>
+                                                        {isTemporaryPause ? 'Counter Temporarily Paused' : 'Counter Closed for Today'}
+                                                    </h2>
+                                                    {isTemporaryPause && (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold animate-pulse">
+                                                            PAUSED ~{remainingMins}m
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <p className="text-xs text-rose-200/90 leading-relaxed font-medium">
+                                                    {isTemporaryPause
+                                                        ? `The counter is temporarily paused and is expected to reopen around ${reopenTimeStr}.`
+                                                        : 'No further drop-offs or collections today. Normal counter operations resume tomorrow.'}
+                                                </p>
+
+                                                <div className="mt-2 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 space-y-1.5 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+                                                    <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300">
+                                                        <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                                                        <span>Reason: {overrideReason}</span>
+                                                    </div>
+                                                    <div className="text-[11px] text-zinc-300 leading-normal space-y-1">
+                                                        {isTemporaryPause ? (
+                                                            <p>Please hold onto your clothes. Operations will resume shortly at approximately <strong className="text-white">{reopenTimeStr}</strong>.</p>
+                                                        ) : (
+                                                            <>
+                                                                <p>
+                                                                    • <strong>Washed Clothes Collection:</strong> Students scheduled for today can collect their washed clothes lot tomorrow during counter hours (4:00 PM – 6:30 PM).
+                                                                </p>
+                                                                <p>
+                                                                    • <strong>Normal Operations:</strong> Regular cycle drop-offs will resume tomorrow as per the scheduled day cycle.
+                                                                </p>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </>
+                                        );
+                                    })()
+                                ) : isCounterOpen ? (
                                     <>
-                                        <div className="flex items-center justify-between">
-                                            <h2 className="text-xl font-black text-rose-300 flex items-center gap-2">
-                                                <span className="text-rose-500 animate-pulse">●</span>
-                                                {isTemporaryPause ? 'Counter Temporarily Paused' : 'Counter Closed for Today'}
-                                            </h2>
-                                            {isTemporaryPause && (
-                                                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold animate-pulse">
-                                                    PAUSED ~{remainingMins}m
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <p className="text-xs text-rose-200/90 leading-relaxed font-medium">
-                                            {isTemporaryPause
-                                                ? `The counter is temporarily paused and is expected to reopen around ${reopenTimeStr}.`
-                                                : 'No further drop-offs or collections today. Normal counter operations resume tomorrow.'}
+                                        <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
+                                            <span className={isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-400'}>●</span> Counter Open Now
+                                        </h2>
+                                        <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                            Drop off your clothes before <strong className="text-white">6:30 PM</strong> today.
                                         </p>
-
-                                        <div className="mt-2 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 space-y-1.5 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
-                                            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300">
-                                                <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                                                <span>Reason: {overrideReason}</span>
+                                        <div className="pt-1">
+                                            <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
+                                                <div
+                                                    className={`h-full rounded-full transition-all duration-500 ${isClosingSoon
+                                                        ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 shadow-[0_0_15px_rgba(239,68,68,0.7)]'
+                                                        : 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 shadow-[0_0_15px_rgba(217,70,239,0.5)]'
+                                                        }`}
+                                                    style={{ width: `${counterProgress}%` }}
+                                                />
                                             </div>
-                                            <div className="text-[11px] text-zinc-300 leading-normal space-y-1">
-                                                {isTemporaryPause ? (
-                                                    <p>Please hold onto your clothes. Operations will resume shortly at approximately <strong className="text-white">{reopenTimeStr}</strong>.</p>
-                                                ) : (
-                                                    <>
-                                                        <p>
-                                                            • <strong>Washed Clothes Collection:</strong> Students scheduled for today can collect their washed clothes lot tomorrow during counter hours (4:00 PM – 6:30 PM).
-                                                        </p>
-                                                        <p>
-                                                            • <strong>Normal Operations:</strong> Regular cycle drop-offs will resume tomorrow as per the scheduled day cycle.
-                                                        </p>
-                                                    </>
-                                                )}
+                                            <div className="flex justify-between items-center text-[10px] font-mono pt-1 text-[#94A3B8]">
+                                                <span>Opened 4:00 PM</span>
+                                                <span className={`font-bold ${isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-300'}`}>
+                                                    {closingCountdownText}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {isClosingSoon && (
+                                            <div className="mt-1 px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-between text-xs animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.25)]">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-amber-300 text-sm">⚡</span>
+                                                    <span className="font-extrabold text-red-200 uppercase tracking-wide text-[11px]">Hurry Up!!</span>
+                                                </div>
+                                                <span className="text-[11px] text-red-200 font-mono">
+                                                    Laundry closes in <strong className="text-white font-bold underline">{rawRemaining} mins</strong>
+                                                </span>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : isBeforeOpen ? (
+                                    <>
+                                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                                            <span className="text-cyan-400">●</span> Opens Today at 4:00 PM
+                                        </h2>
+                                        <p className="text-xs text-[#94A3B8]">
+                                            Counter opens 4:00 PM – 6:30 PM. Drop off your laundry today!
+                                        </p>
+                                        <div className="mt-1 px-3.5 py-2 rounded-2xl bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-between shadow-[0_0_15px_rgba(34,211,238,0.18)]">
+                                            <span className="text-[11px] font-mono text-cyan-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                                                <span>⏱</span> Laundry opens in :
+                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
+                                                    <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
+                                                        {openingHrs.toString().padStart(2, '0')}
+                                                    </span>
+                                                    <span className="text-[9px] text-cyan-300 font-mono ml-0.5">h</span>
+                                                </div>
+                                                <span className="text-sm font-black text-cyan-400/80 animate-pulse">:</span>
+                                                <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
+                                                    <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
+                                                        {openingMinsVal.toString().padStart(2, '0')}
+                                                    </span>
+                                                    <span className="text-[9px] text-cyan-300 font-mono ml-0.5">m</span>
+                                                </div>
                                             </div>
                                         </div>
                                     </>
-                                );
-                            })()
-                        ) : isCounterOpen ? (
-                            <>
-                                <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-                                    <span className={isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-400'}>●</span> Counter Open Now
-                                </h2>
-                                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                                    Drop off your clothes before <strong className="text-white">6:30 PM</strong> today.
-                                </p>
-                                <div className="pt-1">
-                                    <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5 border border-white/5">
-                                        <div
-                                            className={`h-full rounded-full transition-all duration-500 ${isClosingSoon
-                                                ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 shadow-[0_0_15px_rgba(239,68,68,0.7)]'
-                                                : 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-400 shadow-[0_0_15px_rgba(217,70,239,0.5)]'
-                                                }`}
-                                            style={{ width: `${counterProgress}%` }}
-                                        />
-                                    </div>
-                                    <div className="flex justify-between items-center text-[10px] font-mono pt-1 text-[#94A3B8]">
-                                        <span>Opened 4:00 PM</span>
-                                        <span className={`font-bold ${isClosingSoon ? 'text-red-400 animate-pulse' : 'text-fuchsia-300'}`}>
-                                            {closingCountdownText}
-                                        </span>
-                                    </div>
-                                </div>
-                                {isClosingSoon && (
-                                    <div className="mt-1 px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-between text-xs animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.25)]">
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="text-amber-300 text-sm">⚡</span>
-                                            <span className="font-extrabold text-red-200 uppercase tracking-wide text-[11px]">Hurry Up!!</span>
+                                ) : isAfterClose ? (
+                                    <>
+                                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                                            <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
+                                        </h2>
+                                        <p className="text-xs text-[#94A3B8]">
+                                            Slot concluded at 6:30 PM. Next drop-off:{' '}
+                                            <strong className="text-white">{nextCycleDayName}</strong>.
+                                        </p>
+                                        <div className="mt-1 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/35 text-center shadow-[0_0_12px_rgba(239,68,68,0.18)]">
+                                            <p className="text-[11px] text-red-200 font-mono">
+                                                Counter opens again <strong className="text-white">{nextCycleDayName}</strong> at 4:00 PM.
+                                            </p>
                                         </div>
-                                        <span className="text-[11px] text-red-200 font-mono">
-                                            Laundry closes in <strong className="text-white font-bold underline">{rawRemaining} mins</strong>
-                                        </span>
-                                    </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                                            <span className="text-sky-400">●</span> Next Drop-off: {nextCycleDayName}
+                                        </h2>
+                                        <p className="text-xs text-[#94A3B8]">Today is not your scheduled cycle. Prepare clothes for your next turn!</p>
+                                    </>
                                 )}
-                            </>
-                        ) : isBeforeOpen ? (
-                            <>
-                                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <span className="text-cyan-400">●</span> Opens Today at 4:00 PM
-                                </h2>
-                                <p className="text-xs text-[#94A3B8]">
-                                    Counter opens 4:00 PM – 6:30 PM. Drop off your laundry today!
-                                </p>
-                                <div className="mt-1 px-3.5 py-2 rounded-2xl bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-between shadow-[0_0_15px_rgba(34,211,238,0.18)]">
-                                    <span className="text-[11px] font-mono text-cyan-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                                        <span>⏱</span> Laundry opens in :
-                                    </span>
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
-                                            <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
-                                                {openingHrs.toString().padStart(2, '0')}
-                                            </span>
-                                            <span className="text-[9px] text-cyan-300 font-mono ml-0.5">h</span>
-                                        </div>
-                                        <span className="text-sm font-black text-cyan-400/80 animate-pulse">:</span>
-                                        <div className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 shadow-inner">
-                                            <span className="text-base font-black text-white font-mono tabular-nums drop-shadow-[0_0_6px_rgba(34,211,238,0.7)]">
-                                                {openingMinsVal.toString().padStart(2, '0')}
-                                            </span>
-                                            <span className="text-[9px] text-cyan-300 font-mono ml-0.5">m</span>
-                                        </div>
-                                    </div>
+                            </div>
+
+                            <div className="pt-2.5 mt-2 border-t border-white/5 flex items-center justify-between text-xs relative z-10">
+                                <span className="px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
+                                    {cycleInfo.label} Cycle
+                                </span>
+                                <span className="text-[11px] font-mono text-[#94A3B8]">
+                                    {isCounterOverridden ? (
+                                        <span className="text-rose-400 font-bold">Suspended Today</span>
+                                    ) : (
+                                        'Counter: 4:00 – 6:30 PM'
+                                    )}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* ====== 2. FLASH NOTICEBOARD ====== */}
+                        <div className="space-y-2.5">
+                            <div className="flex items-center justify-between px-1">
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wide uppercase">
+                                    <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
+                                    <span>Flash Noticeboard</span>
                                 </div>
-                            </>
-                        ) : isAfterClose ? (
-                            <>
-                                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
-                                </h2>
-                                <p className="text-xs text-[#94A3B8]">
-                                    Slot concluded at 6:30 PM. Next drop-off:{' '}
-                                    <strong className="text-white">{nextCycleDayName}</strong>.
-                                </p>
-                                <div className="mt-1 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/35 text-center shadow-[0_0_12px_rgba(239,68,68,0.18)]">
-                                    <p className="text-[11px] text-red-200 font-mono">
-                                        Counter opens again <strong className="text-white">{nextCycleDayName}</strong> at 4:00 PM.
+                                <div className="flex items-center gap-1.5">
+                                    <button onClick={() => router.push('/record/my-announcements')} className="px-2 py-1 rounded-lg glass-panel border border-white/10 text-[10px] font-semibold text-white/70 hover:text-white transition cursor-pointer">
+                                        My Notices
+                                    </button>
+                                    {isTodayCycleDay ? (
+                                        <button onClick={() => router.push('/record/create-announcement')} className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer">
+                                            <PlusCircle className="w-3 h-3" /><span> Post</span>
+                                        </button>
+                                    ) : (
+                                        <div className="px-2 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-white/30 text-[10px] font-medium flex items-center gap-1 cursor-not-allowed">
+                                            <PlusCircle className="w-3 h-3" /><span> Post</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {announcements.length === 0 ? (
+                                <div className="p-4 rounded-2xl glass-panel border border-white/10 text-center space-y-1">
+                                    <p className="text-xs font-semibold text-white/80">No active flash notices right now</p>
+                                    <p className="text-[11px] text-[#94A3B8]">Counter operations are running normally.</p>
+                                </div>
+                            ) : (
+                                <div
+                                    ref={carouselRef}
+                                    className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1"
+                                >
+                                    {announcements.map((ann) => {
+                                        const isVerifiedByMe = ann.upvoters?.includes(userId || '');
+                                        return (
+                                            <div key={ann.id} className="min-w-[85%] snap-start glass-panel rounded-2xl p-4 border border-white/15 space-y-2.5 shadow-lg relative overflow-hidden">
+                                                <div className={`absolute top-0 left-0 bottom-0 w-1 ${ann.is_urgent ? 'bg-red-500' : 'bg-amber-400'}`} />
+                                                <div className="flex items-center justify-between text-[10px] pl-1">
+                                                    <span className={`font-bold px-2 py-0.5 rounded-full ${ann.is_urgent ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
+                                                        {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
+                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            onClick={() => router.push(`/report?type=notice&notice_id=${ann.id}&notice_title=${encodeURIComponent(ann.title)}`)}
+                                                            className="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/50 text-rose-300 hover:text-rose-100 hover:bg-rose-500/25 hover:border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.3)] transition-all duration-300 flex items-center gap-1 text-[10px] font-bold active:scale-95 cursor-pointer"
+                                                            title="Report fake or incorrect notice"
+                                                        >
+                                                            <Flag className="w-3 h-3 text-rose-400 fill-rose-500/30" />
+                                                            <span>Report</span>
+                                                        </button>
+                                                        <span className="text-[#94A3B8] font-mono">⏰ Exp 11:59 PM</span>
+                                                    </div>
+                                                </div>
+                                                <div className="pl-1 space-y-1">
+                                                    <h4 className="text-sm font-bold text-white leading-tight">{ann.title}</h4>
+                                                    {ann.message && <p className="text-xs text-[#94A3B8] leading-relaxed line-clamp-2">{ann.message}</p>}
+                                                </div>
+                                                <div className="flex items-center justify-between pt-1 pl-1 border-t border-white/10 text-xs">
+                                                    <span className="text-[11px] text-[#94A3B8] truncate max-w-[140px]">👤 {ann.author_name}</span>
+                                                    {ann.created_by === userId ? (
+                                                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.03] border border-white/10 text-white/30 cursor-not-allowed select-none">
+                                                            <ThumbsUp className="w-3 h-3" />
+                                                            <span>{ann.upvotes_count}</span>
+                                                            <span className="text-[10px]">Your Post</span>
+                                                        </div>
+                                                    ) : (
+                                                        <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
+                                                            <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
+                                                            <span>{ann.upvotes_count}</span>
+                                                            <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD ====== */}
+                        <div className="rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
+                            <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF]/60 to-transparent pointer-events-none" />
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-[#2DD4BF]">
+                                        <CreditCard className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="text-xs font-bold text-white uppercase tracking-wider">Hostel Laundry Card</h3>
+                                </div>
+                                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
+                                    <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
+                                </div>
+                            </div>
+
+                            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
+                                <div className="space-y-0.5">
+                                    <span className="text-[10px] text-[#94A3B8] font-mono tracking-widest uppercase">Laundry Number</span>
+                                    <p className="text-lg font-extrabold text-white tracking-widest font-mono drop-shadow-[0_0_8px_rgba(45,212,191,0.3)] flex items-center gap-1.5">
+                                        <span className="text-[#2DD4BF]">#</span>{assignment?.laundry_number ?? '----'}
                                     </p>
                                 </div>
-                            </>
-                        ) : (
-                            <>
-                                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <span className="text-sky-400">●</span> Next Drop-off: {nextCycleDayName}
-                                </h2>
-                                <p className="text-xs text-[#94A3B8]">Today is not your scheduled cycle. Prepare clothes for your next turn!</p>
-                            </>
-                        )}
-                    </div>
+                                <div className="text-right space-y-0.5">
+                                    <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Assigned Cycle</span>
+                                    <p className="text-xs font-bold text-[#2DD4BF] font-mono">{cycleInfo.label}</p>
+                                </div>
+                            </div>
 
-                    <div className="pt-2.5 mt-2 border-t border-white/5 flex items-center justify-between text-xs relative z-10">
-                        <span className="px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
-                            {cycleInfo.label} Cycle
-                        </span>
-                        <span className="text-[11px] font-mono text-[#94A3B8]">
-                            {isCounterOverridden ? (
-                                <span className="text-rose-400 font-bold">Suspended Today</span>
+                            {assignment?.card_image_url ? (
+                                <div className="space-y-2.5">
+                                    <div onClick={() => { setZoomImage(assignment.card_image_url!); }} className="relative w-full h-40 rounded-2xl overflow-hidden bg-black/60 border border-teal-500/30 group cursor-pointer shadow-lg">
+                                        <img src={assignment.card_image_url} alt="Physical Laundry Card" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[2px]">
+                                            <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to inspect card</span>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <button onClick={() => cardInputRef.current?.click()} disabled={uploadingCard} className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                            <Camera className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Replace</span>
+                                        </button>
+                                        <button onClick={() => handleDownload(assignment.card_image_url!, `JIIT_LaundryCard_${assignment.laundry_number}.jpg`)} className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                            <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save</span>
+                                        </button>
+                                        <button onClick={() => handleShare('Hostel Laundry Card', `My JIIT Hostel Laundry Card #${assignment.laundry_number} (${cycleInfo.label})`, assignment.card_image_url!)} className="py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                            <Share2 className="w-3.5 h-3.5" /><span>Share</span>
+                                        </button>
+                                    </div>
+                                </div>
                             ) : (
-                                'Counter: 4:00 – 6:30 PM'
-                            )}
-                        </span>
-                    </div>
-                </div>
-
-                {/* ====== 2. FLASH NOTICEBOARD ====== */}
-                <div className="space-y-2.5">
-                    <div className="flex items-center justify-between px-1">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wide uppercase">
-                            <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
-                            <span>Flash Noticeboard</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                            <button onClick={() => router.push('/record/my-announcements')} className="px-2 py-1 rounded-lg glass-panel border border-white/10 text-[10px] font-semibold text-white/70 hover:text-white transition cursor-pointer">
-                                My Notices
-                            </button>
-                            {isTodayCycleDay ? (
-                                <button onClick={() => router.push('/record/create-announcement')} className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer">
-                                    <PlusCircle className="w-3 h-3" /><span> Post</span>
-                                </button>
-                            ) : (
-                                <div className="px-2 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-white/30 text-[10px] font-medium flex items-center gap-1 cursor-not-allowed">
-                                    <PlusCircle className="w-3 h-3" /><span> Post</span>
+                                <div className="p-4 rounded-2xl bg-white/[0.02] border border-dashed border-teal-500/35 text-center space-y-2.5">
+                                    <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mx-auto text-[#2DD4BF]">
+                                        <Camera className="w-5 h-5" />
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-bold text-white">Save Digital Copy of Card</p>
+                                        <p className="text-[10px] text-[#94A3B8]">Snap a photo of your card once. Show it at the counter if card is misplaced.</p>
+                                    </div>
+                                    <button onClick={() => cardInputRef.current?.click()} disabled={uploadingCard} className="px-4 py-2.5 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-teal-500/30 active:scale-95 transition cursor-pointer shadow-sm">
+                                        {uploadingCard ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                                        <span>+ Upload Card Photo</span>
+                                    </button>
                                 </div>
                             )}
                         </div>
-                    </div>
 
-                    {announcements.length === 0 ? (
-                        <div className="p-4 rounded-2xl glass-panel border border-white/10 text-center space-y-1">
-                            <p className="text-xs font-semibold text-white/80">No active flash notices right now</p>
-                            <p className="text-[11px] text-[#94A3B8]">Counter operations are running normally.</p>
-                        </div>
-                    ) : (
-                        <div
-                            ref={carouselRef}
-                            className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1"
-                        >
-                            {announcements.map((ann) => {
-                                const isVerifiedByMe = ann.upvoters?.includes(userId || '');
-                                return (
-                                    <div key={ann.id} className="min-w-[85%] snap-start glass-panel rounded-2xl p-4 border border-white/15 space-y-2.5 shadow-lg relative overflow-hidden">
-                                        <div className={`absolute top-0 left-0 bottom-0 w-1 ${ann.is_urgent ? 'bg-red-500' : 'bg-amber-400'}`} />
-                                        <div className="flex items-center justify-between text-[10px] pl-1">
-                                            <span className={`font-bold px-2 py-0.5 rounded-full ${ann.is_urgent ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
-                                                {ann.is_urgent ? '🔴 URGENT' : '⚠️ NOTICE'}
-                                            </span>
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => router.push(`/report?type=notice&notice_id=${ann.id}&notice_title=${encodeURIComponent(ann.title)}`)}
-                                                    className="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/50 text-rose-300 hover:text-rose-100 hover:bg-rose-500/25 hover:border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.3)] transition-all duration-300 flex items-center gap-1 text-[10px] font-bold active:scale-95 cursor-pointer"
-                                                    title="Report fake or incorrect notice"
-                                                >
-                                                    <Flag className="w-3 h-3 text-rose-400 fill-rose-500/30" />
-                                                    <span>Report</span>
-                                                </button>
-                                                <span className="text-[#94A3B8] font-mono">⏰ Exp 11:59 PM</span>
-                                            </div>
-                                        </div>
-                                        <div className="pl-1 space-y-1">
-                                            <h4 className="text-sm font-bold text-white leading-tight">{ann.title}</h4>
-                                            {ann.message && <p className="text-xs text-[#94A3B8] leading-relaxed line-clamp-2">{ann.message}</p>}
-                                        </div>
-                                        <div className="flex items-center justify-between pt-1 pl-1 border-t border-white/10 text-xs">
-                                            <span className="text-[11px] text-[#94A3B8] truncate max-w-[140px]">👤 {ann.author_name}</span>
-                                            {ann.created_by === userId ? (
-                                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.03] border border-white/10 text-white/30 cursor-not-allowed select-none">
-                                                    <ThumbsUp className="w-3 h-3" />
-                                                    <span>{ann.upvotes_count}</span>
-                                                    <span className="text-[10px]">Your Post</span>
+                        {/* ====== 4. 14-DAY SLIP RECORD ====== */}
+                        <div className="space-y-3 pt-1">
+                            <div className="flex items-center justify-between px-1">
+                                <div>
+                                    <h3 className="text-xs font-bold text-white tracking-wider uppercase flex items-center gap-1.5">
+                                        <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Your Slip Record</span>
+                                    </h3>
+                                    <p className="text-[10px] text-[#94A3B8]">Auto-maintained 14-day rolling slip vault</p>
+                                </div>
+                                <button onClick={() => slipInputRef.current?.click()} disabled={uploadingSlip} className="px-3 py-1.5 rounded-xl bg-teal-500/15 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold flex items-center gap-1.5 hover:bg-teal-500/25 active:scale-95 transition cursor-pointer">
+                                    {uploadingSlip ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /><span>Uploading...</span></>) : (<><Camera className="w-3.5 h-3.5" /><span>+ Slip</span></>)}
+                                </button>
+                            </div>
+
+                            {slips.length === 0 ? (
+                                <div className="glass-panel rounded-3xl p-6 border border-white/10 text-center space-y-3">
+                                    <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
+                                        <ImageIcon className="w-6 h-6" />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-bold text-white">No laundry slips uploaded yet</p>
+                                        <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">Snap a photo of the laundry slip each time you submit your clothes for proof.</p>
+                                    </div>
+                                    <button onClick={() => slipInputRef.current?.click()} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs inline-flex items-center gap-2 shadow-md active:scale-95 transition cursor-pointer">
+                                        <Camera className="w-4 h-4" /><span>Snap First Slip</span>
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {slips.map((slip) => {
+                                        const formattedDate = new Date(slip.laundry_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                                        const formattedTime = new Date(slip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                                        return (
+                                            <div key={slip.id} className="glass-panel rounded-3xl p-4 border border-white/15 space-y-3 shadow-md">
+                                                <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                                                    <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                                                        <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                                                        <span>{formattedDate} · {formattedTime}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/15 border border-[#2DD4BF]/30 text-[#2DD4BF]">
+                                                            {slip.slip_label || 'Main Slip'}
+                                                        </span>
+                                                        <button onClick={() => setSlipToDelete(slip)} className="w-6 h-6 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center transition active:scale-90">
+                                                            <Trash2 className="w-3 h-3" />
+                                                        </button>
+                                                    </div>
                                                 </div>
-                                            ) : (
-                                                <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
-                                                    <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
-                                                    <span>{ann.upvotes_count}</span>
-                                                    <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
 
-                {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD ====== */}
-                <div className="rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
-                    <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF]/60 to-transparent pointer-events-none" />
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-[#2DD4BF]">
-                                <CreditCard className="w-4 h-4" />
-                            </div>
-                            <h3 className="text-xs font-bold text-white uppercase tracking-wider">Hostel Laundry Card</h3>
-                        </div>
-                        <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
-                            <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
-                        </div>
-                    </div>
+                                                <div onClick={() => setZoomImage(slip.file_url)} className="relative w-full h-44 rounded-2xl overflow-hidden bg-black/60 border border-white/10 cursor-pointer group">
+                                                    <img src={slip.file_url} alt="Slip Photo" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[1px]">
+                                                        <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to view slip</span>
+                                                    </div>
+                                                </div>
 
-                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
-                        <div className="space-y-0.5">
-                            <span className="text-[10px] text-[#94A3B8] font-mono tracking-widest uppercase">Laundry Number</span>
-                            <p className="text-lg font-extrabold text-white tracking-widest font-mono drop-shadow-[0_0_8px_rgba(45,212,191,0.3)] flex items-center gap-1.5">
-                                <span className="text-[#2DD4BF]">#</span>{assignment?.laundry_number ?? '----'}
-                            </p>
-                        </div>
-                        <div className="text-right space-y-0.5">
-                            <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Assigned Cycle</span>
-                            <p className="text-xs font-bold text-[#2DD4BF] font-mono">{cycleInfo.label}</p>
-                        </div>
-                    </div>
-
-                    {assignment?.card_image_url ? (
-                        <div className="space-y-2.5">
-                            <div onClick={() => { setZoomImage(assignment.card_image_url!); }} className="relative w-full h-40 rounded-2xl overflow-hidden bg-black/60 border border-teal-500/30 group cursor-pointer shadow-lg">
-                                <img src={assignment.card_image_url} alt="Physical Laundry Card" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[2px]">
-                                    <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to inspect card</span>
+                                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                                    <button onClick={() => handleDownload(slip.file_url, `JIIT_Slip_${slip.laundry_date}.jpg`)} className="py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                                        <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save to Phone</span>
+                                                    </button>
+                                                    <button onClick={() => handleShare('Hostel Laundry Slip', `My JIIT Laundry Slip for ${formattedDate} (#${assignment?.laundry_number || ''})`, slip.file_url)} className="py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+                                                        <Share2 className="w-3.5 h-3.5" /><span>Share Slip</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-2">
-                                <button onClick={() => cardInputRef.current?.click()} disabled={uploadingCard} className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                    <Camera className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Replace</span>
-                                </button>
-                                <button onClick={() => handleDownload(assignment.card_image_url!, `JIIT_LaundryCard_${assignment.laundry_number}.jpg`)} className="py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                    <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save</span>
-                                </button>
-                                <button onClick={() => handleShare('Hostel Laundry Card', `My JIIT Laundry Card #${assignment.laundry_number}`, assignment.card_image_url!)} className="py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                    <Share2 className="w-3.5 h-3.5" /><span>Share</span>
-                                </button>
-                            </div>
+                            )}
                         </div>
-                    ) : (
-                        <div className="p-4 rounded-2xl bg-white/[0.02] border border-dashed border-teal-500/35 text-center space-y-2.5">
-                            <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mx-auto text-[#2DD4BF]">
-                                <Camera className="w-5 h-5" />
-                            </div>
-                            <div className="space-y-0.5">
-                                <p className="text-xs font-bold text-white">Save Digital Copy of Card</p>
-                                <p className="text-[10px] text-[#94A3B8]">Snap a photo of your card once. Show it at the counter if card is misplaced.</p>
-                            </div>
-                            <button onClick={() => cardInputRef.current?.click()} disabled={uploadingCard} className="px-4 py-2.5 rounded-xl bg-teal-500/20 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-teal-500/30 active:scale-95 transition cursor-pointer shadow-sm">
-                                {uploadingCard ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                                <span>+ Upload Card Photo</span>
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                {/* ====== 4. 14-DAY SLIP RECORD ====== */}
-                <div className="space-y-3 pt-1">
-                    <div className="flex items-center justify-between px-1">
-                        <div>
-                            <h3 className="text-xs font-bold text-white tracking-wider uppercase flex items-center gap-1.5">
-                                <FileText className="w-3.5 h-3.5 text-[#2DD4BF]" /><span>Your Slip Record</span>
-                            </h3>
-                            <p className="text-[10px] text-[#94A3B8]">Auto-maintained 14-day rolling slip vault</p>
-                        </div>
-                        <button onClick={() => slipInputRef.current?.click()} disabled={uploadingSlip} className="px-3 py-1.5 rounded-xl bg-teal-500/15 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-bold flex items-center gap-1.5 hover:bg-teal-500/25 active:scale-95 transition cursor-pointer">
-                            {uploadingSlip ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /><span>Uploading...</span></>) : (<><Camera className="w-3.5 h-3.5" /><span>+ Slip</span></>)}
-                        </button>
-                    </div>
-
-                    {slips.length === 0 ? (
-                        <div className="glass-panel rounded-3xl p-6 border border-white/10 text-center space-y-3">
-                            <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-white/40">
-                                <ImageIcon className="w-6 h-6" />
-                            </div>
-                            <div className="space-y-1">
-                                <p className="text-sm font-bold text-white">No laundry slips uploaded yet</p>
-                                <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">Snap a photo of the laundry slip each time you submit your clothes for proof.</p>
-                            </div>
-                            <button onClick={() => slipInputRef.current?.click()} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-bold text-xs inline-flex items-center gap-2 shadow-md active:scale-95 transition cursor-pointer">
-                                <Camera className="w-4 h-4" /><span>Snap First Slip</span>
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {slips.map((slip) => {
-                                const formattedDate = new Date(slip.laundry_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-                                const formattedTime = new Date(slip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                                return (
-                                    <div key={slip.id} className="glass-panel rounded-3xl p-4 border border-white/15 space-y-3 shadow-md">
-                                        <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                                            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                                                <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                                                <span>{formattedDate} · {formattedTime}</span>
-                                            </div>
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/15 border border-[#2DD4BF]/30 text-[#2DD4BF]">
-                                                    {slip.slip_label || 'Main Slip'}
-                                                </span>
-                                                <button onClick={() => setSlipToDelete(slip)} className="w-6 h-6 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center transition active:scale-90">
-                                                    <Trash2 className="w-3 h-3" />
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div onClick={() => setZoomImage(slip.file_url)} className="relative w-full h-44 rounded-2xl overflow-hidden bg-black/60 border border-white/10 cursor-pointer group">
-                                            <img src={slip.file_url} alt="Slip Photo" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-[1px]">
-                                                <ZoomIn className="w-4 h-4 text-[#2DD4BF]" /><span>Tap to view slip</span>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-2 pt-1">
-                                            <button onClick={() => handleDownload(slip.file_url, `JIIT_Slip_${slip.laundry_date}.jpg`)} className="py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white/80 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                                <Download className="w-3.5 h-3.5 text-sky-400" /><span>Save to Phone</span>
-                                            </button>
-                                            <button onClick={() => handleShare('Hostel Laundry Slip', `My Laundry Slip for ${formattedDate}`, slip.file_url)} className="py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-                                                <Share2 className="w-3.5 h-3.5" /><span>Share Slip</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
+                    </>
+                )}
             </main>
 
             {/* ====== SAME DAY MODAL ====== */}
@@ -1173,7 +1268,6 @@ export default function RecordPage() {
                 </div>
             )}
 
-
             {/* ====== 5. OFFICIAL PRINTABLE A4 LAUNDRY SLIP BOOK ====== */}
             <div className="space-y-2.5 pt-2 pb-6 max-w-md w-full mx-auto">
                 <div className="flex items-center justify-between px-1">
@@ -1228,9 +1322,10 @@ export default function RecordPage() {
                                         title: 'JIIT Laundry Slip Format',
                                         text: 'Official printable A4 laundry slip format for JIIT Hostel Laundry:',
                                         url: url,
-                                    }).catch(() => { });
+                                    }).catch(() => { /* dismissed */ });
                                 } else {
-                                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent('Official JIIT Hostel Laundry Slip Format (A4): ' + url)}`, '_blank');
+                                    const shareText = `🧺 *JIIT Hostel Laundry Official A4 Slip Sheet*\n\nDownload and print official slip format here:\n${url}`;
+                                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
                                 }
                             }}
                             className="py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer text-center"
