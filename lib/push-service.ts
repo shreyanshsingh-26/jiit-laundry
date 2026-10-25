@@ -7,7 +7,6 @@ export interface PushPayload {
     url?: string;
     tag?: string;
     icon?: string;
-    badge?: string;
 }
 
 interface PushSubscriptionRow {
@@ -71,7 +70,6 @@ async function dispatchToSubscriptions(
         url: payload.url || '/',
         tag: payload.tag || 'jiit-laundry-notification',
         icon: payload.icon || '/logo.png',
-        badge: payload.badge || '/logo.png',
     });
 
     const deadEndpoints: string[] = [];
@@ -89,7 +87,11 @@ async function dispatchToSubscriptions(
             };
 
             try {
-                await webpush.sendNotification(pushConfig, notificationPayload);
+                // High urgency forces immediate background delivery even when phone is locked
+                await webpush.sendNotification(pushConfig, notificationPayload, {
+                    urgency: 'high',
+                    TTL: 86400,
+                });
                 successful++;
             } catch (err: unknown) {
                 failed++;

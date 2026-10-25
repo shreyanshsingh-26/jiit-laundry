@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-globals */
 
 // JIIT Laundry PWA - Service Worker for Push Notifications
+// File: public/sw.js
 
 self.addEventListener('install', () => {
     self.skipWaiting();
@@ -25,9 +26,6 @@ self.addEventListener('push', (event) => {
     const options = {
         body: data.body || 'You have a new laundry update.',
         icon: data.icon || '/logo.png',
-        badge: data.badge || '/logo.png',
-        // tag and renotify ensure notifications with the same tag collapse into 1 card
-        // instead of duplicating on the same device (e.g. Chrome tab and installed PWA)
         tag: data.tag || 'jiit-laundry-notification',
         renotify: false,
         data: {
