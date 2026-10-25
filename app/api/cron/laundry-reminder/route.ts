@@ -11,7 +11,7 @@ const supabaseAdmin = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-// Map DB cycle_days → JS day-of-week numbers (0=Sun, 1=Mon...)
+// Map DB cycle_days -> JS day-of-week numbers (0=Sun, 1=Mon...)
 const CYCLE_DAY_MAP: Record<string, number[]> = {
     mon_thu: [1, 4], // Monday=1, Thursday=4
     tue_fri: [2, 5], // Tuesday=2, Friday=5
@@ -35,13 +35,20 @@ export async function GET(request: Request) {
     const isManualTest = url.searchParams.get('test') === 'jiit2026';
     const authHeader = request.headers.get('authorization');
 
-    // Allow Vercel's automated cron OR manual 1-click test query
-    if (!isManualTest && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    // Allow Vercel Cron header OR manual browser test parameter
+    const isValidHeader = Boolean(process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`);
+    
+    if (!isManualTest && !isValidHeader) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
-        const todayCycles = getTodayCycles();
+        let todayCycles = getTodayCycles();
+
+        // If manual test has ?all=true, include all cycles regardless of day of week
+        if (isManualTest && url.searchParams.get('all') === 'true') {
+            todayCycles = ['mon_thu', 'tue_fri', 'wed_sat'];
+        }
 
         if (todayCycles.length === 0) {
             return NextResponse.json({
@@ -50,7 +57,7 @@ export async function GET(request: Request) {
             });
         }
 
-        // 1. Find all active students with laundry TODAY
+        // 1. Find all active students with laundry today
         const { data: assignments, error: assignError } = await supabaseAdmin
             .from('laundry_assignments')
             .select('user_id, cycle_days, laundry_number')
@@ -59,7 +66,10 @@ export async function GET(request: Request) {
 
         if (assignError) throw assignError;
         if (!assignments || assignments.length === 0) {
-            return NextResponse.json({ message: 'No students with laundry today.' });
+            return NextResponse.json({
+                message: 'No active students found matching today cycles.',
+                cycles: todayCycles,
+            });
         }
 
         const userIds = assignments.map((a) => a.user_id);
@@ -73,8 +83,9 @@ export async function GET(request: Request) {
         if (subError) throw subError;
         if (!subscriptions || subscriptions.length === 0) {
             return NextResponse.json({
-                message: 'No push subscriptions found for today\'s students.',
+                message: 'No push subscriptions found for today students.',
                 studentCount: assignments.length,
+                cycles: todayCycles,
             });
         }
 
@@ -93,8 +104,8 @@ export async function GET(request: Request) {
                         auth: sub.auth,
                     },
                     {
-                        title: '🧺 Laundry Day Reminder!',
-                        body: `Today is your laundry day. Drop-off window: 4:00 PM – 6:30 PM. Tag #${assignment?.laundry_number || ''}`,
+                        title: 'JIIT Laundry - 2 PM Reminder',
+                        body: `Today is your laundry collection/drop-off day. Slot window is active. Tag #${assignment?.laundry_number || ''}`,
                         url: '/record',
                     }
                 );
@@ -103,7 +114,7 @@ export async function GET(request: Request) {
                     sent++;
                 } else {
                     failed++;
-                    // If endpoint is expired/invalid (410 Gone), mark for cleanup
+                    // If endpoint is expired or invalid (410/404), mark for cleanup
                     if (result.error?.includes('410') || result.error?.includes('404')) {
                         expiredEndpoints.push(sub.endpoint);
                     }
@@ -111,7 +122,7 @@ export async function GET(request: Request) {
             })
         );
 
-        // 4. Clean up dead/expired push subscriptions
+        // 4. Clean up dead push subscriptions
         if (expiredEndpoints.length > 0) {
             await supabaseAdmin
                 .from('push_subscriptions')
