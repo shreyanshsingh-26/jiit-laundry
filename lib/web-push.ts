@@ -4,7 +4,7 @@
 import webpush from 'web-push';
 
 webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT!,
+    process.env.VAPID_SUBJECT || 'mailto:jiitlaundry.help@gmail.com',
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!,
 );
@@ -35,7 +35,12 @@ export async function sendPushNotification(
                 },
             },
             JSON.stringify(payload),
-            { TTL: 60 * 60 * 4 } // 4 hours TTL
+            {
+                // High urgency forces FCM and Android OS to wake up the radio instantly,
+                // lighting up locked screens and triggering heads-up banners without waiting.
+                urgency: 'high',
+                TTL: 86400, // 24 hours retention
+            }
         );
         return { success: true };
     } catch (err: unknown) {
