@@ -3,7 +3,7 @@
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { sendPushToUser } from '@/lib/push-service';
+import { sendPushNotification } from '@/lib/web-push';
 
 // Supabase admin client (bypasses RLS for server cron)
 const supabaseAdmin = createClient(
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
 
     // Allow Vercel Cron header OR manual browser test parameter
     const isValidHeader = Boolean(process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`);
-    
+
     if (!isManualTest && !isValidHeader) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -72,29 +72,71 @@ export async function GET(request: Request) {
             });
         }
 
-        // 2. Send personalized push notifications with high urgency using push-service
+        const userIds = assignments.map((a) => a.user_id);
+
+        // 2. Get their push subscriptions from Supabase
+        const { data: subscriptions, error: subError } = await supabaseAdmin
+            .from('push_subscriptions')
+            .select('user_id, endpoint, p256dh, auth')
+            .in('user_id', userIds);
+
+        if (subError) throw subError;
+        if (!subscriptions || subscriptions.length === 0) {
+            return NextResponse.json({
+                message: 'No push subscriptions found for today students.',
+                studentCount: assignments.length,
+                cycles: todayCycles,
+            });
+        }
+
+        // 3. Fire push notifications to each subscribed student
         let sent = 0;
         let failed = 0;
+        const expiredEndpoints: string[] = [];
 
         await Promise.allSettled(
-            assignments.map(async (assignment) => {
-                const res = await sendPushToUser(assignment.user_id, {
-                    title: 'JIIT Laundry - 2 PM Reminder',
-                    body: `Today is your laundry collection/drop-off day. Slot window is active. Tag #${assignment.laundry_number || ''}`,
-                    url: '/record',
-                    tag: `jiit-laundry-reminder-${assignment.user_id}-${Date.now()}`,
-                });
-                sent += res.successful;
-                failed += res.failed;
+            subscriptions.map(async (sub) => {
+                const assignment = assignments.find((a) => a.user_id === sub.user_id);
+                const result = await sendPushNotification(
+                    {
+                        endpoint: sub.endpoint,
+                        p256dh: sub.p256dh,
+                        auth: sub.auth,
+                    },
+                    {
+                        title: 'JIIT Laundry - 2 PM Reminder',
+                        body: `Today is your laundry collection/drop-off day. Slot window is active. Tag #${assignment?.laundry_number || ''}`,
+                        url: '/record',
+                    }
+                );
+
+                if (result.success) {
+                    sent++;
+                } else {
+                    failed++;
+                    if (result.error?.includes('410') || result.error?.includes('404')) {
+                        expiredEndpoints.push(sub.endpoint);
+                    }
+                }
             })
         );
+
+        // 4. Clean up dead push subscriptions
+        if (expiredEndpoints.length > 0) {
+            await supabaseAdmin
+                .from('push_subscriptions')
+                .delete()
+                .in('endpoint', expiredEndpoints);
+        }
 
         return NextResponse.json({
             success: true,
             cycles: todayCycles,
             studentCount: assignments.length,
+            subscribedCount: subscriptions.length,
             sent,
             failed,
+            expiredCleaned: expiredEndpoints.length,
         });
     } catch (err: unknown) {
         console.error('[Cron] Laundry reminder error:', err);
