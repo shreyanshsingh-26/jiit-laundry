@@ -31,9 +31,12 @@ function getTodayCycles(): string[] {
 }
 
 export async function GET(request: Request) {
-    // 🔐 Protect: only Vercel Cron or your own secret can call this
+    const url = new URL(request.url);
+    const isManualTest = url.searchParams.get('test') === 'jiit2026';
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+
+    // Allow Vercel's automated cron OR manual 1-click test query
+    if (!isManualTest && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
