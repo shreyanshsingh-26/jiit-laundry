@@ -23,15 +23,20 @@ self.addEventListener('push', (event) => {
     }
 
     const title = data.title || 'JIIT Laundry';
+    const uniqueTag = data.tag || `jiit-laundry-${Date.now()}`;
+
     const options = {
         body: data.body || 'You have a new laundry update.',
         icon: data.icon || '/logo.png',
-        tag: data.tag || 'jiit-laundry-notification',
-        renotify: false,
+        tag: uniqueTag,
+        // renotify: true forces Android to buzz, ring, and show a heads-up banner
+        renotify: true,
+        // requireInteraction keeps the alert visible on the screen until dismissed
+        requireInteraction: true,
         data: {
             url: data.url || '/',
         },
-        vibrate: [100, 50, 100],
+        vibrate: [200, 100, 200],
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
