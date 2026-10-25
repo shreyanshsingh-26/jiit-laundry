@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-// 🚀 Import PWA Installer component
+// Import PWA Installer component
 import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
 
 export const metadata: Metadata = {
@@ -36,7 +36,7 @@ export default function RootLayout({
     <html lang="en" className="h-full antialiased dark" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC]">
 
-        {/* ── Capture PWA Install Prompt BEFORE React mounts ── */}
+        {/* Early PWA Install capture and Immediate Service Worker Registration */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -45,21 +45,12 @@ export default function RootLayout({
                     e.preventDefault();
                     window.__deferredInstallPrompt = e;
                 });
-            `,
-          }}
-        />
 
-        {/* ── Service Worker Registration ── */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
                 if ('serviceWorker' in navigator) {
-                    window.addEventListener('load', function() {
-                        navigator.serviceWorker.register('/sw.js')
-                            .catch(function(err) {
-                                console.warn('[SW] Registration failed:', err);
-                            });
-                    });
+                    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                        .catch(function(err) {
+                            console.warn('[SW] Registration failed:', err);
+                        });
                 }
             `,
           }}

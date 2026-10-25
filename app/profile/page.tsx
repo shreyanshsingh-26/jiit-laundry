@@ -351,7 +351,7 @@ export default function ProfilePage() {
         }
     };
 
-       const handleTogglePush = async () => {
+        const handleTogglePush = async () => {
         if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
             alert('Push notifications are not supported on this browser/device.');
             return;
@@ -360,13 +360,13 @@ export default function ProfilePage() {
         try {
             setPushLoading(true);
 
-            // 1. If currently ON -> Turn OFF
+            // ── 1. TURN OFF (Unsubscribe & Delete from DB) ──
             if (pushEnabled) {
                 try {
-                    const registration = await navigator.serviceWorker.ready;
-                    const subscription = await registration.pushManager.getSubscription();
-                    if (subscription) {
-                        await subscription.unsubscribe();
+                    const reg = await navigator.serviceWorker.getRegistration();
+                    const sub = await reg?.pushManager.getSubscription();
+                    if (sub) {
+                        await sub.unsubscribe();
                     }
                 } catch (unsubErr) {
                     console.warn('Could not unsubscribe pushManager:', unsubErr);
@@ -385,7 +385,7 @@ export default function ProfilePage() {
                 return;
             }
 
-            // 2. Request Permission
+            // ── 2. TURN ON (Request Permission & Subscribe) ──
             if (Notification.permission === 'denied') {
                 alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
                 return;
@@ -399,11 +399,20 @@ export default function ProfilePage() {
                 return;
             }
 
-            // 3. Subscribe with VAPID Key
-            const registration = await navigator.serviceWorker.ready;
-            const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+            // Ensure service worker is active
+            let registration = await navigator.serviceWorker.getRegistration();
+            if (!registration) {
+                registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+            }
+            await navigator.serviceWorker.ready;
 
-            if (vapidPublicKey && registration.pushManager) {
+            const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+            if (!vapidPublicKey) {
+                alert('VAPID key is missing from environment build.');
+                return;
+            }
+
+            if (registration.pushManager) {
                 const convertedVapidKey = urlBase64ToUint8Array(vapidPublicKey);
                 let subscription = await registration.pushManager.getSubscription();
 
@@ -419,7 +428,6 @@ export default function ProfilePage() {
                 if (subscription && user) {
                     const subJson = subscription.toJSON();
 
-                    // ✅ Fixed: Matches your exact DB schema columns and unique constraint on 'endpoint'
                     const { error: dbError } = await supabase.from('push_subscriptions').upsert(
                         {
                             user_id: user.id,
@@ -447,7 +455,6 @@ export default function ProfilePage() {
             setPushLoading(false);
         }
     };
-
     const theme = profile ? cycleTheme[profile.cycle] : cycleTheme.mon_thu;
     const accent = theme.accent;
 
@@ -736,12 +743,14 @@ export default function ProfilePage() {
                         <div className="space-y-2">
                             <p className="text-[10px] font-bold text-[#2DD4BF] px-1 uppercase tracking-wider font-mono">App & Campus</p>
                             <div className="grid grid-cols-1 gap-2">
-                                {/* Push Notifications (Full Card Clickable) */}
+                                                                {/* Push Notifications (Full Card Clickable with Live Loader) */}
                                 <div
                                     onClick={!pushLoading ? handleTogglePush : undefined}
                                     role="button"
                                     tabIndex={0}
-                                    className="p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20"
+                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${
+                                        pushLoading ? 'opacity-80' : ''
+                                    }`}
                                     style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
                                 >
                                     <div className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"
@@ -756,7 +765,10 @@ export default function ProfilePage() {
                                             <p className="text-[10px] text-white/50">Cycle reminders & lost item tags</p>
                                         </div>
                                     </div>
-                                    <div className="pointer-events-none shrink-0">
+                                    <div className="pointer-events-none shrink-0 flex items-center gap-2">
+                                        {pushLoading && (
+                                            <Loader2 className="w-3.5 h-3.5 text-purple-400 animate-spin" />
+                                        )}
                                         <button
                                             type="button"
                                             disabled={pushLoading}
@@ -817,7 +829,7 @@ export default function ProfilePage() {
                                                 : 'bg-teal-500/20 border-teal-500/40 text-teal-300'
                                                 }`}
                                         >
-                                            {isInstalledApp ? 'Installed ✓' : 'Install'}
+                                            {isInstalledApp ? 'Installed' : 'Install'}
                                         </span>
                                     </div>
                                 </div>
