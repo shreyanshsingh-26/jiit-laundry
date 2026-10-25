@@ -225,10 +225,13 @@ export default function ProfilePage() {
                 }
             } catch { /* ignore */ }
 
-            // 2. Read Push Permission
-            if (typeof window !== 'undefined' && 'Notification' in window) {
-                const userPref = localStorage.getItem('push_notifications_enabled');
-                setPushEnabled(Notification.permission === 'granted' && userPref !== 'false');
+            // 2. Read live Push Subscription from Service Worker
+            if (typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+                navigator.serviceWorker.ready.then(async (registration) => {
+                    const sub = await registration.pushManager.getSubscription();
+                    const userPref = localStorage.getItem('push_notifications_enabled');
+                    setPushEnabled(Boolean(sub) && userPref !== 'false');
+                }).catch(() => {});
             }
 
             // 3. Live Sync from Supabase
@@ -345,39 +348,48 @@ export default function ProfilePage() {
             navigator.share(shareData).catch(() => { /* dismissed */ });
         } else {
             const waMsg = encodeURIComponent(
-                '🧺 *JIIT Hostel Laundry App*\n\nCheck your hostel laundry cycle, digital card, and lost & found clothes here:\nhttps://jiit-laundry.vercel.app'
+                '*JIIT Hostel Laundry App*\n\nCheck your hostel laundry cycle, digital card, and lost & found clothes here:\nhttps://jiit-laundry.vercel.app'
             );
             window.open(`https://wa.me/?text=${waMsg}`, '_blank');
         }
     };
 
-        const handleTogglePush = async () => {
+    const handleTogglePush = async () => {
         if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
-            alert('Push notifications are not supported on this browser/device.');
+            alert('Push notifications are not supported on this browser or device.');
             return;
         }
 
         try {
             setPushLoading(true);
 
-            // ── 1. TURN OFF (Unsubscribe & Delete from DB) ──
+            // 1. Turn off push notifications (Unsubscribe this device and delete its endpoint)
             if (pushEnabled) {
+                let existingEndpoint = '';
                 try {
                     const reg = await navigator.serviceWorker.getRegistration();
                     const sub = await reg?.pushManager.getSubscription();
                     if (sub) {
+                        existingEndpoint = sub.endpoint;
                         await sub.unsubscribe();
                     }
                 } catch (unsubErr) {
                     console.warn('Could not unsubscribe pushManager:', unsubErr);
                 }
 
-                const { data: { user } } = await supabase.auth.getUser();
-                if (user) {
+                if (existingEndpoint) {
                     await supabase
                         .from('push_subscriptions')
                         .delete()
-                        .eq('user_id', user.id);
+                        .eq('endpoint', existingEndpoint);
+                } else {
+                    const { data: { user } } = await supabase.auth.getUser();
+                    if (user) {
+                        await supabase
+                            .from('push_subscriptions')
+                            .delete()
+                            .eq('user_id', user.id);
+                    }
                 }
 
                 localStorage.setItem('push_notifications_enabled', 'false');
@@ -385,7 +397,7 @@ export default function ProfilePage() {
                 return;
             }
 
-            // ── 2. TURN ON (Request Permission & Subscribe) ──
+            // 2. Turn on push notifications (Request permission, subscribe, and upsert endpoint)
             if (Notification.permission === 'denied') {
                 alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
                 return;
@@ -427,13 +439,15 @@ export default function ProfilePage() {
 
                 if (subscription && user) {
                     const subJson = subscription.toJSON();
+                    const p256dh = subJson.keys?.p256dh || '';
+                    const auth = subJson.keys?.auth || '';
 
                     const { error: dbError } = await supabase.from('push_subscriptions').upsert(
                         {
                             user_id: user.id,
                             endpoint: subscription.endpoint,
-                            p256dh: subJson.keys?.p256dh || '',
-                            auth: subJson.keys?.auth || '',
+                            p256dh,
+                            auth,
                         },
                         { onConflict: 'endpoint' }
                     );
@@ -455,6 +469,7 @@ export default function ProfilePage() {
             setPushLoading(false);
         }
     };
+
     const theme = profile ? cycleTheme[profile.cycle] : cycleTheme.mon_thu;
     const accent = theme.accent;
 
@@ -504,7 +519,7 @@ export default function ProfilePage() {
             <div className="absolute top-[60%] left-[-40px] w-36 h-36 rounded-full blur-[80px] pointer-events-none z-0 opacity-8"
                 style={{ background: '#f43f5e' }} />
 
-            {/* HEADER */}
+            {/* Header */}
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
                 <div className="flex items-center gap-2.5">
                     <div className="relative w-8 h-8 rounded-xl overflow-hidden flex items-center justify-center p-0.5 border border-white/20"
@@ -693,7 +708,7 @@ export default function ProfilePage() {
 
                         <SectionDivider color={accent} />
 
-                        {/* 4. CATEGORY 1: ACCOUNT SETTINGS */}
+                        {/* 4. Category 1: Account Settings */}
                         <div className="space-y-2">
                             <p className="text-[10px] font-bold text-[#94A3B8] px-1 uppercase tracking-wider font-mono">Account Settings</p>
                             <div className="grid grid-cols-1 gap-2">
@@ -739,15 +754,21 @@ export default function ProfilePage() {
 
                         <SectionDivider color="#2DD4BF" />
 
-                        {/* 5. CATEGORY 2: APP & CAMPUS */}
+                        {/* 5. Category 2: App & Campus */}
                         <div className="space-y-2">
                             <p className="text-[10px] font-bold text-[#2DD4BF] px-1 uppercase tracking-wider font-mono">App & Campus</p>
                             <div className="grid grid-cols-1 gap-2">
-                                                                {/* Push Notifications (Full Card Clickable with Live Loader) */}
+                                {/* Push Notifications (Full Card Clickable with Live Loader) */}
                                 <div
                                     onClick={!pushLoading ? handleTogglePush : undefined}
                                     role="button"
                                     tabIndex={0}
+                                    onKeyDown={(e) => {
+                                        if ((e.key === 'Enter' || e.key === ' ') && !pushLoading) {
+                                            e.preventDefault();
+                                            handleTogglePush();
+                                        }
+                                    }}
                                     className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${
                                         pushLoading ? 'opacity-80' : ''
                                     }`}
@@ -757,7 +778,11 @@ export default function ProfilePage() {
                                         style={{ background: 'linear-gradient(to bottom, transparent, #a855f7, transparent)' }} />
                                     <div className="flex items-center gap-3">
                                         <div className="w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center shrink-0">
-                                            <Smartphone className="w-3.5 h-3.5 text-purple-400" />
+                                            {pushLoading ? (
+                                                <Loader2 className="w-3.5 h-3.5 text-purple-400 animate-spin" />
+                                            ) : (
+                                                <Smartphone className="w-3.5 h-3.5 text-purple-400" />
+                                            )}
                                         </div>
                                         <div>
                                             <p className="text-[9px] font-mono uppercase tracking-wider text-[#94A3B8]">Alerts & Reminders</p>
@@ -766,9 +791,6 @@ export default function ProfilePage() {
                                         </div>
                                     </div>
                                     <div className="pointer-events-none shrink-0 flex items-center gap-2">
-                                        {pushLoading && (
-                                            <Loader2 className="w-3.5 h-3.5 text-purple-400 animate-spin" />
-                                        )}
                                         <button
                                             type="button"
                                             disabled={pushLoading}
@@ -887,7 +909,7 @@ export default function ProfilePage() {
                 )}
             </main>
 
-            {/* ── MODAL: SIGN OUT ── */}
+            {/* Modal: Sign Out */}
             {showSignOutModal && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-amber-500/30 shadow-[0_10px_40px_rgba(245,158,11,0.2)] animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
@@ -942,7 +964,7 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* MODAL: EDIT NAME */}
+            {/* Modal: Edit Name */}
             {isEditingName && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-white/20 shadow-2xl animate-in zoom-in-95 duration-150"
@@ -985,7 +1007,7 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* MODAL: EDIT WHATSAPP */}
+            {/* Modal: Edit WhatsApp */}
             {isEditingPhone && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-white/20 shadow-2xl animate-in zoom-in-95 duration-150"
@@ -1033,7 +1055,7 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* MODAL: DELETE ACCOUNT */}
+            {/* Modal: Delete Account */}
             {isDeleteModalOpen && profile && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
                     <div

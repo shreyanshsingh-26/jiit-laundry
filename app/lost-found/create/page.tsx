@@ -157,7 +157,7 @@ export default function CreateLostFoundPage() {
         setPhotoPreview(null);
     };
 
-    // 🔒 4-digit validation rule: empty is allowed; if typed, must be exactly 4 digits
+    // Four digit validation rule: empty is allowed; if typed, must be exactly 4 digits
     const isTagValid = laundryNumber.length === 0 || /^\d{4}$/.test(laundryNumber);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -226,7 +226,27 @@ export default function CreateLostFoundPage() {
 
             if (insertErr) throw insertErr;
 
-            // 4. Log student activity to audit trail for live pulse on /admin
+            // 4. Trigger push notification if a laundry number is tagged
+            if (cleanTag) {
+                try {
+                    await fetch('/api/push/notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            type: 'lost_found_tag',
+                            payload: {
+                                laundryNumber: cleanTag,
+                                itemTitle: title.trim(),
+                                postId: newPost?.id,
+                            },
+                        }),
+                    });
+                } catch (pushErr) {
+                    console.warn('Could not dispatch push notification for tagged laundry number:', pushErr);
+                }
+            }
+
+            // 5. Log student activity to audit trail for live pulse on /admin
             const itemTypeLabel = type === 'lost' ? 'Lost' : 'Found';
             const tagInfo = cleanTag ? ` (#${cleanTag})` : '';
 
@@ -254,7 +274,7 @@ export default function CreateLostFoundPage() {
                 sessionStorage.removeItem('jiit_lostfound_posts_cache');
             } catch { /* ignore */ }
 
-            // Success -> Return to Lost & Found feed
+            // Success: Return to Lost & Found feed
             router.push('/lost-found');
         } catch (err: unknown) {
             console.error('Error creating post:', err);
@@ -432,7 +452,6 @@ export default function CreateLostFoundPage() {
                                 maxLength={4}
                                 value={laundryNumber}
                                 onChange={(e) => {
-                                    // 🔒 Strict 4-digit digits only
                                     const val = e.target.value.replace(/\D/g, '').slice(0, 4);
                                     setLaundryNumber(val);
                                 }}
@@ -448,8 +467,8 @@ export default function CreateLostFoundPage() {
                         </div>
                         <p className="text-[10px] text-[#94A3B8] leading-tight">
                             {type === 'lost'
-                                ? '💡 Tagging your 4-digit laundry number lets hostelers match it directly from their feed.'
-                                : '💡 Checking the cloth collar/waistband tag for a 4-digit marker is the fastest way to reunite clothes!'}
+                                ? 'Tagging your 4-digit laundry number lets hostelers match it directly from their feed.'
+                                : 'Checking the cloth collar/waistband tag for a 4-digit marker is the fastest way to reunite clothes!'}
                         </p>
                     </div>
 

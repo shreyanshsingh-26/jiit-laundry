@@ -186,7 +186,7 @@ export default function ModHelpdeskPage() {
     const [updatingStatus, setUpdatingStatus] = useState(false);
     const [actionMsg, setActionMsg] = useState('');
 
-    // Confirmation Modal for Admin status updates / resolution
+    // Confirmation Modal for Admin status updates and resolution
     const [statusToConfirm, setStatusToConfirm] = useState<'open' | 'in_review' | 'resolved' | null>(null);
 
     // Zoom Image
@@ -244,7 +244,7 @@ export default function ModHelpdeskPage() {
 
                 if (repErr) throw repErr;
 
-                // 2. Fetch Profiles to attach student names & contacts
+                // 2. Fetch Profiles to attach student names and contacts
                 const { data: profs } = await supabase
                     .from('profiles')
                     .select('id, full_name, email, whatsapp_number');
@@ -305,7 +305,7 @@ export default function ModHelpdeskPage() {
             window.history.replaceState({}, '', '/admin/helpdesk');
             setTimeout(() => {
                 setActiveTab('notices');
-                setNewNoticeTitle('⚠️ Previous Lot Delayed');
+                setNewNoticeTitle('Previous Lot Delayed');
                 setNewNoticeMessage(
                     "All operations for all students resume tomorrow with the normal cycle working day-wise. Today's cycle students can collect their washed clothes lot tomorrow."
                 );
@@ -368,7 +368,7 @@ export default function ModHelpdeskPage() {
         };
     }, [supabase]);
 
-    // Update Report Status & Admin Reply
+    // Update Report Status & Admin Reply (Trigger 2: Admin Ticket Reply)
     async function handleUpdateReportStatus(newStatus: 'open' | 'in_review' | 'resolved') {
         if (!selectedReport) return;
         try {
@@ -399,7 +399,27 @@ export default function ModHelpdeskPage() {
                 type: 'report_update',
             });
 
-            // Audit trail log for Overview & Pulse
+            // Trigger 2: Send Web Push notification to student's registered devices
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'ticket_reply',
+                        payload: {
+                            ticketId: selectedReport.id,
+                            studentUserId: selectedReport.user_id,
+                            replySnippet: replyNote.trim()
+                                ? `Admin: "${replyNote.trim()}"`
+                                : `Your report has been marked as ${newStatus.replace('_', ' ')}.`,
+                        },
+                    }),
+                });
+            } catch (pushErr) {
+                console.warn('Could not dispatch push notification for ticket reply:', pushErr);
+            }
+
+            // Audit trail log for Overview and Pulse
             await logActivity(
                 'report_updated',
                 `Ticket #${selectedReport.id.slice(0, 8)} (${selectedReport.category.replace('_', ' ')}) updated to ${newStatus.replace('_', ' ').toUpperCase()}`,
@@ -453,7 +473,7 @@ export default function ModHelpdeskPage() {
         }
     }
 
-    // Publish a new notice/announcement
+    // Publish a new notice/announcement (Triggers 4 & 5: Announcements & Urgent Flash Notices)
     async function handlePublishNotice() {
         if (!newNoticeTitle.trim()) {
             setCreateNoticeError('Title is required.');
@@ -486,6 +506,24 @@ export default function ModHelpdeskPage() {
                 console.error('Failed to publish notice:', error);
                 setCreateNoticeError(error.message || 'Failed to publish notice.');
                 return;
+            }
+
+            // Triggers 4 & 5: Broadcast Web Push notification to all students
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'announcement',
+                        payload: {
+                            title: newNoticeTitle.trim(),
+                            isUrgent: newNoticeUrgent,
+                            announcementId: inserted?.id,
+                        },
+                    }),
+                });
+            } catch (pushErr) {
+                console.warn('Could not dispatch broadcast push for announcement:', pushErr);
             }
 
             await logActivity(
@@ -614,10 +652,10 @@ export default function ModHelpdeskPage() {
 
     return (
         <div className="space-y-6">
-                              {/* Page Header */}
+            {/* Page Header */}
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                    {/* 🛡️ Glowing Amber Icon Squircle */}
+                    {/* Glowing Amber Icon Squircle */}
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
                         <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
@@ -641,7 +679,7 @@ export default function ModHelpdeskPage() {
                     </div>
                 </div>
 
-                {/* 🖥️ Desktop Only: Sync Button (Hidden on mobile) */}
+                {/* Desktop Only: Sync Button */}
                 <button
                     type="button"
                     onClick={() => setRefreshKey((k) => k + 1)}
@@ -686,7 +724,7 @@ export default function ModHelpdeskPage() {
                 </button>
             </div>
 
-            {/* ====== TAB 1: STUDENT APP TICKETS ====== */}
+            {/* TAB 1: STUDENT APP TICKETS */}
             {activeTab === 'reports' && (
                 <div className="space-y-4">
                     {/* Status Filter Pills */}
@@ -844,7 +882,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== TAB 2: ACTIVE & EXPIRED NOTICES ====== */}
+            {/* TAB 2: ACTIVE & EXPIRED NOTICES */}
             {activeTab === 'notices' && (
                 <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1003,7 +1041,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== TICKET DETAIL & RESOLUTION MODAL ====== */}
+            {/* TICKET DETAIL & RESOLUTION MODAL */}
             {selectedReport && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
@@ -1200,7 +1238,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== ADMIN STATUS & RESOLUTION CONFIRMATION MODAL ====== */}
+            {/* ADMIN STATUS & RESOLUTION CONFIRMATION MODAL */}
             {statusToConfirm && selectedReport && (
                 <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.9)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
@@ -1329,7 +1367,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== IMAGE ZOOM MODAL ====== */}
+            {/* IMAGE ZOOM MODAL */}
             {zoomedImage && (
                 <div
                     onClick={() => setZoomedImage(null)}
@@ -1352,7 +1390,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== DELETE NOTICE CONFIRMATION MODAL ====== */}
+            {/* DELETE NOTICE CONFIRMATION MODAL */}
             {confirmDeleteNotice && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-rose-500/40 p-5 space-y-4 shadow-[0_0_40px_rgba(244,63,94,0.2)] animate-in zoom-in-95 duration-200">
@@ -1417,7 +1455,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== BROADCAST NOTICE MODAL ====== */}
+            {/* BROADCAST NOTICE MODAL */}
             {showCreateNoticeModal && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-emerald-500/40 shadow-[0_0_40px_rgba(16,185,129,0.15)] p-6 space-y-5 animate-in zoom-in-95 duration-200">
@@ -1485,7 +1523,7 @@ export default function ModHelpdeskPage() {
 
                         {newNoticeTitle.trim() && (
                             <div className={`p-3 rounded-xl border space-y-1 ${newNoticeUrgent ? 'bg-rose-950/20 border-rose-500/30' : 'bg-white/[0.02] border-white/10'}`}>
-                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">👁 Students Will See:</p>
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Students Will See:</p>
                                 <p className="text-xs text-white font-semibold">{newNoticeTitle.trim()}</p>
                                 {newNoticeMessage.trim() && (
                                     <p className="text-[11px] text-[#94A3B8]">{newNoticeMessage.trim()}</p>
@@ -1516,7 +1554,7 @@ export default function ModHelpdeskPage() {
                 </div>
             )}
 
-            {/* ====== NOTICE DETAIL MODAL ====== */}
+            {/* NOTICE DETAIL MODAL */}
             {selectedNotice && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-5 animate-in zoom-in-95 duration-200">

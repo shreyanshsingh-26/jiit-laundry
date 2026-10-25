@@ -40,22 +40,20 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
-                window.__deferredInstallPrompt = null;
-                window.addEventListener('beforeinstallprompt', function(e) {
-                    e.preventDefault();
-                    window.__deferredInstallPrompt = e;
-                });
+            // Capture beforeinstallprompt early before React components mount
+            window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__deferredInstallPrompt = e;
+                window.dispatchEvent(new Event('pwa-prompt-ready'));
+            });
 
-                if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('/sw.js', { scope: '/' })
-                        .catch(function(err) {
-                            console.warn('[SW] Registration failed:', err);
-                        });
-                }
-            `,
+            // Register service worker immediately without waiting for window load
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(function() {});
+            }
+        `,
           }}
         />
-
         {children}
         <PwaInstallPrompt />
       </body>

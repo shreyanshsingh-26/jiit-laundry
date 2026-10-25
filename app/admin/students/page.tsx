@@ -19,6 +19,7 @@ import {
     ZoomIn,
     MessageCircle,
 } from 'lucide-react';
+
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
 
 interface StudentAssignment {
@@ -84,7 +85,7 @@ export default function StudentRosterPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [cycleFilter, setCycleFilter] = useState<'all' | LaundryCycle>('all');
 
-    // Drawer / Modal states
+    // Drawer and Modal states
     const [selectedStudent, setSelectedStudent] = useState<StudentItem | null>(null);
     const [studentSlips, setStudentSlips] = useState<StudentSlip[]>([]);
     const [loadingSlips, setLoadingSlips] = useState(false);
@@ -193,7 +194,7 @@ export default function StudentRosterPage() {
         };
     }, [supabase]);
 
-    // Open Student Modal & fetch their slips history
+    // Open Student Modal and fetch their slips history
     async function handleSelectStudent(student: StudentItem) {
         setSelectedStudent(student);
         setIsEditing(false);
@@ -221,7 +222,7 @@ export default function StudentRosterPage() {
         }
     }
 
-    // Save Reassignment & Dispatch Notification
+    // Save Reassignment and Dispatch Notification
     function handleTriggerConfirmation() {
         if (!selectedStudent) return;
         setEditError('');
@@ -292,7 +293,25 @@ export default function StudentRosterPage() {
                 type: 'assignment_update',
             });
 
-            // 3. Write to audit activity trail for Overview & Pulse stream
+            // Trigger 6: Dispatch Web Push notification to student's registered devices
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'laundry_override',
+                        payload: {
+                            studentUserId: selectedStudent.id,
+                            laundryNumber: cleanNo,
+                            cycleLabel: cycleDaysLabel,
+                        },
+                    }),
+                });
+            } catch (pushErr) {
+                console.warn('Could not dispatch push notification for laundry override:', pushErr);
+            }
+
+            // 3. Write to audit activity trail for Overview and Pulse stream
             try {
                 const { data: { user: adminUser } } = await supabase.auth.getUser();
                 if (adminUser) {
@@ -349,7 +368,7 @@ export default function StudentRosterPage() {
         }
     }
 
-    // Client-side search & filtering
+    // Client-side search and filtering
     const filteredStudents = students.filter((s) => {
         const assignedCycle = s.assignment?.cycle_days || s.assignment?.cycle;
         if (cycleFilter !== 'all' && assignedCycle !== cycleFilter) return false;
@@ -372,10 +391,10 @@ export default function StudentRosterPage() {
 
     return (
         <div className="space-y-6">
-                        {/* Page Header */}
+            {/* Page Header */}
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                    {/* 👥 Glowing Icon Squircle */}
+                    {/* Glowing Icon Squircle */}
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
                         <Users className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
@@ -395,7 +414,7 @@ export default function StudentRosterPage() {
                     </div>
                 </div>
 
-                {/* 🖥️ Desktop Only: Refresh Roster (Hidden on mobile) */}
+                {/* Desktop Only: Refresh Roster */}
                 <button
                     type="button"
                     onClick={() => setRefreshKey((k) => k + 1)}
@@ -573,7 +592,7 @@ export default function StudentRosterPage() {
                                     <div className="flex items-center justify-between text-[11px]">
                                         <span className="text-[#94A3B8] font-mono">Card Photo</span>
                                         <span className={`font-mono text-[10px] ${st.assignment?.card_image_url ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                            {st.assignment?.card_image_url ? '● Attached' : '○ Not uploaded'}
+                                            {st.assignment?.card_image_url ? 'Attached' : 'Not uploaded'}
                                         </span>
                                     </div>
                                 </div>
@@ -606,7 +625,7 @@ export default function StudentRosterPage() {
                 </div>
             )}
 
-            {/* ====== STUDENT DETAIL & EDIT DRAWER / MODAL ====== */}
+            {/* STUDENT DETAIL & EDIT DRAWER / MODAL */}
             {selectedStudent && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-6 animate-in zoom-in-95 duration-200">
@@ -703,7 +722,7 @@ export default function StudentRosterPage() {
                                     {selectedStudent.whatsapp_number && (
                                         <a
                                             href={`https://wa.me/${selectedStudent.whatsapp_number.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                                                `Hi ${selectedStudent.full_name}! 👋\n\nYour laundry details have been updated by JIIT Laundry Desk:\n• Laundry #: #${editLaundryNo.trim()}\n• Assigned Days: ${CYCLE_CONFIG[editCycle]?.days}\n\nPlease check your app at: jiitlaundry.vercel.app/record`
+                                                `Hi ${selectedStudent.full_name}!\n\nYour laundry details have been updated by JIIT Laundry Desk:\n• Laundry #: #${editLaundryNo.trim()}\n• Assigned Days: ${CYCLE_CONFIG[editCycle]?.days}\n\nPlease check your app at: jiitlaundry.vercel.app/record`
                                             )}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
@@ -853,7 +872,7 @@ export default function StudentRosterPage() {
                 </div>
             )}
 
-            {/* ====== IMAGE ZOOM MODAL ====== */}
+            {/* IMAGE ZOOM MODAL */}
             {zoomedImage && (
                 <div
                     onClick={() => setZoomedImage(null)}
@@ -876,7 +895,7 @@ export default function StudentRosterPage() {
                 </div>
             )}
 
-            {/* ====== CONFIRMATION POPUP ====== */}
+            {/* CONFIRMATION POPUP */}
             {showConfirmModal && selectedStudent && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-sky-500/40 shadow-[0_0_40px_rgba(56,189,248,0.2)] p-5 space-y-4 animate-in zoom-in-95 duration-200">
