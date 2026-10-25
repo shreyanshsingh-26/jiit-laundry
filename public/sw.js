@@ -11,7 +11,7 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(self.clients.claim());
 });
 
-// Receive push notification (even when app is closed or killed)
+// Receive push notification (even when app is closed)
 self.addEventListener('push', (event) => {
     if (!event.data) return;
 
@@ -23,26 +23,38 @@ self.addEventListener('push', (event) => {
     }
 
     const title = data.title || 'JIIT Laundry';
+    // Use an epoch-based tag so every new 2 PM alert triggers a fresh heads-up interrupt
     const uniqueTag = data.tag || `jiit-laundry-${Date.now()}`;
 
     const options = {
         body: data.body || 'You have a new laundry update.',
-        icon: data.icon || '/logo.png',
+        icon: '/logo.png',
         tag: uniqueTag,
-        // renotify: true forces Android to buzz, ring, and show a heads-up banner
+        // renotify: true forces the phone to buzz and interrupt even if an older alert exists
         renotify: true,
-        // requireInteraction keeps the alert visible on the screen until dismissed
+        // requireInteraction tells Android this is an urgent task that requires attention
         requireInteraction: true,
+        // silent: false explicitly demands an audible and tactile alert from the OS
+        silent: false,
+        // Distinct alert vibration pulse (Buzz - Pause - Long Buzz - Pause - Buzz)
+        vibrate: [300, 100, 400, 100, 400],
+        timestamp: Date.now(),
+        // Action buttons often trigger Android to elevate the notification into a heads-up banner
+        actions: [
+            {
+                action: 'open_app',
+                title: 'Open Laundry Card'
+            }
+        ],
         data: {
-            url: data.url || '/',
+            url: data.url || '/profile',
         },
-        vibrate: [200, 100, 200],
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// When student taps notification, open or focus the app
+// When student taps notification or action button, open and focus the app
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 

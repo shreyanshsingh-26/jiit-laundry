@@ -460,6 +460,14 @@ export default function ProfilePage() {
                 }
             }
 
+                        // Send a message to the service worker to show a welcome notification immediately.
+            // This forces Android to create the notification channel at high importance on first subscribe,
+            // ensuring all future push notifications pop as banners with sound and vibration.
+            const activeSW = registration.active;
+            if (activeSW) {
+                activeSW.postMessage({ type: 'SHOW_WELCOME_NOTIFICATION' });
+            }
+
             localStorage.setItem('push_notifications_enabled', 'true');
             setPushEnabled(true);
         } catch (err: unknown) {
