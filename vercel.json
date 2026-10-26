@@ -1,8 +1,12 @@
 {
   "crons": [
     {
-      "path": "/api/cron/laundry-reminder",
-      "schedule": "45 20 * * *"
+      "path": "/api/cron/laundry-reminder?slot=1",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/laundry-reminder?slot=2",
+      "schedule": "30 9 * * *"
     }
   ]
 }

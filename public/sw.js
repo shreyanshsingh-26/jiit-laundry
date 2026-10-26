@@ -1,5 +1,3 @@
-/* eslint-disable no-restricted-globals */
-
 // JIIT Laundry PWA - Service Worker for Push Notifications
 // File: public/sw.js
 
@@ -23,23 +21,18 @@ self.addEventListener('push', (event) => {
     }
 
     const title = data.title || 'JIIT Laundry';
-    // Use an epoch-based tag so every new 2 PM alert triggers a fresh heads-up interrupt
     const uniqueTag = data.tag || `jiit-laundry-${Date.now()}`;
 
     const options = {
         body: data.body || 'You have a new laundry update.',
         icon: '/logo.png',
+        badge: '/badge-icon.png', // Transparent Design 3 silhouette for status bar
         tag: uniqueTag,
-        // renotify: true forces the phone to buzz and interrupt even if an older alert exists
         renotify: true,
-        // requireInteraction tells Android this is an urgent task that requires attention
         requireInteraction: true,
-        // silent: false explicitly demands an audible and tactile alert from the OS
         silent: false,
-        // Distinct alert vibration pulse (Buzz - Pause - Long Buzz - Pause - Buzz)
         vibrate: [300, 100, 400, 100, 400],
         timestamp: Date.now(),
-        // Action buttons often trigger Android to elevate the notification into a heads-up banner
         actions: [
             {
                 action: 'open_app',
