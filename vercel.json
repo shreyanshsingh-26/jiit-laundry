@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/laundry-reminder",
-      "schedule": "0 17 * * *"
+      "schedule": "45 20 * * *"
     }
   ]
 }
