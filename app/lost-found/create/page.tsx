@@ -31,9 +31,7 @@ const QUICK_SUGGESTIONS = [
     'Bedsheet',
     'Shorts',
     'Jeans',
-    'Earphones',
-    'Bottle',
-    'Calculator',
+    'Shirt',
 ];
 
 // Client-side image compressor for quick mobile uploads (< 120 KB)
@@ -375,7 +373,7 @@ export default function CreateLostFoundPage() {
                             type="text"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
-                            placeholder={type === 'lost' ? 'e.g. Navy Blue Hoodie, Casio fx-991CW' : 'e.g. Grey Puma Trackpants, Boat Earphones'}
+                            placeholder={type === 'lost' ? 'e.g. Navy Blue Hoodie, Puma Tshirt' : 'e.g. Grey Puma Trackpants, Black Towel'}
                             maxLength={80}
                             required
                             className="w-full px-3.5 py-3 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition"
@@ -415,7 +413,7 @@ export default function CreateLostFoundPage() {
                             type="text"
                             value={brand}
                             onChange={(e) => setBrand(e.target.value)}
-                            placeholder="e.g. Zara, Nike, Casio, Apple, H&M"
+                            placeholder="e.g. Zara, Nike, Puma, H&M"
                             maxLength={50}
                             className="w-full px-3.5 py-3 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-[#2DD4BF] focus:ring-1 focus:ring-[#2DD4BF] transition"
                         />

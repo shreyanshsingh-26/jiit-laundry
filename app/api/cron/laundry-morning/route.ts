@@ -1,5 +1,5 @@
 // app/api/cron/laundry-morning/route.ts
-// Runs every day at 10:00 AM IST (04:30 UTC) via Vercel Cron
+// Runs every day at 10:00 AM IST via cron-job.org
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -25,6 +25,13 @@ function getTodayCycles(): string[] {
     return Object.entries(CYCLE_DAY_MAP)
         .filter(([, days]) => days.includes(dayOfWeek))
         .map(([cycle]) => cycle);
+}
+
+function formatFirstName(rawFullName?: string | null): string {
+    if (!rawFullName) return '';
+    const firstWord = rawFullName.trim().split(/\s+/)[0];
+    if (!firstWord) return '';
+    return firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase();
 }
 
 export async function GET(request: Request) {
@@ -62,7 +69,7 @@ export async function GET(request: Request) {
 
         const userIds = assignments.map((a) => a.user_id);
 
-        // 2. Fetch subscriptions and profile names in parallel
+        // 2. Fetch subscriptions and profiles
         const [subRes, profRes] = await Promise.all([
             supabaseAdmin
                 .from('push_subscriptions')
@@ -70,7 +77,7 @@ export async function GET(request: Request) {
                 .in('user_id', userIds),
             supabaseAdmin
                 .from('profiles')
-                .select('id, full_name, name')
+                .select('id, full_name')
                 .in('id', userIds),
         ]);
 
@@ -82,12 +89,11 @@ export async function GET(request: Request) {
             return NextResponse.json({ message: 'No push subscriptions found.', studentCount: assignments.length });
         }
 
-        // Map user_id to first_name
+        // Map user_id to capitalized first name (e.g. "Shreyansh")
         const nameMap = new Map<string, string>();
         for (const p of profiles) {
-            const rawName = p.full_name || p.name || '';
-            const first = rawName.trim().split(/\s+/)[0] || '';
-            if (first) nameMap.set(p.id, first);
+            const formatted = formatFirstName(p.full_name);
+            if (formatted) nameMap.set(p.id, formatted);
         }
 
         // 3. Send morning push notifications
@@ -99,8 +105,8 @@ export async function GET(request: Request) {
             subscriptions.map(async (sub) => {
                 const firstName = nameMap.get(sub.user_id);
                 const bodyText = firstName
-                    ? `It's laundry day, ${firstName}! 🧺 Don't forget to drop off or collect your laundry later today.`
-                    : `It's laundry day! 🧺 Don't forget to drop off or collect your laundry later today.`;
+                    ? `It's your laundry day, ${firstName}! 🧺 Don't forget to drop off or collect your laundry later today.`
+                    : `It's your laundry day! 🧺 Don't forget to drop off or collect your laundry later today.`;
 
                 const result = await sendPushNotification(
                     { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
