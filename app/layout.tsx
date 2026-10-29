@@ -1,3 +1,4 @@
+import Script from 'next/script';
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 // Import PWA Installer component
@@ -37,7 +38,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC]">
 
         {/* Early PWA Install capture and Immediate Service Worker Registration */}
-        <script
+        <Script
+          id="pwa-install-early-capture"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
             // Capture beforeinstallprompt early before React components mount

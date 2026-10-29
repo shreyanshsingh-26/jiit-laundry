@@ -29,6 +29,8 @@ import {
     AlertCircle,
     Repeat,
     Lightbulb,
+    Users,
+    Layers,
 } from 'lucide-react';
 
 interface ReportItem {
@@ -167,6 +169,14 @@ const CYCLE_LABELS: Record<string, string> = {
     wed_sat: 'Wed / Sat',
 };
 
+function getTodayCycleLabel(): string {
+    const day = new Date().getDay();
+    if (day === 1 || day === 4) return 'Mon & Thu Cycle';
+    if (day === 2 || day === 5) return 'Tue & Fri Cycle';
+    if (day === 3 || day === 6) return 'Wed & Sat Cycle';
+    return 'Sunday (No regular cycle)';
+}
+
 export default function ModHelpdeskPage() {
     const supabase = useMemo(() => createClient(), []);
     const [activeTab, setActiveTab] = useState<'reports' | 'notices'>('reports');
@@ -200,6 +210,7 @@ export default function ModHelpdeskPage() {
     const [newNoticeTitle, setNewNoticeTitle] = useState('');
     const [newNoticeMessage, setNewNoticeMessage] = useState('');
     const [newNoticeUrgent, setNewNoticeUrgent] = useState(false);
+    const [noticeAudience, setNoticeAudience] = useState<'all' | 'today_cycle'>('all');
     const [creatingNotice, setCreatingNotice] = useState(false);
     const [createNoticeError, setCreateNoticeError] = useState('');
 
@@ -210,6 +221,8 @@ export default function ModHelpdeskPage() {
 
     // Delete Confirmation
     const [confirmDeleteNotice, setConfirmDeleteNotice] = useState<AnnouncementItem | null>(null);
+
+    const todayCycleText = getTodayCycleLabel();
 
     // Helper for audit trail logging
     const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
@@ -310,6 +323,7 @@ export default function ModHelpdeskPage() {
                     "All operations for all students resume tomorrow with the normal cycle working day-wise. Today's cycle students can collect their washed clothes lot tomorrow."
                 );
                 setNewNoticeUrgent(true);
+                setNoticeAudience('today_cycle'); // Lot delayed defaults to today's cycle!
                 setShowCreateNoticeModal(true);
             }, 0);
         }
@@ -508,7 +522,7 @@ export default function ModHelpdeskPage() {
                 return;
             }
 
-            // Triggers 4 & 5: Broadcast Web Push notification to all students
+            // Triggers 4 & 5: Broadcast Web Push notification (with audience targeting)
             try {
                 await fetch('/api/push/notify', {
                     method: 'POST',
@@ -519,6 +533,7 @@ export default function ModHelpdeskPage() {
                             title: newNoticeTitle.trim(),
                             isUrgent: newNoticeUrgent,
                             announcementId: inserted?.id,
+                            audience: noticeAudience, // 'all' or 'today_cycle'
                         },
                     }),
                 });
@@ -528,21 +543,26 @@ export default function ModHelpdeskPage() {
 
             await logActivity(
                 'notice_broadcast',
-                `Broadcasted Notice: "${newNoticeTitle.trim()}"${newNoticeUrgent ? ' (URGENT)' : ''}`,
+                `Broadcasted Notice: "${newNoticeTitle.trim()}" (${noticeAudience === 'today_cycle' ? "Today's Cycle Only" : 'All Students'})`,
                 {
                     title: newNoticeTitle.trim(),
                     is_urgent: newNoticeUrgent,
+                    audience: noticeAudience,
                 }
             );
 
             if (inserted) {
-                setNotices((prev) => [inserted as AnnouncementItem, ...prev]);
+                setNotices((prev) => [
+                    inserted as AnnouncementItem,
+                    ...prev.filter((n) => n.id !== inserted.id),
+                ]);
             }
 
             setShowCreateNoticeModal(false);
             setNewNoticeTitle('');
             setNewNoticeMessage('');
             setNewNoticeUrgent(false);
+            setNoticeAudience('all');
         } catch (err) {
             console.error('Publish notice error:', err);
             setCreateNoticeError('Something went wrong. Please try again.');
@@ -665,11 +685,10 @@ export default function ModHelpdeskPage() {
                             <h1 className="text-base sm:text-xl font-black text-white tracking-tight">
                                 Student App Helpdesk
                             </h1>
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${
-                                openCount > 0
-                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                                    : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                            }`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${openCount > 0
+                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                }`}>
                                 {openCount > 0 ? `${openCount} OPEN TICKETS` : 'ALL CLEAR'}
                             </span>
                         </div>
@@ -927,6 +946,7 @@ export default function ModHelpdeskPage() {
                                 setNewNoticeTitle('');
                                 setNewNoticeMessage('');
                                 setNewNoticeUrgent(false);
+                                setNoticeAudience('all');
                                 setCreateNoticeError('');
                                 setShowCreateNoticeModal(true);
                             }}
@@ -953,12 +973,12 @@ export default function ModHelpdeskPage() {
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {filteredNotices.map((n) => {
+                            {filteredNotices.map((n, idx) => {
                                 const isExpired = n.expires_at <= nowISO;
 
                                 return (
                                     <div
-                                        key={n.id}
+                                        key={`${n.id}-${idx}`}
                                         onClick={() => void handleViewNotice(n)}
                                         className={`rounded-3xl p-5 border flex flex-col justify-between space-y-3 transition cursor-pointer group ${isExpired
                                             ? 'bg-[#090E13]/60 border-white/5 opacity-70 hover:opacity-100'
@@ -1466,7 +1486,7 @@ export default function ModHelpdeskPage() {
                                 </div>
                                 <div>
                                     <h3 className="text-base font-extrabold text-white">Broadcast Notice</h3>
-                                    <p className="text-[11px] text-[#94A3B8]">Visible to all students on the app.</p>
+                                    <p className="text-[11px] text-[#94A3B8]">Send push alert to hostel residents.</p>
                                 </div>
                             </div>
                             <button
@@ -1483,6 +1503,54 @@ export default function ModHelpdeskPage() {
                                 {createNoticeError}
                             </div>
                         )}
+
+                        {/* Audience Selector */}
+                        <div>
+                            <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
+                                Push Notification Audience *
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setNoticeAudience('all')}
+                                    className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${noticeAudience === 'all'
+                                        ? 'bg-emerald-500/15 border-emerald-500/60 shadow-[0_0_15px_rgba(16,185,129,0.15)]'
+                                        : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                                        }`}
+                                >
+                                    <div className="flex items-center justify-between w-full mb-1">
+                                        <div className="flex items-center gap-1.5">
+                                            <Users className={`w-3.5 h-3.5 ${noticeAudience === 'all' ? 'text-emerald-400' : 'text-[#94A3B8]'}`} />
+                                            <span className="text-xs font-bold text-white">All Students</span>
+                                        </div>
+                                        <span className={`w-2 h-2 rounded-full ${noticeAudience === 'all' ? 'bg-emerald-400' : 'bg-white/20'}`} />
+                                    </div>
+                                    <p className="text-[10px] text-[#94A3B8] leading-tight mt-0.5">
+                                        Whole hostel receives alert
+                                    </p>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setNoticeAudience('today_cycle')}
+                                    className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${noticeAudience === 'today_cycle'
+                                        ? 'bg-sky-500/15 border-sky-500/60 shadow-[0_0_15px_rgba(56,189,248,0.15)]'
+                                        : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                                        }`}
+                                >
+                                    <div className="flex items-center justify-between w-full mb-1">
+                                        <div className="flex items-center gap-1.5">
+                                            <Layers className={`w-3.5 h-3.5 ${noticeAudience === 'today_cycle' ? 'text-sky-400' : 'text-[#94A3B8]'}`} />
+                                            <span className="text-xs font-bold text-white">Today&apos;s Cycle</span>
+                                        </div>
+                                        <span className={`w-2 h-2 rounded-full ${noticeAudience === 'today_cycle' ? 'bg-sky-400' : 'bg-white/20'}`} />
+                                    </div>
+                                    <p className="text-[10px] text-sky-300 font-semibold leading-tight mt-0.5 truncate">
+                                        {todayCycleText}
+                                    </p>
+                                </button>
+                            </div>
+                        </div>
 
                         <div>
                             <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold mb-1.5 block">
@@ -1515,15 +1583,20 @@ export default function ModHelpdeskPage() {
                                 type="checkbox"
                                 checked={newNoticeUrgent}
                                 onChange={(e) => setNewNoticeUrgent(e.target.checked)}
-                                className="w-4 h-4 rounded accent-rose-500"
+                                className="w-4 h-4 rounded accent-rose-500 cursor-pointer"
                             />
                             <span className="text-xs text-white font-semibold">Mark as Urgent</span>
-                            <span className="text-[10px] text-[#94A3B8]">(shows red badge to students)</span>
+                            <span className="text-[10px] text-[#94A3B8]">(shows red flash badge to students)</span>
                         </label>
 
                         {newNoticeTitle.trim() && (
                             <div className={`p-3 rounded-xl border space-y-1 ${newNoticeUrgent ? 'bg-rose-950/20 border-rose-500/30' : 'bg-white/[0.02] border-white/10'}`}>
-                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Students Will See:</p>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">Students Will See:</p>
+                                    <span className="text-[9px] font-mono font-bold text-sky-300">
+                                        Audience: {noticeAudience === 'today_cycle' ? `Only ${todayCycleText}` : 'All Students'}
+                                    </span>
+                                </div>
                                 <p className="text-xs text-white font-semibold">{newNoticeTitle.trim()}</p>
                                 {newNoticeMessage.trim() && (
                                     <p className="text-[11px] text-[#94A3B8]">{newNoticeMessage.trim()}</p>

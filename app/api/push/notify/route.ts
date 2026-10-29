@@ -79,20 +79,53 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ success: true });
             }
 
-            // Triggers 4 & 5: Announcements (Normal & Urgent)
+                        // Triggers 4 & 5: Announcements (Targeted by Cycle or All)
             case 'announcement': {
-                const { title, isUrgent, announcementId } = payload;
-                const pushTitle = isUrgent ? 'URGENT Hostel Notice' : 'New Hostel Notice';
+                const { title, isUrgent, announcementId, audience } = payload;
+                const pushTitle = isUrgent ? '🚨 URGENT HOSTEL NOTICE' : '📢 New Hostel Notice';
 
+                // Check if targeting only today's cycle
+                if (audience === 'today_cycle') {
+                    const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+                    let todayCycles: string[] = [];
+                    if (day === 1 || day === 4) todayCycles = ['mon_thu'];
+                    else if (day === 2 || day === 5) todayCycles = ['tue_fri'];
+                    else if (day === 3 || day === 6) todayCycles = ['wed_sat'];
+
+                    if (todayCycles.length > 0) {
+                        const { data: assignments } = await supabase
+                            .from('laundry_assignments')
+                            .select('user_id')
+                            .in('cycle_days', todayCycles)
+                            .eq('status', 'active');
+
+                        const userIds = Array.from(
+                            new Set(assignments?.map((a) => a.user_id).filter(Boolean))
+                        );
+
+                        await Promise.allSettled(
+                            userIds.map((uid) =>
+                                sendPushToUser(uid, {
+                                    title: pushTitle,
+                                    body: title || 'A new announcement has been posted for your cycle.',
+                                    url: '/community',
+                                    tag: `announcement-${announcementId || Date.now()}`,
+                                })
+                            )
+                        );
+                        return NextResponse.json({ success: true, count: userIds.length, target: todayCycles[0] });
+                    }
+                }
+
+                // Default: Broadcast to all subscribed students
                 await broadcastPush({
                     title: pushTitle,
                     body: title || 'A new announcement has been posted.',
                     url: '/community',
                     tag: `announcement-${announcementId || Date.now()}`,
                 });
-                return NextResponse.json({ success: true });
+                return NextResponse.json({ success: true, target: 'all' });
             }
-
             // Trigger 6: Admin Laundry Override
             case 'laundry_override': {
                 const { studentUserId, laundryNumber, cycleLabel } = payload;
@@ -105,6 +138,22 @@ export async function POST(req: NextRequest) {
                     body: `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`,
                     url: '/profile',
                     tag: `assignment-${studentUserId}`,
+                });
+                return NextResponse.json({ success: true });
+            }
+                        // Trigger 7: Counter Status / Override Broadcast
+            case 'counter_status': {
+                const { isClosed, reason } = payload;
+                const pushTitle = isClosed ? '🚨 Laundry Counter Closed' : '✅ Laundry Counter Reopened';
+                const pushBody = isClosed
+                    ? `Notice: ${reason || 'Counter is closed temporarily.'}`
+                    : 'The laundry counter has resumed its normal operational schedule.';
+
+                await broadcastPush({
+                    title: pushTitle,
+                    body: pushBody,
+                    url: '/record',
+                    tag: 'counter-status-alert',
                 });
                 return NextResponse.json({ success: true });
             }

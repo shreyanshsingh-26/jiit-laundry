@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
@@ -119,6 +119,8 @@ export default function RecordPage() {
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
 
+    // Hydration guard to ensure zero hydration mismatch
+    const mounted = useSyncExternalStore(() => () => { }, () => true, () => false);
     // Stale-While-Revalidate Instant State Initialization
     const [userId, setUserId] = useState<string | null>(null);
 
@@ -169,7 +171,6 @@ export default function RecordPage() {
         return null;
     });
 
-    // If cache already exists, don't show initial loading skeleton
     const [loading, setLoading] = useState<boolean>(() => {
         if (typeof window !== 'undefined') {
             const hasAssign = Boolean(sessionStorage.getItem('jiit_record_assign_cache'));
@@ -291,7 +292,6 @@ export default function RecordPage() {
                     'jiitlaundry.help@gmail.com',
                 ];
 
-                // Allow admin to preview student view if opened via "Student View" button
                 const isPreview = typeof window !== 'undefined' && window.location.search.includes('preview=student');
 
                 if (!isPreview && ADMIN_EMAILS.includes((user.email || '').toLowerCase().trim())) {
@@ -448,11 +448,11 @@ export default function RecordPage() {
     const glowViaColor = isCounterOverridden
         ? 'via-rose-500'
         : isAfterClose
-            ? 'via-red-400'
+            ? 'via-red-500'
             : isBeforeOpen
-                ? 'via-cyan-300'
+                ? 'via-cyan-400'
                 : isCounterOpen
-                    ? (isClosingSoon ? 'via-red-400' : 'via-fuchsia-400')
+                    ? (isClosingSoon ? 'via-red-500' : 'via-fuchsia-400')
                     : 'via-[#2DD4BF]';
 
     const statusTextColor = isCounterOverridden
@@ -557,7 +557,6 @@ export default function RecordPage() {
                 .eq('status', 'active');
             if (dbErr) throw dbErr;
 
-            // Log activity to audit trail
             await logActivity(
                 'card_photo_uploaded',
                 `Uploaded Physical Laundry Card Photo (#${assignment?.laundry_number || 'Card'})`,
@@ -635,7 +634,6 @@ export default function RecordPage() {
                 }
             }
 
-            // Log upload activity to audit trail
             await logActivity(
                 'slip_uploaded',
                 `Uploaded Laundry Slip for ${todayStr} (${label})`,
@@ -661,7 +659,6 @@ export default function RecordPage() {
             const { error } = await supabase.from('laundry_slips').delete().eq('id', slipToDelete.id);
             if (error) throw error;
 
-            // Log deletion activity to audit trail
             await logActivity(
                 'slip_deleted',
                 `Deleted Laundry Slip for ${slipToDelete.laundry_date}`,
@@ -756,8 +753,8 @@ export default function RecordPage() {
                             </span>
                         )}
                     </button>
-                    <button 
-                        onClick={() => router.push('/profile')} 
+                    <button
+                        onClick={() => router.push('/profile')}
                         className="w-8 h-8 rounded-xl glass-panel border border-white/15 flex items-center justify-center active:scale-95 transition cursor-pointer hover:border-[#2DD4BF]/40"
                         title="Settings & Profile"
                     >
@@ -767,8 +764,8 @@ export default function RecordPage() {
             </header>
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
-                {/* Cold Start Skeleton Pulse Loader */}
-                {loading && !assignment && slips.length === 0 ? (
+                {/* Hydration-safe initial loader */}
+                {!mounted || (loading && !assignment && slips.length === 0) ? (
                     <div className="space-y-4 animate-pulse">
                         <div className="h-44 rounded-3xl bg-white/[0.04] border border-white/10" />
                         <div className="h-28 rounded-3xl bg-white/[0.03] border border-white/10" />
@@ -943,7 +940,7 @@ export default function RecordPage() {
                                             <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
                                         </h2>
                                         <p className="text-xs text-[#94A3B8]">
-                                            Slot concluded at 6:30 PM. Next drop-off:{' '}
+                                            Laundry closed at 6:30 PM. Next drop-off:{' '}
                                             <strong className="text-white">{nextCycleDayName}</strong>.
                                         </p>
                                         <div className="mt-1 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/35 text-center shadow-[0_0_12px_rgba(239,68,68,0.18)]">
@@ -1009,10 +1006,10 @@ export default function RecordPage() {
                                     ref={carouselRef}
                                     className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1"
                                 >
-                                    {announcements.map((ann) => {
+                                    {announcements.map((ann, idx) => {
                                         const isVerifiedByMe = ann.upvoters?.includes(userId || '');
                                         return (
-                                            <div key={ann.id} className="min-w-[85%] snap-start glass-panel rounded-2xl p-4 border border-white/15 space-y-2.5 shadow-lg relative overflow-hidden">
+                                            <div key={`${ann.id}-${idx}`} className="min-w-[85%] snap-start glass-panel rounded-2xl p-4 border border-white/15 space-y-2.5 shadow-lg relative overflow-hidden">
                                                 <div className={`absolute top-0 left-0 bottom-0 w-1 ${ann.is_urgent ? 'bg-red-500' : 'bg-amber-400'}`} />
                                                 <div className="flex items-center justify-between text-[10px] pl-1">
                                                     <span className={`font-bold px-2 py-0.5 rounded-full ${ann.is_urgent ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>

@@ -478,7 +478,7 @@ export default function LostFoundPage() {
                             }`}
                     >
                         <span>All</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/10 text-white/70">
+                        <span suppressHydrationWarning className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-white/10 text-white/70">
                             {posts.length}
                         </span>
                     </button>
