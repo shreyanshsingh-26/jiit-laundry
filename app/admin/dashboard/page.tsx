@@ -26,6 +26,11 @@ import {
     Activity,
     AlertTriangle,
     ExternalLink,
+    Bell,
+    Send,
+    Sun,
+    Clock,
+    AlertCircle,
 } from 'lucide-react';
 
 interface StudentProfile {
@@ -151,9 +156,45 @@ export default function AdminDashboard() {
     const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'resolved'>('all');
     const [resolvingId, setResolvingId] = useState<string | null>(null);
 
+    // ─── Manual Push Notification Failsafe State ─────────────────────────────────
+    const [pushModalOpen, setPushModalOpen] = useState(false);
+    const [pushTarget, setPushTarget] = useState<'morning' | 'reminder' | null>(null);
+    const [dispatchingPush, setDispatchingPush] = useState(false);
+    const [lastDispatched, setLastDispatched] = useState<{ morning?: string; reminder?: string }>({});
+
     const showToast = (msg: string) => {
         setToastMessage(msg);
         setTimeout(() => setToastMessage(null), 3500);
+    };
+
+    // ─── Manual Push Dispatch Handler ───────────────────────────────────────────
+    const handleConfirmPush = async () => {
+        if (!pushTarget) return;
+        try {
+            setDispatchingPush(true);
+            const endpoint = pushTarget === 'morning'
+                ? '/api/cron/laundry-morning?test=jiit2026'
+                : '/api/cron/laundry-reminder?test=jiit2026';
+
+            const res = await fetch(endpoint);
+            const data = await res.json();
+
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setLastDispatched((prev) => ({ ...prev, [pushTarget]: timeStr }));
+
+            if (data.success) {
+                showToast(`🚀 ${pushTarget === 'morning' ? '10 AM Morning Reminder' : '3 PM Counter Alert'} sent to ${data.count ?? data.delivered ?? 'targeted'} students!`);
+            } else {
+                showToast(`⚠️ Push response: ${data.message || data.error || 'Triggered'}`);
+            }
+            setPushModalOpen(false);
+            setPushTarget(null);
+        } catch (err) {
+            console.error('Manual push dispatch failed:', err);
+            showToast('❌ Failed to trigger push. Check internet connection.');
+        } finally {
+            setDispatchingPush(false);
+        }
     };
 
     // ─── Data Loaders ────────────────────────────────────────────────────────────
@@ -587,6 +628,92 @@ export default function AdminDashboard() {
                                 <p className="text-[11px] text-slate-400 mt-1 truncate">
                                     {override.is_override ? override.reason : 'Standard timetable'}
                                 </p>
+                            </div>
+                        </div>
+
+                        {/* ====== MANUAL PUSH NOTIFICATION FAILSAFE CARD ====== */}
+                        <div className="rounded-3xl p-6 bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-violet-950/20 border border-violet-500/30 backdrop-blur-2xl shadow-2xl relative overflow-hidden space-y-5">
+                            <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-violet-400/60 to-transparent" />
+
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-7 h-7 rounded-xl bg-violet-500/20 border border-violet-500/40 flex items-center justify-center text-violet-400">
+                                            <Bell className="w-4 h-4" />
+                                        </div>
+                                        <h3 className="text-sm font-black text-white uppercase tracking-wider font-mono flex items-center gap-2">
+                                            Manual Push Notification Failsafe
+                                        </h3>
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                                            INSTANT BYPASS
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-slate-400">
+                                        Bypass cron-job.org and test or force-send automated pushes to today&apos;s active cycle students right now.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {/* Button 1: 10 AM Morning Reminder */}
+                                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-amber-500/40 transition flex flex-col justify-between gap-4">
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <span className="flex items-center gap-1.5 text-xs font-black text-amber-300 font-mono">
+                                                <Sun className="w-4 h-4 text-amber-400" /> 10:00 AM Morning Reminder
+                                            </span>
+                                            {lastDispatched.morning && (
+                                                <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                                                    ✓ Sent at {lastDispatched.morning}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-slate-400 leading-relaxed">
+                                            Alerts today&apos;s scheduled cycle students: <em>&quot;☀️ Laundry Drop-off Today: Counter opens 4:00 PM – 6:30 PM.&quot;</em>
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        onClick={() => {
+                                            setPushTarget('morning');
+                                            setPushModalOpen(true);
+                                        }}
+                                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600/30 to-amber-500/20 hover:from-amber-600/50 hover:to-amber-500/40 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-lg shadow-amber-500/10"
+                                    >
+                                        <Send className="w-3.5 h-3.5 text-amber-400" />
+                                        <span>Dispatch 10 AM Push</span>
+                                    </button>
+                                </div>
+
+                                {/* Button 2: 3 PM Counter Ready Alert */}
+                                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-teal-500/40 transition flex flex-col justify-between gap-4">
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <span className="flex items-center gap-1.5 text-xs font-black text-teal-300 font-mono">
+                                                <Clock className="w-4 h-4 text-teal-400" /> 3:00 PM Counter Alert
+                                            </span>
+                                            {lastDispatched.reminder && (
+                                                <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                                                    ✓ Sent at {lastDispatched.reminder}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-slate-400 leading-relaxed">
+                                            Alerts today&apos;s scheduled cycle students: <em>&quot;🧺 Counter Opens in 1 Hour: 4:00 PM – 6:30 PM today.&quot;</em>
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        onClick={() => {
+                                            setPushTarget('reminder');
+                                            setPushModalOpen(true);
+                                        }}
+                                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600/30 to-teal-500/20 hover:from-teal-600/50 hover:to-teal-500/40 border border-teal-500/40 text-teal-200 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer shadow-lg shadow-teal-500/10"
+                                    >
+                                        <Send className="w-3.5 h-3.5 text-teal-400" />
+                                        <span>Dispatch 3 PM Push</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -1054,6 +1181,74 @@ export default function AdminDashboard() {
                                     ))}
                                 </div>
                             )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ====== CONFIRMATION MODAL FOR MANUAL PUSH FAILSAFE ====== */}
+            {pushModalOpen && pushTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+                    <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-violet-500/40 p-6 space-y-5 shadow-2xl relative">
+                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div className="flex items-center gap-2 text-violet-400">
+                                <AlertCircle className="w-5 h-5 text-amber-400" />
+                                <h3 className="text-sm font-bold text-white">Confirm Manual Push Dispatch</h3>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    if (!dispatchingPush) {
+                                        setPushModalOpen(false);
+                                        setPushTarget(null);
+                                    }
+                                }}
+                                className="text-slate-400 hover:text-white"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-3">
+                            <p className="text-xs text-slate-300 leading-relaxed">
+                                You are about to immediately dispatch the{' '}
+                                <strong className="text-white font-mono">
+                                    {pushTarget === 'morning' ? '10:00 AM Drop-off Reminder' : '3:00 PM Counter Alert'}
+                                </strong>{' '}
+                                push notification to all students assigned to today&apos;s active laundry cycle.
+                            </p>
+                            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-200/90 leading-relaxed">
+                                ⚠️ This triggers an actual push notification sound & vibration on all subscribed student devices.
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3 pt-2">
+                            <button
+                                onClick={() => {
+                                    setPushModalOpen(false);
+                                    setPushTarget(null);
+                                }}
+                                disabled={dispatchingPush}
+                                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleConfirmPush}
+                                disabled={dispatchingPush}
+                                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-violet-500/20 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                            >
+                                {dispatchingPush ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <span>Dispatching...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Send className="w-3.5 h-3.5" />
+                                        <span>Confirm & Send Now</span>
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>

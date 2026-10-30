@@ -115,7 +115,6 @@ export default function AdminOverviewPage() {
             try {
                 if (isMounted) setRefreshing(true);
 
-                // ⚡ 1. Fetch Activity Logs FIRST so they never get delayed or blocked
                 const { data: logsData, error: logsError } = await supabase
                     .from('activity_logs')
                     .select('*')
@@ -128,7 +127,6 @@ export default function AdminOverviewPage() {
                     setRecentActivity(logsData as ActivityEvent[]);
                 }
 
-                // 2. Metrics (Students, Slips, Notices, Reports, Counter Override)
                 const [
                     { data: profs },
                     { data: slps },
@@ -165,7 +163,6 @@ export default function AdminOverviewPage() {
                     setLastUpdated(new Date().toLocaleTimeString());
                 }
 
-                // 3. Storage Bucket Counting (Runs asynchronously without blocking logs)
                 async function getExactBucketCount(bucketName: string): Promise<number> {
                     try {
                         const { data, error } = await supabase.storage
@@ -227,7 +224,6 @@ export default function AdminOverviewPage() {
 
         void fetchDashboardData();
 
-        // ⚡ Live Realtime Activity Stream (Appends incoming events)
         const channel = supabase
             .channel('admin_realtime_activity')
             .on(
@@ -248,12 +244,10 @@ export default function AdminOverviewPage() {
             isMounted = false;
             void supabase.removeChannel(channel);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]);
+    }, [refreshKey, supabase]);
 
     const totalStorageFiles = Object.values(bucketCounts).reduce((a, b) => a + b, 0);
 
-    // Quick Notice Submission Handler
     async function handlePostNotice(e: React.FormEvent) {
         e.preventDefault();
         if (!noticeTitle.trim()) return;
@@ -276,7 +270,6 @@ export default function AdminOverviewPage() {
 
             if (error) throw error;
 
-            // Audit log
             await supabase.from('activity_logs').insert({
                 user_id: user?.id,
                 actor_name: 'Laundry Admin',
@@ -304,10 +297,9 @@ export default function AdminOverviewPage() {
 
     return (
         <div className="space-y-6">
-                              {/* Top Bar */}
+            {/* Top Bar */}
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                    {/* ✨ Glowing Amber Sparkles Squircle */}
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.25)]">
                         <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
@@ -328,7 +320,6 @@ export default function AdminOverviewPage() {
                     </div>
                 </div>
 
-                {/* 🖥️ Desktop Only: Synced Time & Refresh (Hidden on mobile) */}
                 <div className="hidden lg:flex items-center gap-2.5">
                     {lastUpdated && (
                         <span className="text-[11px] font-mono text-[#94A3B8]">
@@ -347,7 +338,7 @@ export default function AdminOverviewPage() {
                 </div>
             </div>
 
-                        {/* 4 Live Metric Cards — 2x2 on Mobile, 4x1 on Desktop */}
+            {/* 4 Live Metric Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 {/* 1. Hostel Mates */}
                 <Link

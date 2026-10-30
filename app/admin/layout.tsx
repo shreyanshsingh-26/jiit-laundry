@@ -21,7 +21,9 @@ import {
     Sparkles,
     RefreshCw,
     BadgeCheck,
+    Bell,
 } from 'lucide-react';
+
 const ADMIN_EMAILS = [
     'shreyxnshsingh@gmail.com',
     'jiitpool@gmail.com',
@@ -45,6 +47,14 @@ const NAV_ITEMS: NavItem[] = [
         color: 'text-violet-400',
         activeBorder: 'border-violet-500/40',
         activeBg: 'bg-violet-500/15',
+    },
+    {
+        name: 'Push Broadcasts',
+        href: '/admin/push',
+        icon: Bell,
+        color: 'text-fuchsia-400',
+        activeBorder: 'border-fuchsia-500/40',
+        activeBg: 'bg-fuchsia-500/15',
     },
     {
         name: 'Counter Desk',
@@ -100,6 +110,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const [showSignOutModal, setShowSignOutModal] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
+
     const handleRefresh = () => {
         setIsRefreshing(true);
         window.dispatchEvent(new CustomEvent('admin-refresh'));
@@ -183,8 +194,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             isMounted = false;
             supabase.removeChannel(counterChannel);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [router]);
+    }, [router, supabase]);
 
     const handleConfirmSignOut = async () => {
         try {
@@ -241,7 +251,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {/* Mobile Header Bar */}
             <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#070B0E]/90 backdrop-blur-md sticky top-0 z-40">
                 <div className="flex items-center gap-2.5">
-                    {/* ☰ Hamburger Menu */}
                     <button
                         type="button"
                         onClick={() => setMobileOpen(!mobileOpen)}
@@ -259,7 +268,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </div>
                 </div>
 
-                {/* 💜 Purple Refresh Button */}
                 <button
                     type="button"
                     onClick={handleRefresh}
@@ -293,7 +301,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ${collapsed ? 'lg:w-20' : 'lg:w-64'}
                 `}
             >
-                {/* Sidebar Header: Separated neatly when collapsed to prevent collision */}
                 <div className="p-4 border-b border-white/10">
                     {!collapsed ? (
                         <div className="flex items-center justify-between">
@@ -321,7 +328,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             </button>
                         </div>
                     ) : (
-                        /* Clean vertical stack when collapsed (NO collision!) */
                         <div className="flex flex-col items-center gap-2.5">
                             <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
                                 <Sparkles className="w-4 h-4" />
@@ -337,7 +343,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </div>
                     )}
 
-                    {/* Live Counter Mode Pill (Expanded only) */}
                     {!collapsed && (
                         <div className="mt-3.5 p-2 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between">
                             <div className="flex items-center gap-2 min-w-0">
@@ -391,7 +396,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                 {/* Sidebar Footer */}
                 <div className="p-3 border-t border-white/10 space-y-2">
-                    {/* Switch to Student View with ?preview=student */}
                     <a
                         href="/record?preview=student"
                         target="_blank"
@@ -407,7 +411,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {!collapsed && <span className="truncate">Student View</span>}
                     </a>
 
-                    {/* Admin Profile Pill & Logout Trigger */}
                     {!collapsed ? (
                         <div className="p-2 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between gap-2">
                             <div className="min-w-0">
@@ -445,7 +448,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
             </main>
 
-            {/* 🚪 SIGN OUT CONFIRMATION MODAL */}
+            {/* Sign Out Confirmation Modal */}
             {showSignOutModal && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-white/15 shadow-[0_0_40px_rgba(0,0,0,0.8)] p-6 space-y-4 animate-in zoom-in-95 duration-150">
