@@ -29,23 +29,27 @@ export async function POST(req: NextRequest) {
         switch (type) {
             // Trigger 2: Admin Ticket Reply
             case 'ticket_reply': {
-                const { ticketId, replySnippet } = payload;
-                if (!ticketId) {
-                    return NextResponse.json({ error: 'Missing ticketId' }, { status: 400 });
+                const { ticketId, studentUserId, replySnippet } = payload;
+
+                // Use the studentUserId directly from payload, or query 'reports' table as fallback
+                let targetUserId = studentUserId;
+
+                if (!targetUserId && ticketId) {
+                    const { data: report } = await supabase
+                        .from('reports')
+                        .select('user_id')
+                        .eq('id', ticketId)
+                        .maybeSingle();
+
+                    targetUserId = report?.user_id;
                 }
 
-                const { data: ticket } = await supabase
-                    .from('complaints_feedback')
-                    .select('user_id')
-                    .eq('id', ticketId)
-                    .maybeSingle();
-
-                if (ticket?.user_id) {
-                    await sendPushToUser(ticket.user_id, {
-                        title: 'Admin Replied to Your Report',
+                if (targetUserId) {
+                    await sendPushToUser(targetUserId, {
+                        title: 'Admin Replied to Your Report 💬',
                         body: replySnippet || 'An admin has updated your complaint/report.',
                         url: '/report',
-                        tag: `ticket-reply-${ticketId}`,
+                        tag: `ticket-reply-${ticketId || Date.now()}`,
                     });
                 }
                 return NextResponse.json({ success: true });
@@ -53,7 +57,7 @@ export async function POST(req: NextRequest) {
 
             // Trigger 3: Lost & Found Laundry Tag Match
             case 'lost_found_tag': {
-                const { laundryNumber, itemTitle, postId } = payload;
+                const { laundryNumber, itemTitle, creatorUserId, postType } = payload;
                 if (!laundryNumber) {
                     return NextResponse.json({ error: 'Missing laundryNumber' }, { status: 400 });
                 }
@@ -68,18 +72,38 @@ export async function POST(req: NextRequest) {
                     .eq('status', 'active')
                     .maybeSingle();
 
-                if (assignment?.user_id) {
+                // Only notify if tag belongs to a registered student, AND it's not their own post
+                if (assignment?.user_id && assignment.user_id !== creatorUserId) {
+                    const isFound = postType === 'found';
+                    const pushTitle = isFound ? `🎉 Found Item Tagged (#${cleanTag})` : `Lost Item Tagged (#${cleanTag})`;
+                    const pushBody = isFound
+                        ? `Someone found a "${itemTitle || 'misplaced item'}" matching your laundry tag #${cleanTag}!`
+                        : `Someone reported a lost item matching laundry tag #${cleanTag}: "${itemTitle}".`;
+
+                    // 1. Send push to device
                     await sendPushToUser(assignment.user_id, {
-                        title: `Lost Item Tagged (#${cleanTag})`,
-                        body: `Someone posted an item matching your laundry tag #${cleanTag}: ${itemTitle || 'View details in app'}`,
-                        url: postId ? `/lost-found/${postId}` : '/lost-found',
+                        title: pushTitle,
+                        body: pushBody,
+                        url: '/lost-found', // Open Lost & Found feed (not a 404 URL)
                         tag: `lost-found-tag-${cleanTag}`,
                     });
+
+                    // 2. Sync to in-app bell notification center
+                    try {
+                        await supabase.from('user_notifications').insert({
+                            user_id: assignment.user_id,
+                            title: pushTitle,
+                            message: pushBody,
+                            type: 'lost_found',
+                            is_read: false,
+                        });
+                    } catch (dbNotifErr) {
+                        console.warn('Could not insert in-app notification:', dbNotifErr);
+                    }
                 }
                 return NextResponse.json({ success: true });
             }
-
-                        // Triggers 4 & 5: Announcements (Targeted by Cycle or All)
+            // Triggers 4 & 5: Announcements (Targeted by Cycle or All)
             case 'announcement': {
                 const { title, isUrgent, announcementId, audience } = payload;
                 const pushTitle = isUrgent ? '🚨 URGENT HOSTEL NOTICE' : '📢 New Hostel Notice';
@@ -126,22 +150,25 @@ export async function POST(req: NextRequest) {
                 });
                 return NextResponse.json({ success: true, target: 'all' });
             }
-            // Trigger 6: Admin Laundry Override
+            // Trigger 6: Admin Laundry Override & Card Clash Resolution
             case 'laundry_override': {
-                const { studentUserId, laundryNumber, cycleLabel } = payload;
+                const { studentUserId, laundryNumber, cycleLabel, title, body } = payload;
                 if (!studentUserId) {
                     return NextResponse.json({ error: 'Missing studentUserId' }, { status: 400 });
                 }
 
+                const pushTitle = title || 'Laundry Assignment Updated';
+                const pushBody = body || `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`;
+
                 await sendPushToUser(studentUserId, {
-                    title: 'Laundry Assignment Updated',
-                    body: `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`,
+                    title: pushTitle,
+                    body: pushBody,
                     url: '/profile',
                     tag: `assignment-${studentUserId}`,
                 });
                 return NextResponse.json({ success: true });
             }
-                        // Trigger 7: Counter Status / Override Broadcast
+            // Trigger 7: Counter Status / Override Broadcast
             case 'counter_status': {
                 const { isClosed, reason } = payload;
                 const pushTitle = isClosed ? '🚨 Laundry Counter Closed' : '✅ Laundry Counter Reopened';

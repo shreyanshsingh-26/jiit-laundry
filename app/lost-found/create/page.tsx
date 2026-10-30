@@ -236,6 +236,8 @@ export default function CreateLostFoundPage() {
                                 laundryNumber: cleanTag,
                                 itemTitle: title.trim(),
                                 postId: newPost?.id,
+                                creatorUserId: userId,
+                                postType: type,
                             },
                         }),
                     });

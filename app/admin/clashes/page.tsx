@@ -361,13 +361,31 @@ export default function CardClashesPage() {
                         .eq('id', registeredOwner.assignmentId);
                     if (deactErr) throw deactErr;
 
-                    // Send In-App Bell Notification to Student A informing them to contact Admin if they contest
+                    // Send In-App Bell Notification to Student A
                     await supabase.from('user_notifications').insert({
                         user_id: registeredOwner.userId,
                         title: `Laundry Card #${cardNum} Ownership Update`,
                         message: `Physical card verification concluded and Card #${cardNum} has been transferred to a verified cardholder. If you believe this decision is incorrect or have your physical card, please contact the administrator on WhatsApp (+91 ${ADMIN_SUPPORT_WA}).`,
                         type: 'assignment_update',
                     });
+
+                    // Send Web Push to Student A
+                    try {
+                        await fetch('/api/push/notify', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                type: 'laundry_override',
+                                payload: {
+                                    studentUserId: registeredOwner.userId,
+                                    title: `Laundry Card #${cardNum} Ownership Update`,
+                                    body: `Card #${cardNum} was transferred to a verified physical holder. If you have questions, please contact admin.`,
+                                },
+                            }),
+                        });
+                    } catch (pErr) {
+                        console.warn('Could not push to previous owner:', pErr);
+                    }
                 }
 
                 // 2. Activate or Insert assignment for Student B (Claimant)
@@ -422,6 +440,24 @@ export default function CardClashesPage() {
                     type: 'assignment_update',
                 });
 
+                // Send Web Push to Student B (Claimant)
+                try {
+                    await fetch('/api/push/notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            type: 'laundry_override',
+                            payload: {
+                                studentUserId: claimantId,
+                                title: `Card #${cardNum} Verified & Activated! 🎉`,
+                                body: `Your ownership claim for Card #${cardNum} has been approved. Your account is active!`,
+                            },
+                        }),
+                    });
+                } catch (pErr) {
+                    console.warn('Could not push to claimant:', pErr);
+                }
+
                 // 5. Write to audit trail
                 await logActivity(
                     'card_clash_awarded',
@@ -450,13 +486,31 @@ export default function CardClashesPage() {
                     .eq('id', decisionCase.id);
                 if (repRejectErr) throw repRejectErr;
 
-                // Notify Student B of the rejection
+                // Notify Student B in-app
                 await supabase.from('user_notifications').insert({
                     user_id: claimantId,
                     title: `Ownership Claim for Card #${cardNum} Not Approved`,
                     message: rejectNote,
                     type: 'report_update',
                 });
+
+                // Send Web Push rejection to Student B
+                try {
+                    await fetch('/api/push/notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            type: 'laundry_override',
+                            payload: {
+                                studentUserId: claimantId,
+                                title: `Card #${cardNum} Claim Not Approved`,
+                                body: rejectNote,
+                            },
+                        }),
+                    });
+                } catch (pErr) {
+                    console.warn('Could not push rejection to claimant:', pErr);
+                }
 
                 await logActivity(
                     'card_clash_rejected',
@@ -490,6 +544,24 @@ export default function CardClashesPage() {
                     message: `Admin is currently verifying ownership with hostel records: "${reviewNote}"`,
                     type: 'report_update',
                 });
+
+                // Send Web Push status update to Student B
+                try {
+                    await fetch('/api/push/notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            type: 'laundry_override',
+                            payload: {
+                                studentUserId: claimantId,
+                                title: `Card #${cardNum} Dispute: Under Review 🔍`,
+                                body: `Admin is verifying physical card records for #${cardNum}.`,
+                            },
+                        }),
+                    });
+                } catch (pErr) {
+                    console.warn('Could not push review status to claimant:', pErr);
+                }
 
                 await logActivity(
                     'card_clash_reviewed',
@@ -555,13 +627,31 @@ export default function CardClashesPage() {
                 .eq('id', resolvingStudent.assignmentId);
             if (updateErr) throw updateErr;
 
-            // Notify reassigned student
+            // Notify reassigned student in-app
             await supabase.from('user_notifications').insert({
                 user_id: resolvingStudent.userId,
                 title: 'Laundry Number Corrected',
                 message: `Your laundry card clash has been resolved by Admin. Your confirmed laundry number is now #${cleanNo}.`,
                 type: 'assignment_update',
             });
+
+            // Send Web Push notification
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'laundry_override',
+                        payload: {
+                            studentUserId: resolvingStudent.userId,
+                            title: 'Laundry Number Corrected',
+                            body: `Your laundry card clash has been resolved. Your confirmed laundry number is now #${cleanNo}.`,
+                        },
+                    }),
+                });
+            } catch (pErr) {
+                console.warn('Could not push reassignment:', pErr);
+            }
 
             await logActivity(
                 'student_reassigned',
@@ -608,7 +698,6 @@ export default function CardClashesPage() {
             {/* Header */}
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                    {/* 🛡️ Glowing Icon Squircle */}
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0 shadow-[0_0_20px_rgba(244,63,94,0.25)]">
                         <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
@@ -628,7 +717,6 @@ export default function CardClashesPage() {
                     </div>
                 </div>
 
-                {/* 🖥️ Desktop Only: Sync System Button */}
                 <div className="hidden lg:flex items-center gap-2">
                     <button
                         type="button"
@@ -642,7 +730,7 @@ export default function CardClashesPage() {
                 </div>
             </div>
 
-            {/* ====== STATISTIC OVERVIEW TILES ====== */}
+            {/* Statistic Overview Tiles */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div
                     onClick={() => {
@@ -735,7 +823,7 @@ export default function CardClashesPage() {
                 </div>
             </div>
 
-            {/* ====== MAIN WORKSPACE TABS ====== */}
+            {/* Main Workspace Tabs */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3 gap-2 overflow-x-auto">
                 <div className="flex items-center gap-2">
                     <button
@@ -796,7 +884,7 @@ export default function CardClashesPage() {
                 </div>
             </div>
 
-            {/* ====== TAB 1: OWNERSHIP DISPUTES (FACEOFF ARENA) ====== */}
+            {/* TAB 1: OWNERSHIP DISPUTES */}
             {activeTab === 'disputes' && (
                 <div className="space-y-4">
                     <div className="flex items-center gap-2">
@@ -1032,9 +1120,9 @@ export default function CardClashesPage() {
                                                                 className="relative h-32 rounded-xl overflow-hidden border border-rose-500/40 bg-black/40 flex items-center justify-center group cursor-pointer shadow-inner"
                                                             >
                                                                 <img
-                                                                    src={caseItem.image_url}
-                                                                    alt="Claimant Physical Card Proof"
-                                                                    className="w-full h-full object-cover group-hover:scale-105 transition"
+                                                                  src={caseItem.image_url}
+                                                                  alt="Claimant Physical Card Proof"
+                                                                  className="w-full h-full object-cover group-hover:scale-105 transition"
                                                                 />
                                                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-bold">
                                                                     <ZoomIn className="w-4 h-4 text-amber-400" />
@@ -1114,7 +1202,7 @@ export default function CardClashesPage() {
                 </div>
             )}
 
-            {/* ====== TAB 2: DATABASE DUPLICATE SCANS ====== */}
+            {/* TAB 2: DATABASE DUPLICATE SCANS */}
             {activeTab === 'scans' && (
                 <div className="space-y-4">
                     {loading ? (
@@ -1234,7 +1322,7 @@ export default function CardClashesPage() {
                 </div>
             )}
 
-            {/* ====== TAB 3: RESOLUTION AUDIT LOG ====== */}
+            {/* TAB 3: RESOLUTION AUDIT LOG */}
             {activeTab === 'history' && (
                 <div className="space-y-4">
                     {loading ? (
@@ -1297,7 +1385,7 @@ export default function CardClashesPage() {
                 </div>
             )}
 
-            {/* ====== TRANSACTIONAL DECISION MODAL ====== */}
+            {/* TRANSACTIONAL DECISION MODAL */}
             {decisionCase && decisionType && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-md rounded-3xl bg-[#0D1117] border border-white/20 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6 space-y-4 animate-in zoom-in-95 duration-200">
@@ -1341,7 +1429,7 @@ export default function CardClashesPage() {
                                         Current holder <strong>{decisionCase.registeredOwner?.fullName || 'Student A'}</strong> will have their assignment unlinked and marked inactive.
                                     </li>
                                     <li>
-                                        Student A will receive an in-app notice with the admin contact WhatsApp (+91 {ADMIN_SUPPORT_WA}) to contest if they think this was made in error.
+                                        Both students will receive real-time push and in-app alerts on their devices.
                                     </li>
                                 </ul>
                             </div>
@@ -1423,7 +1511,7 @@ export default function CardClashesPage() {
                 </div>
             )}
 
-            {/* ====== MODAL: MANUAL REASSIGNMENT (TAB 2) ====== */}
+            {/* MODAL: MANUAL REASSIGNMENT (TAB 2) */}
             {resolvingStudent && (
                 <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-sm rounded-3xl bg-[#0D1117] border border-cyan-500/40 shadow-[0_0_40px_rgba(6,182,212,0.2)] p-5 space-y-4 animate-in zoom-in-95 duration-200">
@@ -1495,7 +1583,7 @@ export default function CardClashesPage() {
                 </div>
             )}
 
-            {/* ====== IMAGE ZOOM MODAL ====== */}
+            {/* IMAGE ZOOM MODAL */}
             {zoomedImage && (
                 <div
                     onClick={() => setZoomedImage(null)}
