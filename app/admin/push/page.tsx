@@ -52,11 +52,9 @@ export default function AdminPushPage() {
                 setLoadingCounts(true);
 
                 // 1. Fetch total subscriptions count
-                const { count: subs } = await supabase
-                    .from('push_subscriptions')
-                    .select('*', { count: 'exact', head: true });
-
-                setSubCount(subs ?? 0);
+                const res = await fetch('/api/admin/push-stats');
+                const data = await res.json();
+                setSubCount(data.count ?? 0);
 
                 // 2. Count of students scheduled today
                 if (todayCycle.cycleKey !== 'none') {
@@ -189,8 +187,8 @@ export default function AdminPushPage() {
             {pushBanner && (
                 <div
                     className={`p-4 rounded-2xl border text-xs font-semibold flex items-center gap-2.5 shadow-xl animate-in fade-in duration-200 ${pushBanner.type === 'success'
-                            ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
-                            : 'bg-rose-950/80 border-rose-500/40 text-rose-200'
+                        ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
+                        : 'bg-rose-950/80 border-rose-500/40 text-rose-200'
                         }`}
                 >
                     <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
@@ -372,8 +370,8 @@ export default function AdminPushPage() {
                                     type="button"
                                     onClick={() => setCustomAudience('cycle')}
                                     className={`py-2 px-3 rounded-xl text-xs font-bold transition border text-left flex items-center gap-1.5 ${customAudience === 'cycle'
-                                            ? 'bg-fuchsia-500/20 border-fuchsia-500/40 text-fuchsia-200'
-                                            : 'bg-white/[0.02] border-white/10 text-[#94A3B8] hover:text-white'
+                                        ? 'bg-fuchsia-500/20 border-fuchsia-500/40 text-fuchsia-200'
+                                        : 'bg-white/[0.02] border-white/10 text-[#94A3B8] hover:text-white'
                                         }`}
                                 >
                                     <span className="w-2 h-2 rounded-full bg-fuchsia-400" />
@@ -384,8 +382,8 @@ export default function AdminPushPage() {
                                     type="button"
                                     onClick={() => setCustomAudience('all')}
                                     className={`py-2 px-3 rounded-xl text-xs font-bold transition border text-left flex items-center gap-1.5 ${customAudience === 'all'
-                                            ? 'bg-fuchsia-500/20 border-fuchsia-500/40 text-fuchsia-200'
-                                            : 'bg-white/[0.02] border-white/10 text-[#94A3B8] hover:text-white'
+                                        ? 'bg-fuchsia-500/20 border-fuchsia-500/40 text-fuchsia-200'
+                                        : 'bg-white/[0.02] border-white/10 text-[#94A3B8] hover:text-white'
                                         }`}
                                 >
                                     <span className="w-2 h-2 rounded-full bg-sky-400" />
