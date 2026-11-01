@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushToUser, broadcastPush } from '@/lib/push-service';
 
+const APP_ICON = '/icons/icon-192x192.png';
+
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
@@ -51,7 +53,6 @@ export async function POST(req: NextRequest) {
 
                     let userIds: string[] = [];
                     if (cycleFilters.length > 0) {
-                        // Check both laundry_assignments and profiles
                         const { data: assignments } = await supabase
                             .from('laundry_assignments')
                             .select('user_id')
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
                                 sendPushToUser(uid, {
                                     title: pushTitle,
                                     body: pushBody,
+                                    icon: APP_ICON,
                                     url: '/record',
                                     tag: `broadcast-${Date.now()}`,
                                 })
@@ -90,6 +92,7 @@ export async function POST(req: NextRequest) {
                 await broadcastPush({
                     title: pushTitle,
                     body: pushBody,
+                    icon: APP_ICON,
                     url: '/record',
                     tag: `broadcast-${Date.now()}`,
                 });
@@ -122,6 +125,7 @@ export async function POST(req: NextRequest) {
                             sendPushToUser(uid, {
                                 title: pushTitle,
                                 body: pushBody,
+                                icon: APP_ICON,
                                 url: '/record',
                                 tag: `laundry-morning-${Date.now()}`,
                             })
@@ -133,6 +137,7 @@ export async function POST(req: NextRequest) {
                 await broadcastPush({
                     title: pushTitle,
                     body: pushBody,
+                    icon: APP_ICON,
                     url: '/record',
                     tag: `laundry-morning-${Date.now()}`,
                 });
@@ -163,6 +168,7 @@ export async function POST(req: NextRequest) {
                             sendPushToUser(uid, {
                                 title: pushTitle,
                                 body: pushBody,
+                                icon: APP_ICON,
                                 url: '/record',
                                 tag: `laundry-reminder-${Date.now()}`,
                             })
@@ -174,6 +180,7 @@ export async function POST(req: NextRequest) {
                 await broadcastPush({
                     title: pushTitle,
                     body: pushBody,
+                    icon: APP_ICON,
                     url: '/record',
                     tag: `laundry-reminder-${Date.now()}`,
                 });
@@ -199,6 +206,7 @@ export async function POST(req: NextRequest) {
                     await sendPushToUser(targetUserId, {
                         title: 'Admin Replied to Your Report 💬',
                         body: replySnippet || 'An admin has updated your complaint/report.',
+                        icon: APP_ICON,
                         url: '/report',
                         tag: `ticket-reply-${ticketId || Date.now()}`,
                     });
@@ -232,6 +240,7 @@ export async function POST(req: NextRequest) {
                     await sendPushToUser(assignment.user_id, {
                         title: pushTitle,
                         body: pushBody,
+                        icon: APP_ICON,
                         url: '/lost-found',
                         tag: `lost-found-tag-${cleanTag}`,
                     });
@@ -279,6 +288,7 @@ export async function POST(req: NextRequest) {
                                 sendPushToUser(uid, {
                                     title: pushTitle,
                                     body: title || 'A new announcement has been posted for your cycle.',
+                                    icon: APP_ICON,
                                     url: '/community',
                                     tag: `announcement-${announcementId || Date.now()}`,
                                 })
@@ -291,6 +301,7 @@ export async function POST(req: NextRequest) {
                 await broadcastPush({
                     title: pushTitle,
                     body: title || 'A new announcement has been posted.',
+                    icon: APP_ICON,
                     url: '/community',
                     tag: `announcement-${announcementId || Date.now()}`,
                 });
@@ -310,6 +321,7 @@ export async function POST(req: NextRequest) {
                 await sendPushToUser(studentUserId, {
                     title: pushTitle,
                     body: pushBody,
+                    icon: APP_ICON,
                     url: '/profile',
                     tag: `assignment-${studentUserId}`,
                 });
@@ -327,6 +339,7 @@ export async function POST(req: NextRequest) {
                 await broadcastPush({
                     title: pushTitle,
                     body: pushBody,
+                    icon: APP_ICON,
                     url: '/record',
                     tag: 'counter-status-alert',
                 });
