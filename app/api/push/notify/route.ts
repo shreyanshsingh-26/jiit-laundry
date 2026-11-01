@@ -27,11 +27,162 @@ export async function POST(req: NextRequest) {
         });
 
         switch (type) {
+            // Trigger 1: Custom Emergency Broadcast / Notice
+            case 'notice_broadcast':
+            case 'notice_posted': {
+                const { title, body: msgBody, targetAudience, cycleDays } = payload;
+                const pushTitle = title ? `🚨 ${title}` : '📢 Laundry Announcement';
+                const pushBody = msgBody || 'A new laundry announcement has been broadcasted.';
+
+                // Target students on today's cycle
+                if (targetAudience === 'cycle_today' || targetAudience === 'today_cycle') {
+                    const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+                    let cycleFilters: string[] = [];
+
+                    if (cycleDays) {
+                        cycleFilters = [cycleDays];
+                    } else if (day === 1 || day === 4) {
+                        cycleFilters = ['mon_thu', 'Mon & Thu', 'Cycle A'];
+                    } else if (day === 2 || day === 5) {
+                        cycleFilters = ['tue_fri', 'Tue & Fri', 'Cycle B'];
+                    } else if (day === 3 || day === 6) {
+                        cycleFilters = ['wed_sat', 'Wed & Sat', 'Cycle C'];
+                    }
+
+                    let userIds: string[] = [];
+                    if (cycleFilters.length > 0) {
+                        // Check both laundry_assignments and profiles
+                        const { data: assignments } = await supabase
+                            .from('laundry_assignments')
+                            .select('user_id')
+                            .in('cycle_days', cycleFilters)
+                            .eq('status', 'active');
+
+                        const { data: profiles } = await supabase
+                            .from('profiles')
+                            .select('id')
+                            .in('cycle_days', cycleFilters);
+
+                        userIds = Array.from(
+                            new Set([
+                                ...(assignments?.map((a) => a.user_id) || []),
+                                ...(profiles?.map((p) => p.id) || []),
+                            ].filter(Boolean))
+                        );
+                    }
+
+                    if (userIds.length > 0) {
+                        await Promise.allSettled(
+                            userIds.map((uid) =>
+                                sendPushToUser(uid, {
+                                    title: pushTitle,
+                                    body: pushBody,
+                                    url: '/record',
+                                    tag: `broadcast-${Date.now()}`,
+                                })
+                            )
+                        );
+                        return NextResponse.json({ success: true, count: userIds.length, target: 'cycle_today' });
+                    }
+                }
+
+                // Default: Broadcast to all subscribed devices
+                await broadcastPush({
+                    title: pushTitle,
+                    body: pushBody,
+                    url: '/record',
+                    tag: `broadcast-${Date.now()}`,
+                });
+                return NextResponse.json({ success: true, target: 'all' });
+            }
+
+            // Trigger 1b: 10:00 AM Morning Drop-off Failsafe
+            case 'laundry_morning': {
+                const day = new Date().getDay();
+                let todayCycles: string[] = [];
+                let cycleLabel = "Today's Cycle";
+
+                if (day === 1 || day === 4) { todayCycles = ['mon_thu', 'Mon & Thu', 'Cycle A']; cycleLabel = 'Cycle A (Mon & Thu)'; }
+                else if (day === 2 || day === 5) { todayCycles = ['tue_fri', 'Tue & Fri', 'Cycle B']; cycleLabel = 'Cycle B (Tue & Fri)'; }
+                else if (day === 3 || day === 6) { todayCycles = ['wed_sat', 'Wed & Sat', 'Cycle C']; cycleLabel = 'Cycle C (Wed & Sat)'; }
+
+                const { data: assignments } = await supabase
+                    .from('laundry_assignments')
+                    .select('user_id')
+                    .in('cycle_days', todayCycles)
+                    .eq('status', 'active');
+
+                const userIds = Array.from(new Set(assignments?.map((a) => a.user_id).filter(Boolean)));
+                const pushTitle = '🧺 Laundry Drop-off Today';
+                const pushBody = `Counter opens 4:00 PM – 6:30 PM today (${cycleLabel}). Keep your laundry bag and slip ready!`;
+
+                if (userIds.length > 0) {
+                    await Promise.allSettled(
+                        userIds.map((uid) =>
+                            sendPushToUser(uid, {
+                                title: pushTitle,
+                                body: pushBody,
+                                url: '/record',
+                                tag: `laundry-morning-${Date.now()}`,
+                            })
+                        )
+                    );
+                    return NextResponse.json({ success: true, count: userIds.length, target: cycleLabel });
+                }
+
+                await broadcastPush({
+                    title: pushTitle,
+                    body: pushBody,
+                    url: '/record',
+                    tag: `laundry-morning-${Date.now()}`,
+                });
+                return NextResponse.json({ success: true, target: 'all' });
+            }
+
+            // Trigger 1c: 3:00 PM Counter Opening Alert Failsafe
+            case 'laundry_reminder': {
+                const day = new Date().getDay();
+                let todayCycles: string[] = [];
+                if (day === 1 || day === 4) todayCycles = ['mon_thu', 'Mon & Thu', 'Cycle A'];
+                else if (day === 2 || day === 5) todayCycles = ['tue_fri', 'Tue & Fri', 'Cycle B'];
+                else if (day === 3 || day === 6) todayCycles = ['wed_sat', 'Wed & Sat', 'Cycle C'];
+
+                const { data: assignments } = await supabase
+                    .from('laundry_assignments')
+                    .select('user_id')
+                    .in('cycle_days', todayCycles)
+                    .eq('status', 'active');
+
+                const userIds = Array.from(new Set(assignments?.map((a) => a.user_id).filter(Boolean)));
+                const pushTitle = '⏰ Counter Opens in 1 Hour';
+                const pushBody = 'Drop-off counter opens 4:00 PM – 6:30 PM today. Remember to carry your laundry bag and slip!';
+
+                if (userIds.length > 0) {
+                    await Promise.allSettled(
+                        userIds.map((uid) =>
+                            sendPushToUser(uid, {
+                                title: pushTitle,
+                                body: pushBody,
+                                url: '/record',
+                                tag: `laundry-reminder-${Date.now()}`,
+                            })
+                        )
+                    );
+                    return NextResponse.json({ success: true, count: userIds.length });
+                }
+
+                await broadcastPush({
+                    title: pushTitle,
+                    body: pushBody,
+                    url: '/record',
+                    tag: `laundry-reminder-${Date.now()}`,
+                });
+                return NextResponse.json({ success: true, target: 'all' });
+            }
+
             // Trigger 2: Admin Ticket Reply
             case 'ticket_reply': {
                 const { ticketId, studentUserId, replySnippet } = payload;
-
-                // Use the studentUserId directly from payload, or query 'reports' table as fallback
                 let targetUserId = studentUserId;
 
                 if (!targetUserId && ticketId) {
@@ -62,7 +213,6 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ error: 'Missing laundryNumber' }, { status: 400 });
                 }
 
-                // Strip non-digits in case user input "#104" or " 104 "
                 const cleanTag = String(laundryNumber).replace(/\D/g, '');
 
                 const { data: assignment } = await supabase
@@ -72,7 +222,6 @@ export async function POST(req: NextRequest) {
                     .eq('status', 'active')
                     .maybeSingle();
 
-                // Only notify if tag belongs to a registered student, AND it's not their own post
                 if (assignment?.user_id && assignment.user_id !== creatorUserId) {
                     const isFound = postType === 'found';
                     const pushTitle = isFound ? `🎉 Found Item Tagged (#${cleanTag})` : `Lost Item Tagged (#${cleanTag})`;
@@ -80,15 +229,13 @@ export async function POST(req: NextRequest) {
                         ? `Someone found a "${itemTitle || 'misplaced item'}" matching your laundry tag #${cleanTag}!`
                         : `Someone reported a lost item matching laundry tag #${cleanTag}: "${itemTitle}".`;
 
-                    // 1. Send push to device
                     await sendPushToUser(assignment.user_id, {
                         title: pushTitle,
                         body: pushBody,
-                        url: '/lost-found', // Open Lost & Found feed (not a 404 URL)
+                        url: '/lost-found',
                         tag: `lost-found-tag-${cleanTag}`,
                     });
 
-                    // 2. Sync to in-app bell notification center
                     try {
                         await supabase.from('user_notifications').insert({
                             user_id: assignment.user_id,
@@ -103,14 +250,14 @@ export async function POST(req: NextRequest) {
                 }
                 return NextResponse.json({ success: true });
             }
+
             // Triggers 4 & 5: Announcements (Targeted by Cycle or All)
             case 'announcement': {
                 const { title, isUrgent, announcementId, audience } = payload;
                 const pushTitle = isUrgent ? '🚨 URGENT HOSTEL NOTICE' : '📢 New Hostel Notice';
 
-                // Check if targeting only today's cycle
                 if (audience === 'today_cycle') {
-                    const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+                    const day = new Date().getDay();
                     let todayCycles: string[] = [];
                     if (day === 1 || day === 4) todayCycles = ['mon_thu'];
                     else if (day === 2 || day === 5) todayCycles = ['tue_fri'];
@@ -141,7 +288,6 @@ export async function POST(req: NextRequest) {
                     }
                 }
 
-                // Default: Broadcast to all subscribed students
                 await broadcastPush({
                     title: pushTitle,
                     body: title || 'A new announcement has been posted.',
@@ -150,15 +296,16 @@ export async function POST(req: NextRequest) {
                 });
                 return NextResponse.json({ success: true, target: 'all' });
             }
+
             // Trigger 6: Admin Laundry Override & Card Clash Resolution
             case 'laundry_override': {
-                const { studentUserId, laundryNumber, cycleLabel, title, body } = payload;
+                const { studentUserId, laundryNumber, cycleLabel, title, body: msgBody } = payload;
                 if (!studentUserId) {
                     return NextResponse.json({ error: 'Missing studentUserId' }, { status: 400 });
                 }
 
                 const pushTitle = title || 'Laundry Assignment Updated';
-                const pushBody = body || `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`;
+                const pushBody = msgBody || `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`;
 
                 await sendPushToUser(studentUserId, {
                     title: pushTitle,
@@ -168,6 +315,7 @@ export async function POST(req: NextRequest) {
                 });
                 return NextResponse.json({ success: true });
             }
+
             // Trigger 7: Counter Status / Override Broadcast
             case 'counter_status': {
                 const { isClosed, reason } = payload;
