@@ -144,6 +144,21 @@ function GlassCard({
     );
 }
 
+// Clear all app caches safely on logout
+function purgeLocalUserData() {
+    if (typeof window === 'undefined') return;
+    try {
+        localStorage.removeItem('jiit_record_assign_cache');
+        localStorage.removeItem('jiit_record_slips_cache');
+        localStorage.removeItem('jiit_record_name_cache');
+        localStorage.removeItem('jiit_record_ann_cache');
+        localStorage.removeItem('jiit_record_override_cache');
+        localStorage.removeItem('jiit_record_user_id');
+        localStorage.removeItem('jiit_profile_data_cache');
+        sessionStorage.clear();
+    } catch { /* ignore */ }
+}
+
 export default function ProfilePage() {
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
@@ -216,9 +231,9 @@ export default function ProfilePage() {
 
     useEffect(() => {
         async function loadProfile() {
-            // 1. Instant Cache Hydration
+            // 1. Instant Cache Hydration (localStorage + sessionStorage)
             try {
-                const cached = sessionStorage.getItem('jiit_profile_data_cache');
+                const cached = localStorage.getItem('jiit_profile_data_cache') || sessionStorage.getItem('jiit_profile_data_cache');
                 if (cached) {
                     setProfile(JSON.parse(cached));
                     setLoading(false);
@@ -237,7 +252,10 @@ export default function ProfilePage() {
             // 3. Live Sync from Supabase
             try {
                 const { data: { user } } = await supabase.auth.getUser();
-                if (!user) { router.replace('/login'); return; }
+                if (!user) {
+                    if (!profile) router.replace('/login');
+                    return;
+                }
                 const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
                 const { data: assign } = await supabase.from('laundry_assignments').select('*')
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
@@ -253,6 +271,7 @@ export default function ProfilePage() {
                 };
                 setProfile(profileObj);
                 try {
+                    localStorage.setItem('jiit_profile_data_cache', JSON.stringify(profileObj));
                     sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(profileObj));
                 } catch { /* ignore */ }
             } catch (err: unknown) {
@@ -275,7 +294,11 @@ export default function ProfilePage() {
             setProfile(p => {
                 const updated = p ? { ...p, full_name: newName.trim() } : p;
                 if (updated) {
-                    try { sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                    try {
+                        localStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                        sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                        localStorage.setItem('jiit_record_name_cache', newName.trim());
+                    } catch { /* ignore */ }
                 }
                 return updated;
             });
@@ -297,7 +320,10 @@ export default function ProfilePage() {
             setProfile(p => {
                 const updated = p ? { ...p, whatsapp_number: cleaned } : p;
                 if (updated) {
-                    try { sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                    try {
+                        localStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                        sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                    } catch { /* ignore */ }
                 }
                 return updated;
             });
@@ -310,7 +336,7 @@ export default function ProfilePage() {
     const handleConfirmSignOut = async () => {
         try {
             setSigningOut(true);
-            try { sessionStorage.clear(); } catch { /* ignore */ }
+            purgeLocalUserData();
             await supabase.auth.signOut();
             router.replace('/login');
         } catch (err: unknown) {
@@ -330,7 +356,7 @@ export default function ProfilePage() {
             await supabase.from('laundry_slips').delete().eq('user_id', profile.id);
             await supabase.from('laundry_assignments').delete().eq('user_id', profile.id);
             await supabase.from('profiles').delete().eq('id', profile.id);
-            try { sessionStorage.clear(); } catch { /* ignore */ }
+            purgeLocalUserData();
             await supabase.auth.signOut();
             router.replace('/login');
         } catch (err: unknown) {
@@ -460,9 +486,6 @@ export default function ProfilePage() {
                 }
             }
 
-                        // Send a message to the service worker to show a welcome notification immediately.
-            // This forces Android to create the notification channel at high importance on first subscribe,
-            // ensuring all future push notifications pop as banners with sound and vibration.
             const activeSW = registration.active;
             if (activeSW) {
                 activeSW.postMessage({ type: 'SHOW_WELCOME_NOTIFICATION' });
@@ -766,7 +789,7 @@ export default function ProfilePage() {
                         <div className="space-y-2">
                             <p className="text-[10px] font-bold text-[#2DD4BF] px-1 uppercase tracking-wider font-mono">App & Campus</p>
                             <div className="grid grid-cols-1 gap-2">
-                                {/* Push Notifications (Full Card Clickable with Live Loader) */}
+                                {/* Push Notifications */}
                                 <div
                                     onClick={!pushLoading ? handleTogglePush : undefined}
                                     role="button"
@@ -815,7 +838,7 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
-                                {/* Install App (Full Card Clickable) */}
+                                {/* Install App */}
                                 <div
                                     onClick={() => {
                                         if (isInstalledApp) {
@@ -864,7 +887,7 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
-                                {/* Share App with Wingmates (Full Card Clickable) */}
+                                {/* Share App with Wingmates */}
                                 <div
                                     onClick={handleShareApp}
                                     role="button"

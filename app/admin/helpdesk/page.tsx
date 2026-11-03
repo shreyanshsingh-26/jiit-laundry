@@ -144,22 +144,75 @@ const APP_CATEGORY_STYLES: Record<string, { label: string; bg: string; text: str
     },
 };
 
-const CANNED_REPLIES = [
+// Real app-specific quick responses
+interface CannedReplyGroup {
+    group: string;
+    items: { title: string; text: string }[];
+}
+
+const CANNED_REPLY_GROUPS: CannedReplyGroup[] = [
     {
-        title: 'Card Unlinked',
-        text: 'Your card number has been unlinked and freed up. Please refresh and retry onboarding now.',
+        group: '🪪 Card & Cycle',
+        items: [
+            {
+                title: 'Send Card Photo',
+                text: 'Please upload a clear photo of your physical card or WhatsApp/email it to me so we can verify ownership.',
+            },
+            {
+                title: 'Proof Verified',
+                text: 'Your physical card proof has been verified! Your laundry card has been assigned to your profile.',
+            },
+            {
+                title: 'Card Unlinked',
+                text: 'Your card number has been unlinked and freed up. Please refresh and retry onboarding now.',
+            },
+            {
+                title: 'Duplicate Warning',
+                text: 'This number is already verified with physical card proof by another student. Please double check your card number or send photo of your laundry card.',
+            },
+            {
+                title: 'Cycle Updated',
+                text: 'Your laundry cycle has been updated to your requested schedule. It is now active on your dashboard.',
+            },
+            {
+                title: 'Specify Target Cycle',
+                text: 'Please mention which cycle you want to switch to: Cycle A (Mon & Thu), Cycle B (Tue & Fri), or Cycle C (Wed & Sat).',
+            },
+        ],
     },
     {
-        title: 'Clear Cache / PWA',
-        text: 'Please clear your browser cache/cookies or reinstall the PWA to apply the latest updates.',
+        group: '🐞 App Glitch & Auth',
+        items: [
+            {
+                title: 'Clear Cache / PWA',
+                text: 'Please clear your browser cache/cookies or reinstall the PWA to apply the latest updates.',
+            },
+            {
+                title: 'Bug Patched',
+                text: 'This app issue has been patched in the latest deployment. Please hard-refresh your browser.',
+            },
+            {
+                title: 'Account Fixed',
+                text: 'Your account session and permissions have been refreshed. Please sign in again.',
+            },
+        ],
     },
     {
-        title: 'Bug Fixed',
-        text: 'This app issue has been patched in the latest deployment. Please hard-refresh your browser.',
-    },
-    {
-        title: 'Proof Verified',
-        text: 'Your card photo proof has been verified by the app admin. Issue resolved!',
+        group: '🛡️ Community & Notice',
+        items: [
+            {
+                title: 'Post Removed',
+                text: 'The reported post/notice has been reviewed and removed for violating hostel community guidelines.',
+            },
+            {
+                title: 'Feedback Noted',
+                text: 'Thank you for your feedback! We have noted this suggestion for the upcoming app update.',
+            },
+            {
+                title: 'Counter Status Updated',
+                text: 'The live counter status has been updated on the admin desk.',
+            },
+        ],
     },
 ];
 
@@ -193,6 +246,7 @@ export default function ModHelpdeskPage() {
     // Selected Report for Details & Resolution Note
     const [selectedReport, setSelectedReport] = useState<ReportItem | null>(null);
     const [replyNote, setReplyNote] = useState('');
+    const [activeReplyGroup, setActiveReplyGroup] = useState<string>('🪪 Card & Cycle');
     const [updatingStatus, setUpdatingStatus] = useState(false);
     const [actionMsg, setActionMsg] = useState('');
 
@@ -323,13 +377,13 @@ export default function ModHelpdeskPage() {
                     "All operations for all students resume tomorrow with the normal cycle working day-wise. Today's cycle students can collect their washed clothes lot tomorrow."
                 );
                 setNewNoticeUrgent(true);
-                setNoticeAudience('today_cycle'); // Lot delayed defaults to today's cycle!
+                setNoticeAudience('today_cycle');
                 setShowCreateNoticeModal(true);
             }, 0);
         }
     }, []);
 
-    // Realtime Channel: Instantly sync new student tickets and notice changes
+    // Realtime Channel
     useEffect(() => {
         const channel = supabase
             .channel('admin_helpdesk_realtime')
@@ -487,7 +541,7 @@ export default function ModHelpdeskPage() {
         }
     }
 
-    // Publish a new notice/announcement (Triggers 4 & 5: Announcements & Urgent Flash Notices)
+    // Publish a new notice/announcement (Triggers 4 & 5)
     async function handlePublishNotice() {
         if (!newNoticeTitle.trim()) {
             setCreateNoticeError('Title is required.');
@@ -522,7 +576,6 @@ export default function ModHelpdeskPage() {
                 return;
             }
 
-            // Triggers 4 & 5: Broadcast Web Push notification (with audience targeting)
             try {
                 await fetch('/api/push/notify', {
                     method: 'POST',
@@ -533,7 +586,7 @@ export default function ModHelpdeskPage() {
                             title: newNoticeTitle.trim(),
                             isUrgent: newNoticeUrgent,
                             announcementId: inserted?.id,
-                            audience: noticeAudience, // 'all' or 'today_cycle'
+                            audience: noticeAudience,
                         },
                     }),
                 });
@@ -675,7 +728,6 @@ export default function ModHelpdeskPage() {
             {/* Page Header */}
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                    {/* Glowing Amber Icon Squircle */}
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
                         <ShieldAlert className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
@@ -698,7 +750,6 @@ export default function ModHelpdeskPage() {
                     </div>
                 </div>
 
-                {/* Desktop Only: Sync Button */}
                 <button
                     type="button"
                     onClick={() => setRefreshKey((k) => k + 1)}
@@ -832,6 +883,14 @@ export default function ModHelpdeskPage() {
                                         onClick={() => {
                                             setSelectedReport(rep);
                                             setReplyNote(rep.admin_response || '');
+                                            // Automatically set relevant quick replies tab
+                                            if (rep.category === 'card_clash' || rep.category === 'wrong_cycle') {
+                                                setActiveReplyGroup('🪪 Card & Cycle');
+                                            } else if (rep.category === 'app_glitch' || rep.category === 'bug_report' || rep.category === 'account_issue') {
+                                                setActiveReplyGroup('🐞 App Glitch & Auth');
+                                            } else {
+                                                setActiveReplyGroup('🛡️ Community & Notice');
+                                            }
                                             setActionMsg('');
                                             setStatusToConfirm(null);
                                         }}
@@ -1181,39 +1240,68 @@ export default function ModHelpdeskPage() {
                             </div>
                         )}
 
-                        <div className="space-y-2">
-                            <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1">
-                                <Sparkles className="w-3 h-3 text-amber-400" />
-                                Quick Tech Responses (Click to auto-fill)
-                            </p>
+                        {/* Quick Responses Selector with Category Pills */}
+                        <div className="space-y-2.5 p-3 rounded-2xl bg-white/[0.02] border border-white/10">
+                            <div className="flex items-center justify-between">
+                                <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold flex items-center gap-1">
+                                    <Sparkles className="w-3 h-3 text-amber-400" />
+                                    <span>App Issue Quick Replies</span>
+                                </p>
+                                <span className="text-[10px] font-mono text-amber-400/80">
+                                    Click pill to auto-fill
+                                </span>
+                            </div>
+
+                            {/* Reply Category Pills */}
+                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                                {CANNED_REPLY_GROUPS.map((grp) => (
+                                    <button
+                                        key={grp.group}
+                                        type="button"
+                                        onClick={() => setActiveReplyGroup(grp.group)}
+                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition cursor-pointer shrink-0 ${
+                                            activeReplyGroup === grp.group
+                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                                : 'bg-white/[0.03] text-[#94A3B8] border border-white/5 hover:text-white'
+                                        }`}
+                                    >
+                                        {grp.group}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Reply Buttons Grid */}
                             <div className="grid grid-cols-2 gap-1.5">
-                                {CANNED_REPLIES.map((canned, idx) => (
+                                {(CANNED_REPLY_GROUPS.find((g) => g.group === activeReplyGroup)?.items || []).map((canned, idx) => (
                                     <button
                                         key={idx}
                                         type="button"
                                         onClick={() => setReplyNote(canned.text)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-[11px] text-left text-white/80 hover:text-white transition truncate cursor-pointer"
+                                        className="px-2.5 py-1.5 rounded-xl bg-white/[0.03] hover:bg-amber-500/10 border border-white/10 hover:border-amber-500/30 text-[11px] text-left text-white/80 hover:text-amber-200 transition truncate cursor-pointer flex items-center justify-between group"
                                         title={canned.text}
                                     >
-                                        {canned.title}
+                                        <span className="truncate">{canned.title}</span>
+                                        <ArrowUpRight className="w-3 h-3 text-white/30 group-hover:text-amber-400 shrink-0 ml-1" />
                                     </button>
                                 ))}
                             </div>
                         </div>
 
+                        {/* Reply Textarea */}
                         <div className="space-y-2">
                             <label className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold block">
-                                Admin Reply Note (Saved to student&apos;s ticket + Bell notification)
+                                Admin Reply Note (Saved to student&apos;s ticket + Bell & Push notification)
                             </label>
                             <textarea
                                 rows={3}
                                 value={replyNote}
                                 onChange={(e) => setReplyNote(e.target.value)}
-                                placeholder="e.g. We unlinked card #2450. You can now onboard with your correct card number."
+                                placeholder="Click a quick reply above or type a response..."
                                 className="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs placeholder-white/30 resize-none focus:outline-none focus:border-amber-400 transition"
                             />
                         </div>
 
+                        {/* Action Buttons */}
                         <div className="space-y-2 pt-2 border-t border-white/10">
                             <p className="text-[10px] font-mono text-[#94A3B8] uppercase font-bold">
                                 Update Status & Send Student Notification

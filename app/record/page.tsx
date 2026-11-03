@@ -28,6 +28,7 @@ import {
     AlertTriangle,
     ShieldAlert,
     Flag,
+    WifiOff,
 } from 'lucide-react';
 
 type LaundryCycle = 'mon_thu' | 'tue_fri' | 'wed_sat';
@@ -115,69 +116,78 @@ async function compressImage(file: File, maxDim = 1280, quality = 0.8): Promise<
     });
 }
 
+// Persistent Storage Helpers (LocalStorage with fallback)
+const safeGet = (key: string): string | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        return localStorage.getItem(key) || sessionStorage.getItem(key);
+    } catch {
+        return null;
+    }
+};
+
+const safeSet = (key: string, value: string) => {
+    if (typeof window === 'undefined') return;
+    try {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem(key, value);
+    } catch { /* ignore */ }
+};
+
 export default function RecordPage() {
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
 
     // Hydration guard to ensure zero hydration mismatch
     const mounted = useSyncExternalStore(() => () => { }, () => true, () => false);
-    // Stale-While-Revalidate Instant State Initialization
-    const [userId, setUserId] = useState<string | null>(null);
+
+    // Online/Offline detection for Basement Mode
+    const [isOffline, setIsOffline] = useState<boolean>(() => {
+        if (typeof window !== 'undefined') return !navigator.onLine;
+        return false;
+    });
+
+    const [userId, setUserId] = useState<string | null>(() => safeGet('jiit_record_user_id'));
 
     const [studentName, setStudentName] = useState<string>(() => {
-        if (typeof window !== 'undefined') {
-            return sessionStorage.getItem('jiit_record_name_cache') || 'Student';
-        }
-        return 'Student';
+        return safeGet('jiit_record_name_cache') || 'Student';
     });
 
     const [assignment, setAssignment] = useState<LaundryAssignment | null>(() => {
-        if (typeof window !== 'undefined') {
-            const cached = sessionStorage.getItem('jiit_record_assign_cache');
-            if (cached) {
-                try { return JSON.parse(cached); } catch { /* ignore */ }
-            }
+        const cached = safeGet('jiit_record_assign_cache');
+        if (cached) {
+            try { return JSON.parse(cached); } catch { /* ignore */ }
         }
         return null;
     });
 
     const [slips, setSlips] = useState<LaundrySlip[]>(() => {
-        if (typeof window !== 'undefined') {
-            const cached = sessionStorage.getItem('jiit_record_slips_cache');
-            if (cached) {
-                try { return JSON.parse(cached); } catch { /* ignore */ }
-            }
+        const cached = safeGet('jiit_record_slips_cache');
+        if (cached) {
+            try { return JSON.parse(cached); } catch { /* ignore */ }
         }
         return [];
     });
 
     const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
-        if (typeof window !== 'undefined') {
-            const cached = sessionStorage.getItem('jiit_record_ann_cache');
-            if (cached) {
-                try { return JSON.parse(cached); } catch { /* ignore */ }
-            }
+        const cached = safeGet('jiit_record_ann_cache');
+        if (cached) {
+            try { return JSON.parse(cached); } catch { /* ignore */ }
         }
         return [];
     });
 
     const [counterOverride, setCounterOverride] = useState<CounterOverride | null>(() => {
-        if (typeof window !== 'undefined') {
-            const cached = sessionStorage.getItem('jiit_record_override_cache');
-            if (cached) {
-                try { return JSON.parse(cached); } catch { /* ignore */ }
-            }
+        const cached = safeGet('jiit_record_override_cache');
+        if (cached) {
+            try { return JSON.parse(cached); } catch { /* ignore */ }
         }
         return null;
     });
 
     const [loading, setLoading] = useState<boolean>(() => {
-        if (typeof window !== 'undefined') {
-            const hasAssign = Boolean(sessionStorage.getItem('jiit_record_assign_cache'));
-            const hasSlips = Boolean(sessionStorage.getItem('jiit_record_slips_cache'));
-            return !(hasAssign || hasSlips);
-        }
-        return true;
+        const hasAssign = Boolean(safeGet('jiit_record_assign_cache'));
+        return !hasAssign;
     });
 
     const [now, setNow] = useState(new Date());
@@ -197,9 +207,23 @@ export default function RecordPage() {
     // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
 
+    // Real-time network status listeners
+    useEffect(() => {
+        const handleOnline = () => setIsOffline(false);
+        const handleOffline = () => setIsOffline(true);
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, []);
+
     // Helper for audit activity logging
     const logActivity = async (eventType: string, description: string, meta: Record<string, unknown> = {}) => {
-        if (!userId) return;
+        if (!userId || isOffline) return;
         try {
             await supabase.from('activity_logs').insert({
                 user_id: userId,
@@ -216,6 +240,7 @@ export default function RecordPage() {
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
+        if (isOffline) return;
         let isMounted = true;
 
         async function fetchUnread() {
@@ -257,34 +282,55 @@ export default function RecordPage() {
             void supabase.removeChannel(channel);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [isOffline]);
 
     useEffect(() => {
         async function fetchAnnouncementsList() {
-            const todayIso = new Date().toISOString();
-            const { data: annData } = await supabase
-                .from('announcements')
-                .select('*')
-                .gt('expires_at', todayIso);
-            if (annData) {
-                const sorted = [...annData].sort((a, b) => {
-                    if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
-                        return a.is_urgent ? -1 : 1;
-                    }
-                    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-                });
-                setAnnouncements(sorted);
-                try {
-                    sessionStorage.setItem('jiit_record_ann_cache', JSON.stringify(sorted));
-                } catch { /* ignore */ }
+            if (!navigator.onLine) return;
+            try {
+                const todayIso = new Date().toISOString();
+                const { data: annData } = await supabase
+                    .from('announcements')
+                    .select('*')
+                    .gt('expires_at', todayIso);
+                if (annData) {
+                    const sorted = [...annData].sort((a, b) => {
+                        if (Boolean(a.is_urgent) !== Boolean(b.is_urgent)) {
+                            return a.is_urgent ? -1 : 1;
+                        }
+                        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                    });
+                    setAnnouncements(sorted);
+                    safeSet('jiit_record_ann_cache', JSON.stringify(sorted));
+                }
+            } catch (e) {
+                console.warn('Announcements fetch skipped (offline)', e);
             }
         }
 
         async function loadData() {
+            // If offline in the basement, rely smoothly on cached data
+            if (!navigator.onLine) {
+                setIsOffline(true);
+                setLoading(false);
+                return;
+            }
+
             try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) { router.replace('/login'); return; }
+                const { data: { user }, error: authErr } = await supabase.auth.getUser();
+                if (authErr || !user) {
+                    // If we have cached offline card data, don't boot user to login
+                    if (assignment) {
+                        setIsOffline(true);
+                        setLoading(false);
+                        return;
+                    }
+                    router.replace('/login');
+                    return;
+                }
+
                 setUserId(user.id);
+                safeSet('jiit_record_user_id', user.id);
 
                 const ADMIN_EMAILS = [
                     'shreyxnshsingh@gmail.com',
@@ -301,10 +347,10 @@ export default function RecordPage() {
 
                 const { data: profData } = await supabase
                     .from('profiles').select('*').eq('id', user.id).maybeSingle();
-                if (!profData) { router.replace('/onboarding'); return; }
-                if (profData.full_name) {
+                if (!profData && !assignment) { router.replace('/onboarding'); return; }
+                if (profData?.full_name) {
                     setStudentName(profData.full_name);
-                    try { sessionStorage.setItem('jiit_record_name_cache', profData.full_name); } catch { /* ignore */ }
+                    safeSet('jiit_record_name_cache', profData.full_name);
                 }
 
                 const { data: assignData } = await supabase
@@ -312,7 +358,7 @@ export default function RecordPage() {
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
                 if (assignData) {
                     setAssignment(assignData);
-                    try { sessionStorage.setItem('jiit_record_assign_cache', JSON.stringify(assignData)); } catch { /* ignore */ }
+                    safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
                 }
 
                 // 14-Day Rolling Auto-Purge
@@ -351,7 +397,7 @@ export default function RecordPage() {
 
                 if (slipsData) {
                     setSlips(slipsData);
-                    try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(slipsData)); } catch { /* ignore */ }
+                    safeSet('jiit_record_slips_cache', JSON.stringify(slipsData));
                 }
 
                 await fetchAnnouncementsList();
@@ -364,10 +410,11 @@ export default function RecordPage() {
                     .maybeSingle();
                 if (overrideData) {
                     setCounterOverride(overrideData as CounterOverride);
-                    try { sessionStorage.setItem('jiit_record_override_cache', JSON.stringify(overrideData)); } catch { /* ignore */ }
+                    safeSet('jiit_record_override_cache', JSON.stringify(overrideData));
                 }
             } catch (err) {
-                console.error('Error loading record data:', err);
+                console.warn('Network issue loading data (using offline cache):', err);
+                setIsOffline(true);
             } finally {
                 setLoading(false);
             }
@@ -375,6 +422,8 @@ export default function RecordPage() {
 
         loadData();
         const timer = setInterval(() => setNow(new Date()), 30000);
+
+        if (!navigator.onLine) return () => clearInterval(timer);
 
         const realtimeChannel = supabase
             .channel('student_dashboard_realtime')
@@ -384,7 +433,7 @@ export default function RecordPage() {
                 (payload) => {
                     if (payload.new) {
                         setCounterOverride(payload.new as CounterOverride);
-                        try { sessionStorage.setItem('jiit_record_override_cache', JSON.stringify(payload.new)); } catch { /* ignore */ }
+                        safeSet('jiit_record_override_cache', JSON.stringify(payload.new));
                     }
                 }
             )
@@ -488,6 +537,10 @@ export default function RecordPage() {
     }
 
     const handleUpvote = async (ann: Announcement) => {
+        if (isOffline) {
+            alert('Cannot verify notice while offline.');
+            return;
+        }
         if (!userId) return;
         if (ann.created_by === userId) return;
 
@@ -522,6 +575,10 @@ export default function RecordPage() {
     };
 
     const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (isOffline) {
+            alert('You are currently offline in the basement. Please reconnect to internet to upload a new card photo.');
+            return;
+        }
         const file = e.target.files?.[0];
         if (!file || !userId) return;
         try {
@@ -566,7 +623,7 @@ export default function RecordPage() {
             setAssignment((prev) => {
                 const updated = prev ? { ...prev, card_image_url: urlData.publicUrl } : null;
                 if (updated) {
-                    try { sessionStorage.setItem('jiit_record_assign_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                    safeSet('jiit_record_assign_cache', JSON.stringify(updated));
                 }
                 return updated;
             });
@@ -581,6 +638,10 @@ export default function RecordPage() {
     };
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (isOffline) {
+            alert('You are currently offline in the basement. Slip uploads require an active internet connection.');
+            return;
+        }
         const file = e.target.files?.[0];
         if (!file) return;
         const todayStr = new Date().toLocaleDateString('en-CA');
@@ -592,6 +653,10 @@ export default function RecordPage() {
 
     const processUpload = async (file: File, mode: 'new' | 'replace' | 'additional') => {
         if (!userId) return;
+        if (isOffline) {
+            alert('Cannot upload slip while offline.');
+            return;
+        }
         try {
             setUploadingSlip(true);
             setShowSameDayModal(false);
@@ -617,7 +682,7 @@ export default function RecordPage() {
                         .eq('id', existingToday.id);
                     setSlips((prev) => {
                         const updated = prev.map((s) => s.id === existingToday.id ? { ...s, file_path: fileName, file_url: publicUrl } : s);
-                        try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                        safeSet('jiit_record_slips_cache', JSON.stringify(updated));
                         return updated;
                     });
                 }
@@ -628,7 +693,7 @@ export default function RecordPage() {
                 if (newSlip) {
                     setSlips((prev) => {
                         const updated = [newSlip, ...prev];
-                        try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                        safeSet('jiit_record_slips_cache', JSON.stringify(updated));
                         return updated;
                     });
                 }
@@ -651,6 +716,10 @@ export default function RecordPage() {
 
     const confirmDeleteSlip = async () => {
         if (!slipToDelete) return;
+        if (isOffline) {
+            alert('Cannot delete slip while offline.');
+            return;
+        }
         try {
             setDeletingSlip(true);
             if (slipToDelete.file_path) {
@@ -667,7 +736,7 @@ export default function RecordPage() {
 
             setSlips((prev) => {
                 const updated = prev.filter((s) => s.id !== slipToDelete.id);
-                try { sessionStorage.setItem('jiit_record_slips_cache', JSON.stringify(updated)); } catch { /* ignore */ }
+                safeSet('jiit_record_slips_cache', JSON.stringify(updated));
                 return updated;
             });
             setSlipToDelete(null);
@@ -722,6 +791,14 @@ export default function RecordPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {/* Header Basement Mode Badge */}
+                    {isOffline && (
+                        <div className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-mono font-bold flex items-center gap-1 animate-pulse">
+                            <WifiOff className="w-3 h-3 text-cyan-400" />
+                            <span>Basement Mode</span>
+                        </div>
+                    )}
+
                     <button onClick={() => router.push('/report')} className="px-2.5 py-1.5 rounded-full glass-panel border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shadow-sm">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
@@ -1054,7 +1131,7 @@ export default function RecordPage() {
                             )}
                         </div>
 
-                        {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD ====== */}
+                        {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD (OFFLINE BASEMENT RESILIENT) ====== */}
                         <div className="rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
                             <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF]/60 to-transparent pointer-events-none" />
                             <div className="flex items-center justify-between">
@@ -1064,9 +1141,17 @@ export default function RecordPage() {
                                     </div>
                                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">Hostel Laundry Card</h3>
                                 </div>
-                                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
-                                    <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
-                                </div>
+
+                                {/* Dynamic Online vs Basement Offline Badge */}
+                                {isOffline ? (
+                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-300 bg-cyan-500/15 border border-cyan-400/40 px-3 py-1 rounded-full animate-pulse shadow-[0_0_12px_rgba(34,211,238,0.25)]">
+                                        <Zap className="w-3.5 h-3.5 text-cyan-400" /><span>⚡ Offline Verified</span>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
+                                        <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
