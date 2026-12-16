@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushToUser, broadcastPush } from '@/lib/push-service';
+import { getAuthenticatedUser } from '@/lib/admin-auth';
 
 const APP_ICON = '/logo.png';
+const STUDENT_ALLOWED_TYPES = new Set(['lost_found_tag']);
 
 export async function POST(req: NextRequest) {
     try {
+        const auth = await getAuthenticatedUser();
+        if (!auth) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
         const body = await req.json();
         const { type, payload } = body;
 
         if (!type || !payload) {
             return NextResponse.json({ error: 'Missing type or payload' }, { status: 400 });
+        }
+
+        if (!auth.isAdmin && !STUDENT_ALLOWED_TYPES.has(type)) {
+            return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
 
         // Initialize admin client to query records securely
@@ -216,7 +227,8 @@ export async function POST(req: NextRequest) {
 
             // Trigger 3: Lost & Found Laundry Tag Match
             case 'lost_found_tag': {
-                const { laundryNumber, itemTitle, creatorUserId, postType } = payload;
+                const { laundryNumber, itemTitle, postType } = payload;
+                const creatorUserId = auth.user.id;
                 if (!laundryNumber) {
                     return NextResponse.json({ error: 'Missing laundryNumber' }, { status: 400 });
                 }

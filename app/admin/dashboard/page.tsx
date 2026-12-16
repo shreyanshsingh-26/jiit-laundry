@@ -173,9 +173,8 @@ export default function AdminDashboard() {
         try {
             setDispatchingPush(true);
             const endpoint = pushTarget === 'morning'
-                ? '/api/cron/laundry-morning?test=jiit2026'
-                : '/api/cron/laundry-reminder?test=jiit2026';
-
+                ? '/api/cron/laundry-morning'
+                : '/api/cron/laundry-reminder';
             const res = await fetch(endpoint);
             const data = await res.json();
 

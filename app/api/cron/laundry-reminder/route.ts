@@ -1,9 +1,10 @@
 // app/api/cron/laundry-reminder/route.ts
-// Runs every day at 3:00 PM IST (09:30 UTC) via Vercel Cron
+// Runs every day at 3:00 PM IST via cron-job.org
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushNotification } from '@/lib/web-push';
+import { requireAdminUser } from '@/lib/admin-auth';
 
 const supabaseAdmin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,18 +30,23 @@ function getTodayCycles(): string[] {
 
 export async function GET(request: Request) {
     const url = new URL(request.url);
-    const isManualTest = url.searchParams.get('test') === 'jiit2026';
     const authHeader = request.headers.get('authorization');
     const isValidHeader = Boolean(process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`);
 
-    if (!isManualTest && !isValidHeader) {
+    let isAdminTrigger = false;
+    if (!isValidHeader) {
+        const { user } = await requireAdminUser();
+        isAdminTrigger = Boolean(user);
+    }
+
+    if (!isValidHeader && !isAdminTrigger) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
         let todayCycles = getTodayCycles();
 
-        if (isManualTest && url.searchParams.get('all') === 'true') {
+        if (isAdminTrigger && url.searchParams.get('all') === 'true') {
             todayCycles = ['mon_thu', 'tue_fri', 'wed_sat'];
         }
 
@@ -80,7 +86,7 @@ export async function GET(request: Request) {
 
         await Promise.allSettled(
             subscriptions.map(async (sub) => {
-                                const result = await sendPushNotification(
+                const result = await sendPushNotification(
                     { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
                     {
                         title: 'Laundry Counter Opens at 4 PM 🧺',
