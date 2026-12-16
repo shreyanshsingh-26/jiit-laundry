@@ -7,6 +7,7 @@ export interface PushPayload {
     url?: string;
     tag?: string;
     icon?: string;
+    badge?: string;
 }
 
 interface PushSubscriptionRow {
@@ -70,6 +71,7 @@ async function dispatchToSubscriptions(
         url: payload.url || '/',
         tag: payload.tag || 'jiit-laundry-notification',
         icon: payload.icon || '/logo.png',
+        badge: payload.badge || '/badge-icon.png',
     });
 
     const deadEndpoints: string[] = [];
