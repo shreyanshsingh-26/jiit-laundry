@@ -246,7 +246,7 @@ export default function ProfilePage() {
                     const sub = await registration.pushManager.getSubscription();
                     const userPref = localStorage.getItem('push_notifications_enabled');
                     setPushEnabled(Boolean(sub) && userPref !== 'false');
-                }).catch(() => {});
+                }).catch(() => { });
             }
 
             // 3. Live Sync from Supabase
@@ -488,7 +488,11 @@ export default function ProfilePage() {
 
             const activeSW = registration.active;
             if (activeSW) {
-                activeSW.postMessage({ type: 'SHOW_WELCOME_NOTIFICATION' });
+                const rawFirst = profile?.full_name?.trim().split(/\s+/)[0] || '';
+                const firstName = rawFirst
+                    ? rawFirst.charAt(0).toUpperCase() + rawFirst.slice(1).toLowerCase()
+                    : '';
+                activeSW.postMessage({ type: 'SHOW_WELCOME_NOTIFICATION', name: firstName });
             }
 
             localStorage.setItem('push_notifications_enabled', 'true');
@@ -800,9 +804,8 @@ export default function ProfilePage() {
                                             handleTogglePush();
                                         }
                                     }}
-                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${
-                                        pushLoading ? 'opacity-80' : ''
-                                    }`}
+                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${pushLoading ? 'opacity-80' : ''
+                                        }`}
                                     style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
                                 >
                                     <div className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"

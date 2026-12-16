@@ -120,7 +120,7 @@ self.addEventListener('fetch', (event) => {
                         caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
                     }
                     return networkResponse;
-                }).catch(() => {/* offline fallback */});
+                }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
             })
         );
     }
@@ -183,4 +183,20 @@ self.addEventListener('notificationclick', (event) => {
             }
         })
     );
+});
+// 6. Client Message Listener (Welcome Notification on Opt-in)
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SHOW_WELCOME_NOTIFICATION') {
+        const name = typeof event.data.name === 'string' ? event.data.name.trim() : '';
+        const greeting = name ? `Hey ${name}, notifications are enabled! 🔔` : 'Notifications Enabled! 🔔';
+        event.waitUntil(
+            self.registration.showNotification(greeting, {
+                body: 'You will now receive laundry day reminders and counter alerts.',
+                icon: '/logo.png',
+                badge: '/badge-icon.png',
+                tag: 'jiit-welcome-notification',
+                data: { url: '/record' },
+            })
+        );
+    }
 });

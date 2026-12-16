@@ -6,6 +6,13 @@ import { getAuthenticatedUser } from '@/lib/admin-auth';
 const APP_ICON = '/logo.png';
 const STUDENT_ALLOWED_TYPES = new Set(['lost_found_tag']);
 
+function getISTDayOfWeek(): number {
+    const nowIST = new Date(
+        new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })
+    );
+    return nowIST.getDay();
+}
+
 export async function POST(req: NextRequest) {
     try {
         const auth = await getAuthenticatedUser();
@@ -49,10 +56,10 @@ export async function POST(req: NextRequest) {
 
                 // Target students on today's cycle
                 if (targetAudience === 'cycle_today' || targetAudience === 'today_cycle') {
-                    const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+                    const day = getISTDayOfWeek(); // 0=Sun, 1=Mon, ..., 6=Sat in IST
                     let cycleFilters: string[] = [];
 
-                    if (cycleDays) {
+                    if (cycleDays && cycleDays !== 'none') {
                         cycleFilters = [cycleDays];
                     } else if (day === 1 || day === 4) {
                         cycleFilters = ['mon_thu', 'Mon & Thu', 'Cycle A'];
@@ -70,16 +77,8 @@ export async function POST(req: NextRequest) {
                             .in('cycle_days', cycleFilters)
                             .eq('status', 'active');
 
-                        const { data: profiles } = await supabase
-                            .from('profiles')
-                            .select('id')
-                            .in('cycle_days', cycleFilters);
-
                         userIds = Array.from(
-                            new Set([
-                                ...(assignments?.map((a) => a.user_id) || []),
-                                ...(profiles?.map((p) => p.id) || []),
-                            ].filter(Boolean))
+                            new Set((assignments?.map((a) => a.user_id) || []).filter(Boolean))
                         );
                     }
 
@@ -97,6 +96,12 @@ export async function POST(req: NextRequest) {
                         );
                         return NextResponse.json({ success: true, count: userIds.length, target: 'cycle_today' });
                     }
+
+                    return NextResponse.json({
+                        success: false,
+                        message: "No active students found for today's cycle.",
+                        target: 'cycle_today',
+                    });
                 }
 
                 // Default: Broadcast to all subscribed devices
@@ -112,13 +117,17 @@ export async function POST(req: NextRequest) {
 
             // Trigger 1b: 10:00 AM Morning Drop-off Failsafe
             case 'laundry_morning': {
-                const day = new Date().getDay();
+                const day = getISTDayOfWeek();
                 let todayCycles: string[] = [];
                 let cycleLabel = "Today's Cycle";
 
                 if (day === 1 || day === 4) { todayCycles = ['mon_thu', 'Mon & Thu', 'Cycle A']; cycleLabel = 'Cycle A (Mon & Thu)'; }
                 else if (day === 2 || day === 5) { todayCycles = ['tue_fri', 'Tue & Fri', 'Cycle B']; cycleLabel = 'Cycle B (Tue & Fri)'; }
                 else if (day === 3 || day === 6) { todayCycles = ['wed_sat', 'Wed & Sat', 'Cycle C']; cycleLabel = 'Cycle C (Wed & Sat)'; }
+
+                if (todayCycles.length === 0) {
+                    return NextResponse.json({ success: false, message: 'No laundry cycles scheduled today.' });
+                }
 
                 const { data: assignments } = await supabase
                     .from('laundry_assignments')
@@ -145,23 +154,20 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ success: true, count: userIds.length, target: cycleLabel });
                 }
 
-                await broadcastPush({
-                    title: pushTitle,
-                    body: pushBody,
-                    icon: APP_ICON,
-                    url: '/record',
-                    tag: `laundry-morning-${Date.now()}`,
-                });
-                return NextResponse.json({ success: true, target: 'all' });
+                return NextResponse.json({ success: false, message: 'No active students found for today cycles.' });
             }
 
             // Trigger 1c: 3:00 PM Counter Opening Alert Failsafe
             case 'laundry_reminder': {
-                const day = new Date().getDay();
+                const day = getISTDayOfWeek();
                 let todayCycles: string[] = [];
                 if (day === 1 || day === 4) todayCycles = ['mon_thu', 'Mon & Thu', 'Cycle A'];
                 else if (day === 2 || day === 5) todayCycles = ['tue_fri', 'Tue & Fri', 'Cycle B'];
                 else if (day === 3 || day === 6) todayCycles = ['wed_sat', 'Wed & Sat', 'Cycle C'];
+
+                if (todayCycles.length === 0) {
+                    return NextResponse.json({ success: false, message: 'No laundry cycles scheduled today.' });
+                }
 
                 const { data: assignments } = await supabase
                     .from('laundry_assignments')
@@ -188,14 +194,7 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ success: true, count: userIds.length });
                 }
 
-                await broadcastPush({
-                    title: pushTitle,
-                    body: pushBody,
-                    icon: APP_ICON,
-                    url: '/record',
-                    tag: `laundry-reminder-${Date.now()}`,
-                });
-                return NextResponse.json({ success: true, target: 'all' });
+                return NextResponse.json({ success: false, message: 'No active students found for today cycles.' });
             }
 
             // Trigger 2: Admin Ticket Reply
@@ -278,7 +277,7 @@ export async function POST(req: NextRequest) {
                 const pushTitle = isUrgent ? '🚨 URGENT HOSTEL NOTICE' : '📢 New Hostel Notice';
 
                 if (audience === 'today_cycle') {
-                    const day = new Date().getDay();
+                    const day = getISTDayOfWeek();
                     let todayCycles: string[] = [];
                     if (day === 1 || day === 4) todayCycles = ['mon_thu'];
                     else if (day === 2 || day === 5) todayCycles = ['tue_fri'];
