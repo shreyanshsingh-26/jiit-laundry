@@ -242,56 +242,29 @@ export default function StudentRosterPage() {
         const cleanNo = editLaundryNo.trim();
         const cycleDaysLabel = CYCLE_CONFIG[editCycle]?.days || 'Mon & Thu';
 
-        try {
+                try {
             setSavingEdit(true);
 
-            // Duplicate validation check: verify no other student has this number
-            const { data: duplicate } = await supabase
-                .from('laundry_assignments')
-                .select('id, user_id')
-                .eq('laundry_number', cleanNo)
-                .eq('status', 'active')
-                .neq('user_id', selectedStudent.id)
-                .maybeSingle();
+            // 1. Update assignment, duplicate check, notification & audit log via server API (bypasses RLS safely)
+            const assignRes = await fetch('/api/admin/assign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    assignmentId: selectedStudent.assignment?.id || null,
+                    userId: selectedStudent.id,
+                    studentName: selectedStudent.full_name,
+                    laundryNumber: cleanNo,
+                    cycleDays: editCycle,
+                }),
+            });
 
-            if (duplicate) {
+            const assignData = await assignRes.json();
+            if (!assignRes.ok) {
                 setShowConfirmModal(false);
-                setEditError(`Laundry #${cleanNo} is already assigned to another student!`);
+                setEditError(assignData.error || 'Failed to save changes. Try again.');
                 setSavingEdit(false);
                 return;
             }
-
-            // 1. Update assignment in DB
-            if (selectedStudent.assignment?.id) {
-                const { error: updateErr } = await supabase
-                    .from('laundry_assignments')
-                    .update({
-                        laundry_number: cleanNo,
-                        cycle_days: editCycle,
-                    })
-                    .eq('id', selectedStudent.assignment.id);
-
-                if (updateErr) throw updateErr;
-            } else {
-                const { error: insertErr } = await supabase
-                    .from('laundry_assignments')
-                    .insert({
-                        user_id: selectedStudent.id,
-                        laundry_number: cleanNo,
-                        cycle_days: editCycle,
-                        status: 'active',
-                    });
-
-                if (insertErr) throw insertErr;
-            }
-
-            // 2. Dispatch in-app notification to student
-            await supabase.from('user_notifications').insert({
-                user_id: selectedStudent.id,
-                title: 'Laundry Details Updated',
-                message: `Your Laundry Number is now #${cleanNo} and your drop days are ${cycleDaysLabel}.`,
-                type: 'assignment_update',
-            });
 
             // Trigger 6: Dispatch Web Push notification to student's registered devices
             try {
@@ -311,28 +284,6 @@ export default function StudentRosterPage() {
                 console.warn('Could not dispatch push notification for laundry override:', pushErr);
             }
 
-            // 3. Write to audit activity trail for Overview and Pulse stream
-            try {
-                const { data: { user: adminUser } } = await supabase.auth.getUser();
-                if (adminUser) {
-                    await supabase.from('activity_logs').insert({
-                        user_id: adminUser.id,
-                        actor_name: adminUser.email || 'Admin',
-                        event_type: 'student_updated',
-                        description: `Updated ${selectedStudent.full_name}: Laundry #${cleanNo} (${cycleDaysLabel})`,
-                        meta: {
-                            student_id: selectedStudent.id,
-                            student_name: selectedStudent.full_name,
-                            laundry_number: cleanNo,
-                            cycle: editCycle,
-                        },
-                        created_at: new Date().toISOString(),
-                    });
-                }
-            } catch (auditErr) {
-                console.error('Audit trail logging failed:', auditErr);
-            }
-
             // 4. Immediately update local state so numbers change instantly on screen
             setSelectedStudent((prev) => {
                 if (!prev) return null;
@@ -341,11 +292,12 @@ export default function StudentRosterPage() {
                     assignment: prev.assignment
                         ? {
                             ...prev.assignment,
+                            id: assignData.assignmentId || prev.assignment.id,
                             laundry_number: cleanNo,
                             cycle_days: editCycle,
                         }
                         : {
-                            id: 'new',
+                            id: assignData.assignmentId || 'new',
                             user_id: prev.id,
                             laundry_number: cleanNo,
                             cycle_days: editCycle,

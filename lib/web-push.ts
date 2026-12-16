@@ -1,5 +1,5 @@
 // lib/web-push.ts
-// Server-side Web Push sender (used by Vercel Cron)
+// Server-side Web Push sender (used by Cron)
 
 import webpush from 'web-push';
 
@@ -13,6 +13,9 @@ export interface PushPayload {
     title: string;
     body: string;
     url?: string;
+    icon?: string;
+    badge?: string;
+    tag?: string;
 }
 
 export interface PushSubscriptionRecord {
@@ -34,7 +37,12 @@ export async function sendPushNotification(
                     auth: subscription.auth,
                 },
             },
-            JSON.stringify(payload),
+            JSON.stringify({
+                ...payload,
+                icon: payload.icon || '/logo.png',
+                badge: payload.badge || '/badge-icon.png',
+                tag: payload.tag || 'jiit-laundry-notification',
+            }),
             {
                 // High urgency forces FCM and Android OS to wake up the radio instantly,
                 // lighting up locked screens and triggering heads-up banners without waiting.

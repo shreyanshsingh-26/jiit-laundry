@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushToUser, broadcastPush } from '@/lib/push-service';
 
-const APP_ICON = '/icons/icon-192x192.png';
+const APP_ICON = '/logo.png';
 
 export async function POST(req: NextRequest) {
     try {

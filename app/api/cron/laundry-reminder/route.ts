@@ -80,12 +80,15 @@ export async function GET(request: Request) {
 
         await Promise.allSettled(
             subscriptions.map(async (sub) => {
-                const result = await sendPushNotification(
+                                const result = await sendPushNotification(
                     { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
                     {
                         title: 'Laundry Counter Opens at 4 PM 🧺',
                         body: 'The laundry counter opens at 4:00 PM. Please remember to drop off or collect your laundry before it closes at 6:30 PM.',
                         url: '/record',
+                        icon: '/logo.png',
+                        badge: '/badge-icon.png',
+                        tag: 'laundry-reminder',
                     }
                 );
 

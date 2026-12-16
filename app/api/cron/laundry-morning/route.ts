@@ -108,12 +108,15 @@ export async function GET(request: Request) {
                     ? `It's your laundry day, ${firstName}! 🧺 Don't forget to drop off or collect your laundry later today.`
                     : `It's your laundry day! 🧺 Don't forget to drop off or collect your laundry later today.`;
 
-                const result = await sendPushNotification(
+                               const result = await sendPushNotification(
                     { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
                     {
                         title: 'Laundry Day Reminder 👕',
                         body: bodyText,
                         url: '/record',
+                        icon: '/logo.png',
+                        badge: '/badge-icon.png',
+                        tag: 'laundry-morning',
                     }
                 );
 
