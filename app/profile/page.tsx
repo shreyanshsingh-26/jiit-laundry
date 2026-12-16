@@ -189,6 +189,7 @@ export default function ProfilePage() {
     const [pushEnabled, setPushEnabled] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [pushToast, setPushToast] = useState<string | null>(null);
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
@@ -486,17 +487,24 @@ export default function ProfilePage() {
                 }
             }
 
+            const rawFirst = profile?.full_name?.trim().split(/\s+/)[0] || '';
+            const firstName = rawFirst
+                ? rawFirst.charAt(0).toUpperCase() + rawFirst.slice(1).toLowerCase()
+                : '';
+
             const activeSW = registration.active;
             if (activeSW) {
-                const rawFirst = profile?.full_name?.trim().split(/\s+/)[0] || '';
-                const firstName = rawFirst
-                    ? rawFirst.charAt(0).toUpperCase() + rawFirst.slice(1).toLowerCase()
-                    : '';
                 activeSW.postMessage({ type: 'SHOW_WELCOME_NOTIFICATION', name: firstName });
             }
 
             localStorage.setItem('push_notifications_enabled', 'true');
             setPushEnabled(true);
+            setPushToast(
+                firstName
+                    ? `Hey ${firstName}, notifications are enabled! 🔔`
+                    : 'Notifications enabled! 🔔'
+            );
+            setTimeout(() => setPushToast(null), 4000);
         } catch (err: unknown) {
             console.error('Error toggling push notifications:', err);
             alert(err instanceof Error ? err.message : 'Failed to update push notifications.');
@@ -553,6 +561,16 @@ export default function ProfilePage() {
                 style={{ background: '#22d3ee' }} />
             <div className="absolute top-[60%] left-[-40px] w-36 h-36 rounded-full blur-[80px] pointer-events-none z-0 opacity-8"
                 style={{ background: '#f43f5e' }} />
+
+            {pushToast && (
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm px-4 py-3 rounded-2xl border border-cyan-400/40 bg-[#0A1016]/95 backdrop-blur-xl shadow-[0_8px_30px_rgba(6,182,212,0.25)] flex items-center gap-2.5 animate-in fade-in slide-in-from-top-3 duration-200">
+                    <img src="/logo.png" alt="Logo" className="w-7 h-7 rounded-lg shrink-0" />
+                    <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">{pushToast}</p>
+                        <p className="text-[10px] text-cyan-300/90">Reminders &amp; counter alerts active</p>
+                    </div>
+                </div>
+            )}
 
             {/* Header */}
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">

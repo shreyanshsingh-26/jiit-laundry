@@ -194,7 +194,18 @@ self.addEventListener('message', (event) => {
                 body: 'You will now receive laundry day reminders and counter alerts.',
                 icon: '/logo.png',
                 badge: '/badge-icon.png',
-                tag: 'jiit-welcome-notification',
+                tag: `jiit-welcome-${Date.now()}`,
+                renotify: true,
+                requireInteraction: false,
+                silent: false,
+                vibrate: [200, 100, 200],
+                timestamp: Date.now(),
+                actions: [
+                    {
+                        action: 'open_app',
+                        title: 'Open Laundry Card',
+                    },
+                ],
                 data: { url: '/record' },
             })
         );

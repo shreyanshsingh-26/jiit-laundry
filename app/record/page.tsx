@@ -423,7 +423,42 @@ export default function RecordPage() {
         loadData();
         const timer = setInterval(() => setNow(new Date()), 30000);
 
-        if (!navigator.onLine) return () => clearInterval(timer);
+        const refreshAssignment = async () => {
+            if (!navigator.onLine) return;
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) return;
+                const { data: assignData } = await supabase
+                    .from('laundry_assignments')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('status', 'active')
+                    .maybeSingle();
+                if (assignData) {
+                    setAssignment(assignData);
+                    safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
+                }
+            } catch {
+                // ignore transient network errors on resume
+            }
+        };
+
+        const handleVisibilityOrFocus = () => {
+            if (document.visibilityState === 'visible') {
+                void refreshAssignment();
+            }
+        };
+
+        window.addEventListener('focus', handleVisibilityOrFocus);
+        document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+        if (!navigator.onLine) {
+            return () => {
+                clearInterval(timer);
+                window.removeEventListener('focus', handleVisibilityOrFocus);
+                document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+            };
+        }
 
         const realtimeChannel = supabase
             .channel('student_dashboard_realtime')
@@ -444,10 +479,19 @@ export default function RecordPage() {
                     void fetchAnnouncementsList();
                 }
             )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'laundry_assignments' },
+                () => {
+                    void refreshAssignment();
+                }
+            )
             .subscribe();
 
         return () => {
             clearInterval(timer);
+            window.removeEventListener('focus', handleVisibilityOrFocus);
+            document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
             void supabase.removeChannel(realtimeChannel);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
