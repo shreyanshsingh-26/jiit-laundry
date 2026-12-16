@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import AppToast, { ToastData } from '@/app/components/AppToast';
 import {
     Bell,
     Settings,
@@ -60,6 +61,7 @@ interface LaundrySlip {
 
 interface LaundryAssignment {
     id?: string;
+    user_id?: string;
     laundry_number: string;
     cycle_days?: LaundryCycle;
     cycle?: LaundryCycle;
@@ -206,6 +208,12 @@ export default function RecordPage() {
 
     // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
+    const [appToast, setAppToast] = useState<ToastData | null>(null);
+
+    const showToast = (toast: ToastData) => {
+        setAppToast(toast);
+        setTimeout(() => setAppToast(null), 4500);
+    };
 
     // Real-time network status listeners
     useEffect(() => {
@@ -271,8 +279,12 @@ export default function RecordPage() {
                     schema: 'public',
                     table: 'user_notifications',
                 },
-                () => {
+                (payload) => {
                     void fetchUnread();
+                    const row = payload.new as { type?: string } | undefined;
+                    if (row?.type === 'assignment_update') {
+                        window.dispatchEvent(new CustomEvent('jiit-assignment-updated'));
+                    }
                 }
             )
             .subscribe();
@@ -357,8 +369,18 @@ export default function RecordPage() {
                     .from('laundry_assignments').select('*')
                     .eq('user_id', user.id).eq('status', 'active').maybeSingle();
                 if (assignData) {
-                    setAssignment(assignData);
-                    safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
+                    setAssignment((prev) => {
+                        if (prev && (prev.cycle_days !== assignData.cycle_days || prev.laundry_number !== assignData.laundry_number)) {
+                            const label = cycleDaysMap[(assignData.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
+                            showToast({
+                                title: 'Laundry details updated! 🧺',
+                                subtitle: `Tag #${assignData.laundry_number} · ${label}`,
+                                variant: 'info',
+                            });
+                        }
+                        safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
+                        return assignData;
+                    });
                 }
 
                 // 14-Day Rolling Auto-Purge
@@ -435,8 +457,18 @@ export default function RecordPage() {
                     .eq('status', 'active')
                     .maybeSingle();
                 if (assignData) {
-                    setAssignment(assignData);
-                    safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
+                    setAssignment((prev) => {
+                        if (prev && (prev.cycle_days !== assignData.cycle_days || prev.laundry_number !== assignData.laundry_number)) {
+                            const label = cycleDaysMap[(assignData.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
+                            showToast({
+                                title: 'Laundry details updated! 🧺',
+                                subtitle: `Tag #${assignData.laundry_number} · ${label}`,
+                                variant: 'info',
+                            });
+                        }
+                        safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
+                        return assignData;
+                    });
                 }
             } catch {
                 // ignore transient network errors on resume
@@ -451,12 +483,14 @@ export default function RecordPage() {
 
         window.addEventListener('focus', handleVisibilityOrFocus);
         document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+        window.addEventListener('jiit-assignment-updated', refreshAssignment);
 
         if (!navigator.onLine) {
             return () => {
                 clearInterval(timer);
                 window.removeEventListener('focus', handleVisibilityOrFocus);
                 document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+                window.removeEventListener('jiit-assignment-updated', refreshAssignment);
             };
         }
 
@@ -482,8 +516,25 @@ export default function RecordPage() {
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'laundry_assignments' },
-                () => {
-                    void refreshAssignment();
+                (payload) => {
+                    const updated = payload.new as LaundryAssignment | undefined;
+                    if (updated?.id && updated.status === 'active') {
+                        setAssignment((prev) => {
+                            if (prev && prev.user_id !== updated.user_id) return prev;
+                            if (prev && (prev.cycle_days !== updated.cycle_days || prev.laundry_number !== updated.laundry_number)) {
+                                const label = cycleDaysMap[(updated.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
+                                showToast({
+                                    title: 'Laundry details updated! 🧺',
+                                    subtitle: `Tag #${updated.laundry_number} · ${label}`,
+                                    variant: 'info',
+                                });
+                            }
+                            safeSet('jiit_record_assign_cache', JSON.stringify(updated));
+                            return updated;
+                        });
+                    } else {
+                        void refreshAssignment();
+                    }
                 }
             )
             .subscribe();
@@ -492,6 +543,7 @@ export default function RecordPage() {
             clearInterval(timer);
             window.removeEventListener('focus', handleVisibilityOrFocus);
             document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+            window.removeEventListener('jiit-assignment-updated', refreshAssignment);
             void supabase.removeChannel(realtimeChannel);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -748,6 +800,11 @@ export default function RecordPage() {
                 `Uploaded Laundry Slip for ${todayStr} (${label})`,
                 { laundry_date: todayStr, slip_label: label, mode }
             );
+            showToast({
+                title: mode === 'replace' ? 'Slip replaced! 📄' : 'Slip saved to vault! 📄',
+                subtitle: `Logged for ${todayStr}`,
+                variant: 'success',
+            });
 
         } catch (err) {
             console.error('Slip upload failed:', err);
@@ -784,6 +841,11 @@ export default function RecordPage() {
                 return updated;
             });
             setSlipToDelete(null);
+            showToast({
+                title: 'Slip deleted 🗑️',
+                subtitle: `Removed slip dated ${slipToDelete.laundry_date}`,
+                variant: 'warning',
+            });
         } catch (err) {
             console.error('Delete slip failed:', err);
             alert('Could not delete slip.');
@@ -823,6 +885,7 @@ export default function RecordPage() {
             <input type="file" ref={cardInputRef} accept="image/*" capture="environment" onChange={handleCardUpload} className="hidden" />
 
             {/* ====== HEADER ====== */}
+            <AppToast toast={appToast} onClose={() => setAppToast(null)} />
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
                 <div className="flex items-center gap-2.5">
                     <div className="relative w-8 h-8 rounded-xl overflow-hidden glass-panel flex items-center justify-center p-0.5 border border-white/20">

@@ -209,7 +209,7 @@ export default function NotificationDrawer({
 
             {/* Slide-out Drawer Container */}
             <aside className="relative z-10 w-full max-w-sm h-full bg-[#080D11]/95 backdrop-blur-2xl border-l border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col justify-between animate-in slide-in-from-right duration-300">
-                
+
                 {/* ── DRAWER HEADER ── */}
                 <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -264,7 +264,7 @@ export default function NotificationDrawer({
                                         Enable Lockscreen Alerts
                                     </p>
                                     <p className="text-[9px] text-[#94A3B8]">
-                                        Install app to phone for 2 PM cycle pings
+                                        Install app to phone for 10 AM &amp; 3 PM cycle alerts
                                     </p>
                                 </div>
                             </div>
@@ -300,6 +300,7 @@ export default function NotificationDrawer({
                             const isFoundTag = item.type === 'lost_found_tag' || item.type === 'lost_found';
                             const isReport = item.type === 'report_update' || item.type === 'helpdesk';
                             const isCounter = item.type === 'counter';
+                            const isAssignment = item.type === 'assignment_update';
 
                             const targetUrl = item.action_url || item.link;
 
@@ -307,11 +308,10 @@ export default function NotificationDrawer({
                                 <div
                                     key={item.id}
                                     onClick={() => handleMarkAsRead(item)}
-                                    className={`relative p-3.5 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${
-                                        isUnread
+                                    className={`relative p-3.5 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isUnread
                                             ? 'bg-white/[0.05] border-white/20 shadow-md'
                                             : 'bg-white/[0.02] border-white/5 text-white/70 hover:bg-white/[0.04]'
-                                    }`}
+                                        }`}
                                 >
                                     {/* Unread Accent Dot */}
                                     {isUnread && (
@@ -348,6 +348,12 @@ export default function NotificationDrawer({
                                             <span className="px-2 py-0.5 rounded-full font-bold bg-orange-500/20 text-orange-300 border border-orange-500/30 flex items-center gap-1">
                                                 <Clock className="w-3 h-3 text-orange-400" />
                                                 <span>COUNTER ALERT</span>
+                                            </span>
+                                        )}
+                                        {isAssignment && (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 flex items-center gap-1">
+                                                <ShieldCheck className="w-3 h-3 text-sky-400" />
+                                                <span>ASSIGNMENT UPDATE</span>
                                             </span>
                                         )}
 

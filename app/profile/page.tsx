@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
+import AppToast, { ToastData } from '@/app/components/AppToast';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
     Bell,
@@ -189,7 +190,12 @@ export default function ProfilePage() {
     const [pushEnabled, setPushEnabled] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
-    const [pushToast, setPushToast] = useState<string | null>(null);
+    const [appToast, setAppToast] = useState<ToastData | null>(null);
+
+    const showToast = (toast: ToastData) => {
+        setAppToast(toast);
+        setTimeout(() => setAppToast(null), 4500);
+    };
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
@@ -247,7 +253,7 @@ export default function ProfilePage() {
                     const sub = await registration.pushManager.getSubscription();
                     const userPref = localStorage.getItem('push_notifications_enabled');
                     setPushEnabled(Boolean(sub) && userPref !== 'false');
-                }).catch(() => { });
+                }).catch(() => {});
             }
 
             // 3. Live Sync from Supabase
@@ -304,6 +310,11 @@ export default function ProfilePage() {
                 return updated;
             });
             setIsEditingName(false);
+            showToast({
+                title: 'Name updated! ✨',
+                subtitle: `Saved as ${newName.trim()}`,
+                variant: 'success',
+            });
         } catch (err: unknown) {
             alert(err instanceof Error ? err.message : 'Could not update name');
         } finally { setSavingName(false); }
@@ -329,6 +340,11 @@ export default function ProfilePage() {
                 return updated;
             });
             setIsEditingPhone(false);
+            showToast({
+                title: 'WhatsApp number updated! 📱',
+                subtitle: `+91 - ${cleaned}`,
+                variant: 'success',
+            });
         } catch (err: unknown) {
             alert(err instanceof Error ? err.message : 'Could not update phone');
         } finally { setSavingPhone(false); }
@@ -421,6 +437,11 @@ export default function ProfilePage() {
 
                 localStorage.setItem('push_notifications_enabled', 'false');
                 setPushEnabled(false);
+                showToast({
+                    title: 'Notifications paused 🔕',
+                    subtitle: 'Reminders & counter alerts turned off',
+                    variant: 'warning',
+                });
                 return;
             }
 
@@ -499,12 +520,13 @@ export default function ProfilePage() {
 
             localStorage.setItem('push_notifications_enabled', 'true');
             setPushEnabled(true);
-            setPushToast(
-                firstName
+            showToast({
+                title: firstName
                     ? `Hey ${firstName}, notifications are enabled! 🔔`
-                    : 'Notifications enabled! 🔔'
-            );
-            setTimeout(() => setPushToast(null), 4000);
+                    : 'Notifications enabled! 🔔',
+                subtitle: 'Reminders & counter alerts active',
+                variant: 'success',
+            });
         } catch (err: unknown) {
             console.error('Error toggling push notifications:', err);
             alert(err instanceof Error ? err.message : 'Failed to update push notifications.');
@@ -562,15 +584,7 @@ export default function ProfilePage() {
             <div className="absolute top-[60%] left-[-40px] w-36 h-36 rounded-full blur-[80px] pointer-events-none z-0 opacity-8"
                 style={{ background: '#f43f5e' }} />
 
-            {pushToast && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm px-4 py-3 rounded-2xl border border-cyan-400/40 bg-[#0A1016]/95 backdrop-blur-xl shadow-[0_8px_30px_rgba(6,182,212,0.25)] flex items-center gap-2.5 animate-in fade-in slide-in-from-top-3 duration-200">
-                    <img src="/logo.png" alt="Logo" className="w-7 h-7 rounded-lg shrink-0" />
-                    <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">{pushToast}</p>
-                        <p className="text-[10px] text-cyan-300/90">Reminders &amp; counter alerts active</p>
-                    </div>
-                </div>
-            )}
+            <AppToast toast={appToast} onClose={() => setAppToast(null)} />
 
             {/* Header */}
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
@@ -822,8 +836,9 @@ export default function ProfilePage() {
                                             handleTogglePush();
                                         }
                                     }}
-                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${pushLoading ? 'opacity-80' : ''
-                                        }`}
+                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${
+                                        pushLoading ? 'opacity-80' : ''
+                                    }`}
                                     style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
                                 >
                                     <div className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"
