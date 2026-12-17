@@ -3,7 +3,7 @@
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { sendPushNotification } from '@/lib/web-push';
+import { sendPushNotification } from '@/lib/push-service';
 import { requireAdminUser } from '@/lib/admin-auth';
 
 const supabaseAdmin = createClient(

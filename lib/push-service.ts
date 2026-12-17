@@ -10,14 +10,16 @@ export interface PushPayload {
     badge?: string;
 }
 
-interface PushSubscriptionRow {
-    id: string;
-    user_id: string;
+export interface PushSubscriptionRecord {
     endpoint: string;
     p256dh: string;
     auth: string;
 }
 
+interface PushSubscriptionRow extends PushSubscriptionRecord {
+    id: string;
+    user_id: string;
+}
 // Lazy configure VAPID details on the server
 let vapidConfigured = false;
 function configureVapid() {
@@ -122,6 +124,40 @@ async function dispatchToSubscriptions(
     }
 
     return { successful, failed };
+}
+
+// 0. Send push notification directly to a single subscription record (used by Crons)
+export async function sendPushNotification(
+    subscription: PushSubscriptionRecord,
+    payload: PushPayload
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        configureVapid();
+        await webpush.sendNotification(
+            {
+                endpoint: subscription.endpoint,
+                keys: {
+                    p256dh: subscription.p256dh,
+                    auth: subscription.auth,
+                },
+            },
+            JSON.stringify({
+                ...payload,
+                icon: payload.icon || '/logo.png',
+                badge: payload.badge || '/badge-icon.png',
+                tag: payload.tag || 'jiit-laundry-notification',
+            }),
+            {
+                urgency: 'high',
+                TTL: 86400,
+            }
+        );
+        return { success: true };
+    } catch (err: unknown) {
+        const error = err as { statusCode?: number; message?: string };
+        console.error('[push-service] Send failed:', error?.message);
+        return { success: false, error: error?.message };
+    }
 }
 
 // 1. Send push notification to all devices belonging to a single user

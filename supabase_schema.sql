@@ -300,3 +300,84 @@ WITH CHECK (bucket_id = 'lost-found-images' AND auth.role() = 'authenticated');
 
 CREATE POLICY "Lost found author delete" ON storage.objects FOR DELETE TO authenticated 
 USING (bucket_id = 'lost-found-images' AND ((storage.foldername(name))[1] = auth.uid()::text OR is_admin()));
+
+-- ==============================================================================
+-- LIVE PRODUCTION TABLES & REALTIME SYNC (Added Post-Phase 3)
+-- ==============================================================================
+
+-- Ensure card_image_url exists on laundry_assignments
+ALTER TABLE laundry_assignments
+  ADD COLUMN IF NOT EXISTS card_image_url TEXT;
+
+-- User Notifications (Live Bell Inbox)
+CREATE TABLE IF NOT EXISTS user_notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'general',
+  action_url TEXT,
+  link TEXT,
+  tag_laundry_number TEXT,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_notifications_user
+  ON user_notifications(user_id, is_read, created_at DESC);
+
+ALTER TABLE user_notifications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users manage own user_notifications"
+ON user_notifications FOR ALL TO authenticated
+USING (auth.uid() = user_id OR is_admin());
+
+-- Activity Logs (Admin Audit Trail & Pulse)
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  actor_name TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  description TEXT NOT NULL,
+  meta JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_logs_created
+  ON activity_logs(created_at DESC);
+
+ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Authenticated users can insert activity logs"
+ON activity_logs FOR INSERT TO authenticated
+WITH CHECK (auth.uid() = user_id OR is_admin());
+
+CREATE POLICY "Admins can view activity logs"
+ON activity_logs FOR SELECT TO authenticated
+USING (is_admin());
+
+-- Counter Overrides (Live Counter Open/Pause/Close State)
+CREATE TABLE IF NOT EXISTS counter_overrides (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  is_override BOOLEAN NOT NULL DEFAULT FALSE,
+  reason TEXT,
+  updated_by TEXT,
+  expires_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE counter_overrides ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Authenticated users can view counter overrides"
+ON counter_overrides FOR SELECT TO authenticated
+USING (true);
+
+CREATE POLICY "Admins can manage counter overrides"
+ON counter_overrides FOR ALL TO authenticated
+USING (is_admin());
+
+-- Supabase Realtime Publication
+ALTER PUBLICATION supabase_realtime ADD TABLE laundry_assignments;
+ALTER PUBLICATION supabase_realtime ADD TABLE user_notifications;
+ALTER PUBLICATION supabase_realtime ADD TABLE counter_overrides;
+ALTER PUBLICATION supabase_realtime ADD TABLE announcements;
