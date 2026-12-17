@@ -344,17 +344,16 @@ export default function RecordPage() {
                 setUserId(user.id);
                 safeSet('jiit_record_user_id', user.id);
 
-                const ADMIN_EMAILS = [
-                    'shreyxnshsingh@gmail.com',
-                    'jiitpool@gmail.com',
-                    'jiitlaundry.help@gmail.com',
-                ];
-
                 const isPreview = typeof window !== 'undefined' && window.location.search.includes('preview=student');
-
-                if (!isPreview && ADMIN_EMAILS.includes((user.email || '').toLowerCase().trim())) {
-                    router.replace('/admin');
-                    return;
+                if (!isPreview) {
+                    const meRes = await fetch('/api/auth/me').catch(() => null);
+                    if (meRes?.ok) {
+                        const meData = await meRes.json();
+                        if (meData.isAdmin) {
+                            router.replace('/admin');
+                            return;
+                        }
+                    }
                 }
 
                 const { data: profData } = await supabase

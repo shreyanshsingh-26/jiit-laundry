@@ -24,12 +24,6 @@ import {
     Bell,
 } from 'lucide-react';
 
-const ADMIN_EMAILS = [
-    'shreyxnshsingh@gmail.com',
-    'jiitpool@gmail.com',
-    'jiitlaundry.help@gmail.com',
-];
-
 interface NavItem {
     name: string;
     href: string;
@@ -121,33 +115,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     useEffect(() => {
         let isMounted = true;
 
-        async function verifyAdmin() {
+                async function verifyAdmin() {
             try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) {
+                const meRes = await fetch('/api/auth/me');
+                if (meRes.status === 401) {
                     router.replace('/login');
                     return;
                 }
 
-                const email = (user.email || '').toLowerCase().trim();
-                if (isMounted) setAdminEmail(email);
+                const meData = await meRes.json();
+                if (isMounted && meData.email) setAdminEmail(meData.email);
 
-                const isAdminEmail = ADMIN_EMAILS.includes(email);
-                let hasAdminRole = false;
-
-                if (!isAdminEmail) {
-                    const { data: prof } = await supabase
-                        .from('profiles')
-                        .select('role')
-                        .eq('id', user.id)
-                        .maybeSingle();
-
-                    if (prof?.role === 'admin') {
-                        hasAdminRole = true;
-                    }
-                }
-
-                if (!isAdminEmail && !hasAdminRole) {
+                if (!meData.isAdmin) {
                     if (isMounted) {
                         setAuthorized(false);
                         setCheckingAuth(false);

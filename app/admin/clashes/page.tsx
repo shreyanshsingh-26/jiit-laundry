@@ -352,24 +352,34 @@ export default function CardClashesPage() {
 
         try {
             if (decisionType === 'award') {
-                // OUTCOME 1: AWARD CARD TO CLAIMANT (STUDENT B)
-                // 1. Deactivate Student A's active assignment
-                if (registeredOwner?.assignmentId) {
-                    const { error: deactErr } = await supabase
-                        .from('laundry_assignments')
-                        .update({ status: 'inactive' })
-                        .eq('id', registeredOwner.assignmentId);
-                    if (deactErr) throw deactErr;
+                // OUTCOME 1: AWARD CARD TO CLAIMANT (STUDENT B) via server API (bypasses RLS safely)
+                const clashRes = await fetch('/api/admin/clashes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'award',
+                        reportId: decisionCase.id,
+                        cardNum,
+                        claimantId,
+                        claimantName,
+                        imageUrl: decisionCase.image_url,
+                        adminNote,
+                        registeredOwner: registeredOwner
+                            ? {
+                                assignmentId: registeredOwner.assignmentId,
+                                userId: registeredOwner.userId,
+                            }
+                            : null,
+                    }),
+                });
 
-                    // Send In-App Bell Notification to Student A
-                    await supabase.from('user_notifications').insert({
-                        user_id: registeredOwner.userId,
-                        title: `Laundry Card #${cardNum} Ownership Update`,
-                        message: `Physical card verification concluded and Card #${cardNum} has been transferred to a verified cardholder. If you believe this decision is incorrect or have your physical card, please contact the administrator on WhatsApp (+91 ${ADMIN_SUPPORT_WA}).`,
-                        type: 'assignment_update',
-                    });
+                const clashData = await clashRes.json();
+                if (!clashRes.ok) {
+                    throw new Error(clashData.error || 'Failed to award card.');
+                }
 
-                    // Send Web Push to Student A
+                // Send Web Push to Student A
+                if (registeredOwner?.userId) {
                     try {
                         await fetch('/api/push/notify', {
                             method: 'POST',
@@ -388,58 +398,6 @@ export default function CardClashesPage() {
                     }
                 }
 
-                // 2. Activate or Insert assignment for Student B (Claimant)
-                const { data: existingClaimantAssign } = await supabase
-                    .from('laundry_assignments')
-                    .select('id')
-                    .eq('user_id', claimantId)
-                    .maybeSingle();
-
-                if (existingClaimantAssign) {
-                    const { error: claimAssignErr } = await supabase
-                        .from('laundry_assignments')
-                        .update({
-                            laundry_number: cardNum,
-                            status: 'active',
-                            card_image_url: decisionCase.image_url,
-                        })
-                        .eq('id', existingClaimantAssign.id);
-                    if (claimAssignErr) throw claimAssignErr;
-                } else {
-                    const { error: insertAssignErr } = await supabase
-                        .from('laundry_assignments')
-                        .insert({
-                            user_id: claimantId,
-                            laundry_number: cardNum,
-                            cycle_days: 'mon_thu',
-                            status: 'active',
-                            card_image_url: decisionCase.image_url,
-                        });
-                    if (insertAssignErr) throw insertAssignErr;
-                }
-
-                // 3. Mark the dispute ticket as resolved in `reports`
-                const finalNote = adminNote.trim()
-                    ? adminNote.trim()
-                    : `Verified physical card proof. Card #${cardNum} officially awarded to ${claimantName}.`;
-
-                const { error: repResolveErr } = await supabase
-                    .from('reports')
-                    .update({
-                        status: 'resolved',
-                        admin_response: finalNote,
-                    })
-                    .eq('id', decisionCase.id);
-                if (repResolveErr) throw repResolveErr;
-
-                // 4. Send In-App Bell Notification to Student B (Claimant)
-                await supabase.from('user_notifications').insert({
-                    user_id: claimantId,
-                    title: `Card #${cardNum} Verified & Activated! 🎉`,
-                    message: `Your ownership claim for Card #${cardNum} has been verified and approved by the administrator. Your laundry account is now active.`,
-                    type: 'assignment_update',
-                });
-
                 // Send Web Push to Student B (Claimant)
                 try {
                     await fetch('/api/push/notify', {
@@ -457,7 +415,6 @@ export default function CardClashesPage() {
                 } catch (pErr) {
                     console.warn('Could not push to claimant:', pErr);
                 }
-
                 // 5. Write to audit trail
                 await logActivity(
                     'card_clash_awarded',
@@ -602,39 +559,27 @@ export default function CardClashesPage() {
             return;
         }
 
-        try {
+                try {
             setSavingResolution(true);
 
-            // Check if cleanNo is already taken by another active user
-            const { data: duplicate } = await supabase
-                .from('laundry_assignments')
-                .select('id, user_id')
-                .eq('laundry_number', cleanNo)
-                .eq('status', 'active')
-                .neq('user_id', resolvingStudent.userId)
-                .maybeSingle();
+            // Reassign via server API (duplicate check + assignment update + notification)
+            const reassignRes = await fetch('/api/admin/clashes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'reassign',
+                    assignmentId: resolvingStudent.assignmentId,
+                    userId: resolvingStudent.userId,
+                    newNumber: cleanNo,
+                }),
+            });
 
-            if (duplicate) {
-                setResolveError(`Number #${cleanNo} is already assigned to someone else!`);
+            const reassignData = await reassignRes.json();
+            if (!reassignRes.ok) {
+                setResolveError(reassignData.error || 'Failed to reassign laundry number.');
                 setSavingResolution(false);
                 return;
             }
-
-            // Update assignment
-            const { error: updateErr } = await supabase
-                .from('laundry_assignments')
-                .update({ laundry_number: cleanNo })
-                .eq('id', resolvingStudent.assignmentId);
-            if (updateErr) throw updateErr;
-
-            // Notify reassigned student in-app
-            await supabase.from('user_notifications').insert({
-                user_id: resolvingStudent.userId,
-                title: 'Laundry Number Corrected',
-                message: `Your laundry card clash has been resolved by Admin. Your confirmed laundry number is now #${cleanNo}.`,
-                type: 'assignment_update',
-            });
-
             // Send Web Push notification
             try {
                 await fetch('/api/push/notify', {
