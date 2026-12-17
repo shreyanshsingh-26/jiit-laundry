@@ -172,24 +172,32 @@ export default function StudentRosterPage() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]);
-
-    // Live Realtime sync for student roster changes
+    // Live Realtime sync for student roster changes (debounced)
     useEffect(() => {
+        let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+        const scheduleRefresh = () => {
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                setRefreshKey((k) => k + 1);
+            }, 600);
+        };
+
         const channel = supabase
             .channel('admin_students_realtime')
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'laundry_assignments' },
-                () => setRefreshKey((k) => k + 1)
+                scheduleRefresh
             )
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'profiles' },
-                () => setRefreshKey((k) => k + 1)
+                scheduleRefresh
             )
             .subscribe();
 
         return () => {
+            if (debounceTimer) clearTimeout(debounceTimer);
             supabase.removeChannel(channel);
         };
     }, [supabase]);

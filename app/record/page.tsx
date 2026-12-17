@@ -442,7 +442,11 @@ export default function RecordPage() {
         }
 
         loadData();
-        const timer = setInterval(() => setNow(new Date()), 30000);
+          const timer = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                setNow(new Date());
+            }
+        }, 30000);
 
         const refreshAssignment = async () => {
             if (!navigator.onLine) return;
@@ -476,6 +480,7 @@ export default function RecordPage() {
 
         const handleVisibilityOrFocus = () => {
             if (document.visibilityState === 'visible') {
+                setNow(new Date());
                 void refreshAssignment();
             }
         };
