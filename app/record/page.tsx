@@ -209,15 +209,14 @@ export default function RecordPage() {
     // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
     const { showToast } = useToast();
-    const [pushDisabledBanner, setPushDisabledBanner] = useState(false);
-
-    // Check if Push Notifications are disabled so we can show a helpful banner
-    useEffect(() => {
-        if (typeof window === 'undefined' || !('Notification' in window)) return;
-        const pref = localStorage.getItem('push_notifications_enabled');
-        const isDisabled = pref === 'false' || Notification.permission === 'denied';
-        setPushDisabledBanner(isDisabled);
-    }, []);
+    const pushDisabledBanner = useSyncExternalStore(
+        () => () => {},
+        () => {
+            if (typeof window === 'undefined' || !('Notification' in window)) return false;
+            return localStorage.getItem('push_notifications_enabled') === 'false' || Notification.permission === 'denied';
+        },
+        () => false
+    );
 
     // Real-time network status listeners
     useEffect(() => {
