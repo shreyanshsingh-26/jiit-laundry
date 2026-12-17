@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
+import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
-export type ToastVariant = 'info' | 'success' | 'warning';
+export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
 
 export interface ToastData {
     title: string;
@@ -32,6 +33,11 @@ const VARIANT_STYLES: Record<ToastVariant, { border: string; shadow: string; sub
         shadow: 'shadow-[0_10px_35px_rgba(245,158,11,0.25)]',
         subtitle: 'text-amber-300/95',
     },
+    error: {
+        border: 'border-rose-400/45',
+        shadow: 'shadow-[0_10px_35px_rgba(244,63,94,0.28)]',
+        subtitle: 'text-rose-300/95',
+    },
 };
 
 export default function AppToast({ toast, onClose }: AppToastProps) {
@@ -41,7 +47,9 @@ export default function AppToast({ toast, onClose }: AppToastProps) {
 
     return (
         <div
-            className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3.5 rounded-2xl border ${style.border} bg-[#0A1016]/95 backdrop-blur-xl ${style.shadow} flex items-center gap-3 animate-in fade-in slide-in-from-top-3 duration-200`}
+            role="status"
+            aria-live="polite"
+            className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md px-4 py-3.5 rounded-2xl border ${style.border} bg-[#0A1016]/95 backdrop-blur-xl ${style.shadow} flex items-center gap-3 animate-in fade-in slide-in-from-top-3 duration-200`}
         >
             <img src="/logo.png" alt="Logo" className="w-8 h-8 rounded-xl shrink-0" />
             <div className="min-w-0 flex-1">
@@ -62,4 +70,53 @@ export default function AppToast({ toast, onClose }: AppToastProps) {
             )}
         </div>
     );
+}
+
+interface ToastContextValue {
+    showToast: (toast: ToastData, durationMs?: number) => void;
+    hideToast: () => void;
+}
+
+const ToastContext = createContext<ToastContextValue | null>(null);
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+    const [toast, setToast] = useState<ToastData | null>(null);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const hideToast = useCallback(() => {
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+        setToast(null);
+    }, []);
+
+    const showToast = useCallback((nextToast: ToastData, durationMs = 4500) => {
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+        }
+        setToast(nextToast);
+        timerRef.current = setTimeout(() => {
+            setToast(null);
+            timerRef.current = null;
+        }, durationMs);
+    }, []);
+
+    return (
+        <ToastContext.Provider value={{ showToast, hideToast }}>
+            {children}
+            <AppToast toast={toast} onClose={hideToast} />
+        </ToastContext.Provider>
+    );
+}
+
+export function useToast(): ToastContextValue {
+    const ctx = useContext(ToastContext);
+    if (!ctx) {
+        return {
+            showToast: () => {},
+            hideToast: () => {},
+        };
+    }
+    return ctx;
 }

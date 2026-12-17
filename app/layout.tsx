@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 // Import PWA Installer component
 import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
+import { ToastProvider } from "@/app/components/AppToast";
 
 export const metadata: Metadata = {
   title: "JIIT Laundry",
@@ -57,8 +58,11 @@ export default function RootLayout({
         `,
           }}
         />
-        {children}
-        <PwaInstallPrompt />
+
+        <ToastProvider>
+          {children}
+          <PwaInstallPrompt />
+        </ToastProvider>
       </body>
     </html>
   );

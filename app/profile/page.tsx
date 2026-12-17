@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
-import AppToast, { ToastData } from '@/app/components/AppToast';
+import { useToast } from '@/app/components/AppToast';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
     Bell,
@@ -190,12 +190,7 @@ export default function ProfilePage() {
     const [pushEnabled, setPushEnabled] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
-    const [appToast, setAppToast] = useState<ToastData | null>(null);
-
-    const showToast = (toast: ToastData) => {
-        setAppToast(toast);
-        setTimeout(() => setAppToast(null), 4500);
-    };
+    const { showToast } = useToast();
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
@@ -316,7 +311,11 @@ export default function ProfilePage() {
                 variant: 'success',
             });
         } catch (err: unknown) {
-            alert(err instanceof Error ? err.message : 'Could not update name');
+            showToast({
+                title: 'Could not update name',
+                subtitle: err instanceof Error ? err.message : 'Please try again',
+                variant: 'error',
+            });
         } finally { setSavingName(false); }
     };
 
@@ -324,7 +323,14 @@ export default function ProfilePage() {
         e.preventDefault();
         if (!profile) return;
         const cleaned = newPhone.replace(/\D/g, '').slice(0, 10);
-        if (cleaned.length !== 10) { alert('Please enter a valid 10-digit number.'); return; }
+        if (cleaned.length !== 10) {
+            showToast({
+                title: 'Invalid WhatsApp number',
+                subtitle: 'Please enter a valid 10-digit number.',
+                variant: 'warning',
+            });
+            return;
+        }
         try {
             setSavingPhone(true);
             const { error } = await supabase.from('profiles').update({ whatsapp_number: cleaned }).eq('id', profile.id);
@@ -346,7 +352,11 @@ export default function ProfilePage() {
                 variant: 'success',
             });
         } catch (err: unknown) {
-            alert(err instanceof Error ? err.message : 'Could not update phone');
+            showToast({
+                title: 'Could not update phone',
+                subtitle: err instanceof Error ? err.message : 'Please try again',
+                variant: 'error',
+            });
         } finally { setSavingPhone(false); }
     };
 
@@ -377,7 +387,11 @@ export default function ProfilePage() {
             await supabase.auth.signOut();
             router.replace('/login');
         } catch (err: unknown) {
-            alert(err instanceof Error ? err.message : 'Could not complete deletion. Contact admin.');
+            showToast({
+                title: 'Deletion failed',
+                subtitle: err instanceof Error ? err.message : 'Contact admin for help.',
+                variant: 'error',
+            });
         } finally { setDeletingAccount(false); }
     };
 
@@ -399,7 +413,11 @@ export default function ProfilePage() {
 
     const handleTogglePush = async () => {
         if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
-            alert('Push notifications are not supported on this browser or device.');
+            showToast({
+                title: 'Push not supported',
+                subtitle: 'This browser or device does not support Web Push.',
+                variant: 'warning',
+            });
             return;
         }
 
@@ -447,13 +465,21 @@ export default function ProfilePage() {
 
             // 2. Turn on push notifications (Request permission, subscribe, and upsert endpoint)
             if (Notification.permission === 'denied') {
-                alert('Notifications are blocked in your browser settings. Please allow notifications in site permissions.');
+                showToast({
+                    title: 'Notifications blocked in browser',
+                    subtitle: 'Enable notifications in site permissions to continue.',
+                    variant: 'error',
+                });
                 return;
             }
 
             const permission = await Notification.requestPermission();
             if (permission !== 'granted') {
-                alert('Notification permission was not granted.');
+                showToast({
+                    title: 'Permission not granted',
+                    subtitle: 'Allow notifications to receive laundry alerts.',
+                    variant: 'warning',
+                });
                 setPushEnabled(false);
                 localStorage.setItem('push_notifications_enabled', 'false');
                 return;
@@ -468,7 +494,11 @@ export default function ProfilePage() {
 
             const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
             if (!vapidPublicKey) {
-                alert('VAPID key is missing from environment build.');
+                showToast({
+                    title: 'Push config missing',
+                    subtitle: 'VAPID key is missing from build.',
+                    variant: 'error',
+                });
                 return;
             }
 
@@ -502,7 +532,11 @@ export default function ProfilePage() {
 
                     if (dbError) {
                         console.error('Supabase DB error:', dbError);
-                        alert('Could not save subscription: ' + dbError.message);
+                        showToast({
+                            title: 'Could not save subscription',
+                            subtitle: dbError.message,
+                            variant: 'error',
+                        });
                         return;
                     }
                 }
@@ -529,7 +563,11 @@ export default function ProfilePage() {
             });
         } catch (err: unknown) {
             console.error('Error toggling push notifications:', err);
-            alert(err instanceof Error ? err.message : 'Failed to update push notifications.');
+            showToast({
+                title: 'Push update failed',
+                subtitle: err instanceof Error ? err.message : 'Please try again',
+                variant: 'error',
+            });
         } finally {
             setPushLoading(false);
         }
@@ -583,8 +621,6 @@ export default function ProfilePage() {
                 style={{ background: '#22d3ee' }} />
             <div className="absolute top-[60%] left-[-40px] w-36 h-36 rounded-full blur-[80px] pointer-events-none z-0 opacity-8"
                 style={{ background: '#f43f5e' }} />
-
-            <AppToast toast={appToast} onClose={() => setAppToast(null)} />
 
             {/* Header */}
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">

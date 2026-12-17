@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
-import AppToast, { ToastData } from '@/app/components/AppToast';
+import { useToast } from '@/app/components/AppToast';
 import {
     Bell,
     Settings,
@@ -208,12 +208,16 @@ export default function RecordPage() {
 
     // Notification unread count state
     const [unreadCount, setUnreadCount] = useState(0);
-    const [appToast, setAppToast] = useState<ToastData | null>(null);
+    const { showToast } = useToast();
+    const [pushDisabledBanner, setPushDisabledBanner] = useState(false);
 
-    const showToast = (toast: ToastData) => {
-        setAppToast(toast);
-        setTimeout(() => setAppToast(null), 4500);
-    };
+    // Check if Push Notifications are disabled so we can show a helpful banner
+    useEffect(() => {
+        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        const pref = localStorage.getItem('push_notifications_enabled');
+        const isDisabled = pref === 'false' || Notification.permission === 'denied';
+        setPushDisabledBanner(isDisabled);
+    }, []);
 
     // Real-time network status listeners
     useEffect(() => {
@@ -442,11 +446,7 @@ export default function RecordPage() {
         }
 
         loadData();
-          const timer = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                setNow(new Date());
-            }
-        }, 30000);
+        const timer = setInterval(() => setNow(new Date()), 30000);
 
         const refreshAssignment = async () => {
             if (!navigator.onLine) return;
@@ -480,7 +480,6 @@ export default function RecordPage() {
 
         const handleVisibilityOrFocus = () => {
             if (document.visibilityState === 'visible') {
-                setNow(new Date());
                 void refreshAssignment();
             }
         };
@@ -638,7 +637,7 @@ export default function RecordPage() {
 
     const handleUpvote = async (ann: Announcement) => {
         if (isOffline) {
-            alert('Cannot verify notice while offline.');
+            showToast({ title: 'Offline in Basement Mode', subtitle: 'Cannot verify notices without internet.', variant: 'warning' });
             return;
         }
         if (!userId) return;
@@ -670,13 +669,13 @@ export default function RecordPage() {
             setAnnouncements((prev) =>
                 prev.map((item) => (item.id === ann.id ? { ...item, upvotes_count: ann.upvotes_count, upvoters: ann.upvoters } : item))
             );
-            alert(`Could not verify notice: ${error.message}`);
+            showToast({ title: 'Could not verify notice', subtitle: error.message, variant: 'error' });
         }
     };
 
     const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (isOffline) {
-            alert('You are currently offline in the basement. Please reconnect to internet to upload a new card photo.');
+            showToast({ title: 'Offline in Basement Mode', subtitle: 'Reconnect to upload a new card photo.', variant: 'warning' });
             return;
         }
         const file = e.target.files?.[0];
@@ -730,7 +729,7 @@ export default function RecordPage() {
         } catch (err: unknown) {
             console.error('Card upload failed:', err);
             const msg = err instanceof Error ? err.message : 'Could not upload laundry card photo.';
-            alert(msg);
+            showToast({ title: 'Card upload failed', subtitle: msg, variant: 'error' });
         } finally {
             setUploadingCard(false);
             e.target.value = '';
@@ -739,7 +738,7 @@ export default function RecordPage() {
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (isOffline) {
-            alert('You are currently offline in the basement. Slip uploads require an active internet connection.');
+            showToast({ title: 'Offline in Basement Mode', subtitle: 'Slip uploads require an active internet connection.', variant: 'warning' });
             return;
         }
         const file = e.target.files?.[0];
@@ -754,7 +753,7 @@ export default function RecordPage() {
     const processUpload = async (file: File, mode: 'new' | 'replace' | 'additional') => {
         if (!userId) return;
         if (isOffline) {
-            alert('Cannot upload slip while offline.');
+            showToast({ title: 'Offline in Basement Mode', subtitle: 'Cannot upload slip without internet.', variant: 'warning' });
             return;
         }
         try {
@@ -812,7 +811,7 @@ export default function RecordPage() {
 
         } catch (err) {
             console.error('Slip upload failed:', err);
-            alert('Failed to upload slip photo.');
+            showToast({ title: 'Slip upload failed', subtitle: 'Please check your connection and try again.', variant: 'error' });
         } finally {
             setUploadingSlip(false);
             setPendingUploadFile(null);
@@ -822,7 +821,7 @@ export default function RecordPage() {
     const confirmDeleteSlip = async () => {
         if (!slipToDelete) return;
         if (isOffline) {
-            alert('Cannot delete slip while offline.');
+            showToast({ title: 'Offline in Basement Mode', subtitle: 'Cannot delete slip without internet.', variant: 'warning' });
             return;
         }
         try {
@@ -852,7 +851,7 @@ export default function RecordPage() {
             });
         } catch (err) {
             console.error('Delete slip failed:', err);
-            alert('Could not delete slip.');
+            showToast({ title: 'Could not delete slip', subtitle: 'Please try again.', variant: 'error' });
         } finally {
             setDeletingSlip(false);
         }
@@ -889,7 +888,6 @@ export default function RecordPage() {
             <input type="file" ref={cardInputRef} accept="image/*" capture="environment" onChange={handleCardUpload} className="hidden" />
 
             {/* ====== HEADER ====== */}
-            <AppToast toast={appToast} onClose={() => setAppToast(null)} />
             <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
                 <div className="flex items-center gap-2.5">
                     <div className="relative w-8 h-8 rounded-xl overflow-hidden glass-panel flex items-center justify-center p-0.5 border border-white/20">
@@ -961,6 +959,38 @@ export default function RecordPage() {
                     </div>
                 ) : (
                     <>
+                        {/* ====== ACTION BANNERS (OFFLINE / PUSH PAUSED) ====== */}
+                        {isOffline && (
+                            <div className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 flex items-center justify-between gap-2.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <WifiOff className="w-4 h-4 text-cyan-400 shrink-0" />
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-bold text-cyan-200 truncate">Basement Mode Active</p>
+                                        <p className="text-[10px] text-cyan-300/80 truncate">Card &amp; slips available offline. Uploads paused.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {!isOffline && pushDisabledBanner && (
+                            <button
+                                type="button"
+                                onClick={() => router.push('/profile')}
+                                className="w-full px-3.5 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-400/35 hover:bg-amber-500/15 transition flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                            >
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <Bell className="w-4 h-4 text-amber-400 shrink-0" />
+                                    <div className="min-w-0">
+                                        <p className="text-[11px] font-bold text-amber-200 truncate">Laundry Alerts Are Paused</p>
+                                        <p className="text-[10px] text-amber-300/80 truncate">Tap to enable 10 AM &amp; 3 PM cycle reminders</p>
+                                    </div>
+                                </div>
+                                <span className="text-[10px] font-bold text-amber-300 px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/30 shrink-0">
+                                    Enable
+                                </span>
+                            </button>
+                        )}
+
                         {/* ====== 1. LIVE STATUS HERO CARD ====== */}
                         <div className={`glass-panel rounded-3xl p-5 border relative overflow-hidden transition-all duration-500
                             ${isCounterOverridden
