@@ -126,7 +126,16 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
-// 4. Web Push Notification Listener (Untouched & 100% Intact)
+function getDefaultActionTitle(url) {
+    if (typeof url !== 'string') return 'Open Laundry Card';
+    if (url.startsWith('/lost-found')) return 'View Lost & Found';
+    if (url.startsWith('/report')) return 'View Reply';
+    if (url.startsWith('/community')) return 'View Notice';
+    if (url.startsWith('/profile')) return 'View Profile';
+    return 'Open Laundry Card';
+}
+
+// 4. Web Push Notification Listener
 self.addEventListener('push', (event) => {
     if (!event.data) return;
 
@@ -138,7 +147,9 @@ self.addEventListener('push', (event) => {
     }
 
     const title = data.title || 'JIIT Laundry';
+    const targetUrl = data.url || '/record';
     const uniqueTag = data.tag || `jiit-laundry-${Date.now()}`;
+    const primaryActionTitle = data.actionTitle || getDefaultActionTitle(targetUrl);
 
     const options = {
         body: data.body || 'You have a new laundry update.',
@@ -153,17 +164,16 @@ self.addEventListener('push', (event) => {
         actions: [
             {
                 action: 'open_app',
-                title: 'Open Laundry Card',
+                title: primaryActionTitle,
             },
         ],
         data: {
-            url: data.url || '/record',
+            url: targetUrl,
         },
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
 });
-
 // 5. Notification Click Handler: Focus or open the app
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
