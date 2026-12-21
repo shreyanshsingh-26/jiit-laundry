@@ -1,9 +1,24 @@
 import Script from 'next/script';
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 // Import PWA Installer component
 import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
 import { ToastProvider } from "@/app/components/AppToast";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "JIIT Laundry",
@@ -35,8 +50,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased dark" suppressHydrationWarning>
-      <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC]">
+    <html lang="en" className={`h-full antialiased dark ${plusJakarta.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-[#070B0E] text-[#F8FAFC] font-sans">
 
         {/* Early PWA Install capture and Immediate Service Worker Registration */}
         <Script
@@ -58,7 +73,6 @@ export default function RootLayout({
         `,
           }}
         />
-
         <ToastProvider>
           {children}
           <PwaInstallPrompt />

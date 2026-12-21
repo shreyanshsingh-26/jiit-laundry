@@ -1271,8 +1271,8 @@ export default function RecordPage() {
                             )}
                         </div>
 
-                        {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD (OFFLINE BASEMENT RESILIENT) ====== */}
-                        <div className="rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
+                                                {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD (OFFLINE BASEMENT RESILIENT) ====== */}
+                        <div className="holo-sheen rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
                             <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF]/60 to-transparent pointer-events-none" />
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2.5">

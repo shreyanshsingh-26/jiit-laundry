@@ -28,6 +28,8 @@
   --color-status-open: var(--status-open);
   --color-status-urgent: var(--status-urgent);
   --color-status-closed: var(--status-closed);
+    --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* Authentic Glassmorphism Utility Classes */
@@ -73,10 +75,49 @@
   backdrop-filter: blur(8px);
 }
 
+/* Subtle Holographic Card Sheen */
+@keyframes holo-sweep {
+  0%, 100% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.holo-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.holo-sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(45, 212, 191, 0.08),
+    rgba(255, 255, 255, 0.14),
+    rgba(45, 212, 191, 0.08),
+    transparent
+  );
+  pointer-events: none;
+  animation: holo-sweep 7s ease-in-out infinite;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
