@@ -210,7 +210,7 @@ export default function RecordPage() {
     const [unreadCount, setUnreadCount] = useState(0);
     const { showToast } = useToast();
     const pushDisabledBanner = useSyncExternalStore(
-        () => () => {},
+        () => () => { },
         () => {
             if (typeof window === 'undefined' || !('Notification' in window)) return false;
             return localStorage.getItem('push_notifications_enabled') === 'false' || Notification.permission === 'denied';
@@ -901,12 +901,11 @@ export default function RecordPage() {
                 <div className="flex items-center gap-2">
                     {/* Header Basement Mode Badge */}
                     {isOffline && (
-                        <div className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-mono font-bold flex items-center gap-1 animate-pulse">
-                            <WifiOff className="w-3 h-3 text-cyan-400" />
-                            <span>Basement Mode</span>
+                        <div className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-pink-400/45 text-pink-300 text-[9px] font-mono font-bold flex items-center gap-1 animate-pulse">
+                            <WifiOff className="w-2.5 h-2.5 text-pink-400" />
+                            <span>Offline</span>
                         </div>
                     )}
-
                     <button onClick={() => router.push('/report')} className="px-2.5 py-1.5 rounded-full glass-panel border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shadow-sm">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
@@ -960,12 +959,12 @@ export default function RecordPage() {
                     <>
                         {/* ====== ACTION BANNERS (OFFLINE / PUSH PAUSED) ====== */}
                         {isOffline && (
-                            <div className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 flex items-center justify-between gap-2.5">
+                            <div className="px-3.5 py-2.5 rounded-2xl bg-rose-500/10 border border-pink-400/35 flex items-center justify-between gap-2.5">
                                 <div className="flex items-center gap-2 min-w-0">
-                                    <WifiOff className="w-4 h-4 text-cyan-400 shrink-0" />
+                                    <WifiOff className="w-4 h-4 text-pink-400 shrink-0" />
                                     <div className="min-w-0">
-                                        <p className="text-[11px] font-bold text-cyan-200 truncate">Basement Mode Active</p>
-                                        <p className="text-[10px] text-cyan-300/80 truncate">Card &amp; slips available offline. Uploads paused.</p>
+                                        <p className="text-[11px] font-bold text-pink-200 leading-snug">Basement Mode Active</p>
+                                        <p className="text-[10px] text-pink-300/80 leading-snug">Card &amp; slips available offline. Uploads paused.</p>
                                     </div>
                                 </div>
                             </div>
@@ -1271,7 +1270,7 @@ export default function RecordPage() {
                             )}
                         </div>
 
-                                                {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD (OFFLINE BASEMENT RESILIENT) ====== */}
+                        {/* ====== 3. HOLOGRAPHIC LAUNDRY CARD (OFFLINE BASEMENT RESILIENT) ====== */}
                         <div className="holo-sheen rounded-3xl p-5 border border-teal-500/35 bg-gradient-to-br from-[#0e2127] via-[#081519] to-[#040a0c] space-y-4 shadow-[0_12px_35px_rgba(0,0,0,0.6),0_0_25px_rgba(45,212,191,0.1)] relative overflow-hidden">
                             <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF]/60 to-transparent pointer-events-none" />
                             <div className="flex items-center justify-between">
@@ -1284,8 +1283,8 @@ export default function RecordPage() {
 
                                 {/* Dynamic Online vs Basement Offline Badge */}
                                 {isOffline ? (
-                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-300 bg-cyan-500/15 border border-cyan-400/40 px-3 py-1 rounded-full animate-pulse shadow-[0_0_12px_rgba(34,211,238,0.25)]">
-                                        <Zap className="w-3.5 h-3.5 text-cyan-400" /><span>⚡ Offline Verified</span>
+                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-300 bg-rose-500/15 border border-pink-400/45 px-3 py-1 rounded-full animate-pulse shadow-[0_0_12px_rgba(244,63,94,0.25)]">
+                                        <Zap className="w-3.5 h-3.5 text-pink-400" /><span>⚡ Offline Verified</span>
                                     </div>
                                 ) : (
                                     <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">

@@ -113,8 +113,8 @@ export async function POST(req: NextRequest) {
             // 4. Notify claimant in-app
             await supabaseAdmin.from('user_notifications').insert({
                 user_id: claimantId,
-                title: `Card #${cardNum} Verified & Activated! 🎉`,
-                message: `Your ownership claim for Card #${cardNum} has been verified and approved by the administrator. Your laundry account is now active.`,
+                title: `Card #${cardNum} Approved by Admin 🎉`,
+                message: `Your ownership claim for Card #${cardNum} was approved by Admin. Account is active.`,
                 type: 'assignment_update',
             });
 
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
 
             await supabaseAdmin.from('user_notifications').insert({
                 user_id: userId,
-                title: 'Laundry Number Corrected',
+                title: 'Laundry Number Corrected 🧺',
                 message: `Your laundry card clash has been resolved by Admin. Your confirmed laundry number is now #${cleanNo}.`,
                 type: 'assignment_update',
             });

@@ -140,8 +140,8 @@ export async function POST(req: NextRequest) {
         // 7. Insert in-app notification
         await supabaseAdmin.from('user_notifications').insert({
             user_id: userId,
-            title: 'Laundry Details Updated',
-            message: `Your Laundry Number is now #${cleanNo} and your drop days are ${cycleDaysLabel}.`,
+            title: 'Laundry Details Updated by Admin 🧺',
+            message: `Laundry tag updated to #${cleanNo} (${cycleDaysLabel}) by Admin.`,
             type: 'assignment_update',
         });
 

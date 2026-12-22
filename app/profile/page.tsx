@@ -283,6 +283,101 @@ export default function ProfilePage() {
             }
         }
         loadProfile();
+
+        const refreshAssignmentLive = async () => {
+            if (!navigator.onLine) return;
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) return;
+                const { data: assign } = await supabase
+                    .from('laundry_assignments')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .eq('status', 'active')
+                    .maybeSingle();
+                if (!assign) return;
+
+                const rawCycle = assign.cycle_days || assign.cycle || 'mon_thu';
+                const nextCycle = cycleTheme[rawCycle as LaundryCycle] ? (rawCycle as LaundryCycle) : 'mon_thu';
+                const nextNo = assign.laundry_number || '---';
+
+                setProfile((prev) => {
+                    if (!prev) return prev;
+                    if (prev.cycle !== nextCycle || prev.laundry_number !== nextNo) {
+                        showToast({
+                            title: 'Laundry Updated by Admin 🧺',
+                            subtitle: `Tag updated to #${nextNo} · ${cycleTheme[nextCycle].label}`,
+                            variant: 'info',
+                        });
+                    }
+                    const updated: ProfileData = {
+                        ...prev,
+                        laundry_number: nextNo,
+                        cycle: nextCycle,
+                        assignment_status: assign.status || 'active',
+                    };
+                    try {
+                        localStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                        sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                    } catch { /* ignore */ }
+                    return updated;
+                });
+            } catch { /* ignore */ }
+        };
+
+        const handleVisible = () => {
+            if (document.visibilityState === 'visible') {
+                void refreshAssignmentLive();
+            }
+        };
+
+        window.addEventListener('focus', handleVisible);
+        document.addEventListener('visibilitychange', handleVisible);
+
+        const assignChannel = supabase
+            .channel('profile_assignment_realtime')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'laundry_assignments' },
+                (payload) => {
+                    const row = payload.new as { user_id?: string; laundry_number?: string; cycle_days?: string; cycle?: string; status?: string } | undefined;
+                    if (row?.status === 'active') {
+                        const rawCycle = row.cycle_days || row.cycle || 'mon_thu';
+                        const nextCycle = cycleTheme[rawCycle as LaundryCycle] ? (rawCycle as LaundryCycle) : 'mon_thu';
+                        const nextNo = row.laundry_number || '---';
+                        setProfile((prev) => {
+                            if (!prev || (row.user_id && prev.id !== row.user_id)) return prev;
+                            if (prev.cycle !== nextCycle || prev.laundry_number !== nextNo) {
+                                showToast({
+                                    title: 'Laundry Updated by Admin 🧺',
+                                    subtitle: `Tag updated to #${nextNo} · ${cycleTheme[nextCycle].label}`,
+                                    variant: 'info',
+                                });
+                            }
+                            const updated: ProfileData = {
+                                ...prev,
+                                laundry_number: nextNo,
+                                cycle: nextCycle,
+                                assignment_status: row.status || 'active',
+                            };
+                            try {
+                                localStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                                sessionStorage.setItem('jiit_profile_data_cache', JSON.stringify(updated));
+                            } catch { /* ignore */ }
+                            return updated;
+                        });
+                    } else {
+                        void refreshAssignmentLive();
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            window.removeEventListener('focus', handleVisible);
+            document.removeEventListener('visibilitychange', handleVisible);
+            void supabase.removeChannel(assignChannel);
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 
@@ -306,7 +401,7 @@ export default function ProfilePage() {
             });
             setIsEditingName(false);
             showToast({
-                title: 'Name updated! ✨',
+                title: 'Profile Name Updated ✨',
                 subtitle: `Saved as ${newName.trim()}`,
                 variant: 'success',
             });
@@ -347,8 +442,8 @@ export default function ProfilePage() {
             });
             setIsEditingPhone(false);
             showToast({
-                title: 'WhatsApp number updated! 📱',
-                subtitle: `+91 - ${cleaned}`,
+                title: 'WhatsApp Number Updated 📱',
+                subtitle: `Saved as +91 - ${cleaned}`,
                 variant: 'success',
             });
         } catch (err: unknown) {
@@ -556,9 +651,9 @@ export default function ProfilePage() {
             setPushEnabled(true);
             showToast({
                 title: firstName
-                    ? `Hey ${firstName}, notifications are enabled! 🔔`
-                    : 'Notifications enabled! 🔔',
-                subtitle: 'Reminders & counter alerts active',
+                    ? `Alerts Enabled, ${firstName} 🔔`
+                    : 'Alerts Enabled 🔔',
+                subtitle: '10 AM & 3 PM reminders active',
                 variant: 'success',
             });
         } catch (err: unknown) {

@@ -446,7 +446,7 @@ export default function CardClashesPage() {
                 // Notify Student B in-app
                 await supabase.from('user_notifications').insert({
                     user_id: claimantId,
-                    title: `Ownership Claim for Card #${cardNum} Not Approved`,
+                    title: 'Claim Rejected by Admin',
                     message: rejectNote,
                     type: 'report_update',
                 });
@@ -497,8 +497,8 @@ export default function CardClashesPage() {
 
                 await supabase.from('user_notifications').insert({
                     user_id: claimantId,
-                    title: `Card #${cardNum} Dispute: Under Review`,
-                    message: `Admin is currently verifying ownership with hostel records: "${reviewNote}"`,
+                    title: `Card #${cardNum} Under Review by Admin 🔍`,
+                    message: `Admin is verifying ownership for Card #${cardNum}: "${reviewNote}"`,
                     type: 'report_update',
                 });
 
@@ -559,7 +559,7 @@ export default function CardClashesPage() {
             return;
         }
 
-                try {
+        try {
             setSavingResolution(true);
 
             // Reassign via server API (duplicate check + assignment update + notification)
@@ -589,8 +589,8 @@ export default function CardClashesPage() {
                         type: 'laundry_override',
                         payload: {
                             studentUserId: resolvingStudent.userId,
-                            title: 'Laundry Number Corrected',
-                            body: `Your laundry card clash has been resolved. Your confirmed laundry number is now #${cleanNo}.`,
+                            title: 'Tag Number Updated by Admin 🧺',
+                            body: `Clash resolved by Admin. Your confirmed laundry tag is now #${cleanNo}.`,
                         },
                     }),
                 });
@@ -683,8 +683,8 @@ export default function CardClashesPage() {
                         setDisputeFilter('open');
                     }}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'disputes' && disputeFilter === 'open'
-                            ? 'bg-rose-950/40 border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
-                            : 'bg-[#090E13] border-white/10 hover:border-rose-500/30'
+                        ? 'bg-rose-950/40 border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.15)]'
+                        : 'bg-[#090E13] border-white/10 hover:border-rose-500/30'
                         }`}
                 >
                     <div className="flex items-center justify-between pb-1">
@@ -707,8 +707,8 @@ export default function CardClashesPage() {
                         setDisputeFilter('in_review');
                     }}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'disputes' && disputeFilter === 'in_review'
-                            ? 'bg-amber-950/40 border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
-                            : 'bg-[#090E13] border-white/10 hover:border-amber-500/30'
+                        ? 'bg-amber-950/40 border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
+                        : 'bg-[#090E13] border-white/10 hover:border-amber-500/30'
                         }`}
                 >
                     <div className="flex items-center justify-between pb-1">
@@ -728,8 +728,8 @@ export default function CardClashesPage() {
                 <div
                     onClick={() => setActiveTab('history')}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'history'
-                            ? 'bg-emerald-950/40 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.15)]'
-                            : 'bg-[#090E13] border-white/10 hover:border-emerald-500/30'
+                        ? 'bg-emerald-950/40 border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.15)]'
+                        : 'bg-[#090E13] border-white/10 hover:border-emerald-500/30'
                         }`}
                 >
                     <div className="flex items-center justify-between pb-1">
@@ -749,8 +749,8 @@ export default function CardClashesPage() {
                 <div
                     onClick={() => setActiveTab('scans')}
                     className={`p-4 rounded-2xl border transition cursor-pointer ${activeTab === 'scans'
-                            ? 'bg-cyan-950/40 border-cyan-500/50 shadow-[0_0_20px_rgba(6,182,212,0.15)]'
-                            : 'bg-[#090E13] border-white/10 hover:border-cyan-500/30'
+                        ? 'bg-cyan-950/40 border-cyan-500/50 shadow-[0_0_20px_rgba(6,182,212,0.15)]'
+                        : 'bg-[#090E13] border-white/10 hover:border-cyan-500/30'
                         }`}
                 >
                     <div className="flex items-center justify-between pb-1">
@@ -775,8 +775,8 @@ export default function CardClashesPage() {
                         type="button"
                         onClick={() => setActiveTab('disputes')}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'disputes'
-                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm'
-                                : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                             }`}
                     >
                         <ShieldAlert className="w-3.5 h-3.5" />
@@ -790,8 +790,8 @@ export default function CardClashesPage() {
                         type="button"
                         onClick={() => setActiveTab('scans')}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'scans'
-                                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                                : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                             }`}
                     >
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -805,8 +805,8 @@ export default function CardClashesPage() {
                         type="button"
                         onClick={() => setActiveTab('history')}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap ${activeTab === 'history'
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                                : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
                             }`}
                     >
                         <History className="w-3.5 h-3.5" />
@@ -837,8 +837,8 @@ export default function CardClashesPage() {
                             type="button"
                             onClick={() => setDisputeFilter('all')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${disputeFilter === 'all'
-                                    ? 'bg-white/15 text-white border border-white/30'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
+                                ? 'bg-white/15 text-white border border-white/30'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-white'
                                 }`}
                         >
                             All Active ({activeDisputes.length})
@@ -847,8 +847,8 @@ export default function CardClashesPage() {
                             type="button"
                             onClick={() => setDisputeFilter('open')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${disputeFilter === 'open'
-                                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-rose-300'
                                 }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
@@ -858,8 +858,8 @@ export default function CardClashesPage() {
                             type="button"
                             onClick={() => setDisputeFilter('in_review')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${disputeFilter === 'in_review'
-                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                    : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : 'bg-[#090E13] text-[#94A3B8] border border-white/5 hover:text-amber-300'
                                 }`}
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
@@ -903,14 +903,14 @@ export default function CardClashesPage() {
                                                 </span>
                                                 <span
                                                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold flex items-center gap-1.5 ${caseItem.status === 'open'
-                                                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                                                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                                                         }`}
                                                 >
                                                     <span
                                                         className={`w-1.5 h-1.5 rounded-full ${caseItem.status === 'open'
-                                                                ? 'bg-rose-400 animate-pulse'
-                                                                : 'bg-amber-400'
+                                                            ? 'bg-rose-400 animate-pulse'
+                                                            : 'bg-amber-400'
                                                             }`}
                                                     />
                                                     {caseItem.status === 'open' ? 'PENDING ACTION' : 'UNDER REVIEW'}
@@ -1065,9 +1065,9 @@ export default function CardClashesPage() {
                                                                 className="relative h-32 rounded-xl overflow-hidden border border-rose-500/40 bg-black/40 flex items-center justify-center group cursor-pointer shadow-inner"
                                                             >
                                                                 <img
-                                                                  src={caseItem.image_url}
-                                                                  alt="Claimant Physical Card Proof"
-                                                                  className="w-full h-full object-cover group-hover:scale-105 transition"
+                                                                    src={caseItem.image_url}
+                                                                    alt="Claimant Physical Card Proof"
+                                                                    className="w-full h-full object-cover group-hover:scale-105 transition"
                                                                 />
                                                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-bold">
                                                                     <ZoomIn className="w-4 h-4 text-amber-400" />
@@ -1433,10 +1433,10 @@ export default function CardClashesPage() {
                                 onClick={() => void handleExecuteDecision()}
                                 disabled={processingDecision}
                                 className={`flex-1 py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50 ${decisionType === 'award'
-                                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md shadow-emerald-500/20'
-                                        : decisionType === 'reject'
-                                            ? 'bg-rose-500/25 border border-rose-500/40 text-rose-200'
-                                            : 'bg-amber-500/25 border border-amber-500/40 text-amber-200'
+                                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                                    : decisionType === 'reject'
+                                        ? 'bg-rose-500/25 border border-rose-500/40 text-rose-200'
+                                        : 'bg-amber-500/25 border border-amber-500/40 text-amber-200'
                                     }`}
                             >
                                 {processingDecision ? (

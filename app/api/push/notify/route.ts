@@ -51,9 +51,10 @@ export async function POST(req: NextRequest) {
             case 'notice_broadcast':
             case 'notice_posted': {
                 const { title, body: msgBody, targetAudience, cycleDays } = payload;
-                const pushTitle = title ? `🚨 ${title}` : '📢 Laundry Announcement';
-                const pushBody = msgBody || 'A new laundry announcement has been broadcasted.';
-
+                const pushTitle = auth.isAdmin
+                    ? (title ? `Notice by Admin: ${title} 📢` : 'Notice by Admin 📢')
+                    : (title ? `New Laundry Notice: ${title} 📢` : 'New Laundry Notice 📢');
+                const pushBody = msgBody || (auth.isAdmin ? 'A new hostel notice has been posted by Admin.' : 'A new laundry notice has been posted.');
                 // Target students on today's cycle
                 if (targetAudience === 'cycle_today' || targetAudience === 'today_cycle') {
                     const day = getISTDayOfWeek(); // 0=Sun, 1=Mon, ..., 6=Sat in IST
@@ -136,9 +137,8 @@ export async function POST(req: NextRequest) {
                     .eq('status', 'active');
 
                 const userIds = Array.from(new Set(assignments?.map((a) => a.user_id).filter(Boolean)));
-                const pushTitle = '🧺 Laundry Drop-off Today';
-                const pushBody = `Counter opens 4:00 PM – 6:30 PM today (${cycleLabel}). Keep your laundry bag and slip ready!`;
-
+                const pushTitle = 'Laundry Day Reminder 👕';
+                const pushBody = `Today is your laundry day (${cycleLabel}). Counter opens 4:00 – 6:30 PM.`;
                 if (userIds.length > 0) {
                     await Promise.allSettled(
                         userIds.map((uid) =>
@@ -176,9 +176,8 @@ export async function POST(req: NextRequest) {
                     .eq('status', 'active');
 
                 const userIds = Array.from(new Set(assignments?.map((a) => a.user_id).filter(Boolean)));
-                const pushTitle = '⏰ Counter Opens in 1 Hour';
-                const pushBody = 'Drop-off counter opens 4:00 PM – 6:30 PM today. Remember to carry your laundry bag and slip!';
-
+                const pushTitle = 'Counter Opens at 4:00 PM 🧺';
+                const pushBody = 'Drop-off & collection open 4:00 – 6:30 PM today. Keep your bag & slip ready.';
                 if (userIds.length > 0) {
                     await Promise.allSettled(
                         userIds.map((uid) =>
@@ -243,8 +242,13 @@ export async function POST(req: NextRequest) {
 
                 if (assignment?.user_id && assignment.user_id !== creatorUserId) {
                     const isFound = postType === 'found';
-                    const pushTitle = isFound ? `🎉 Found Item Tagged (#${cleanTag})` : `Lost Item Tagged (#${cleanTag})`;
+                    const pushTitle = isFound ? `Found Item Tagged (#${cleanTag}) 🎉` : `Lost Item Tagged (#${cleanTag})`;
                     const pushBody = isFound
+                        ? `Someone found "${itemTitle || 'misplaced item'}" matching your laundry tag #${cleanTag}. Tap to view.`
+                        : `Someone reported a lost "${itemTitle}" matching tag #${cleanTag}. Tap to view.`;
+
+                    const bellTitle = isFound ? `🎉 Found Item Tagged (#${cleanTag})` : `Lost Item Tagged (#${cleanTag})`;
+                    const bellBody = isFound
                         ? `Someone found a "${itemTitle || 'misplaced item'}" matching your laundry tag #${cleanTag}!`
                         : `Someone reported a lost item matching laundry tag #${cleanTag}: "${itemTitle}".`;
 
@@ -259,8 +263,8 @@ export async function POST(req: NextRequest) {
                     try {
                         await supabase.from('user_notifications').insert({
                             user_id: assignment.user_id,
-                            title: pushTitle,
-                            message: pushBody,
+                            title: bellTitle,
+                            message: bellBody,
                             type: 'lost_found',
                             is_read: false,
                         });
@@ -326,9 +330,8 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ error: 'Missing studentUserId' }, { status: 400 });
                 }
 
-                const pushTitle = title || 'Laundry Assignment Updated';
-                const pushBody = msgBody || `Your assignment was updated: Tag #${laundryNumber} (${cycleLabel || 'Updated Cycle'}).`;
-
+                const pushTitle = title || 'Laundry Cycle/Number Updated by Admin 🧺';
+                const pushBody = msgBody || `Laundry tag updated to #${laundryNumber} (${cycleLabel || 'Updated Cycle'}) by Admin.`;
                 await sendPushToUser(studentUserId, {
                     title: pushTitle,
                     body: pushBody,

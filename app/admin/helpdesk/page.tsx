@@ -460,10 +460,8 @@ export default function ModHelpdeskPage() {
             // Notify student via in-app bell notification
             await supabase.from('user_notifications').insert({
                 user_id: selectedReport.user_id,
-                title: `App Support: ${newStatus.replace('_', ' ').toUpperCase()}`,
-                message: replyNote.trim()
-                    ? `Admin note: "${replyNote.trim()}"`
-                    : `Your report regarding "${selectedReport.category.replace('_', ' ')}" is now ${newStatus.replace('_', ' ')}.`,
+                title: 'Helpdesk Reply by Admin 💬',
+                message: `Status: ${newStatus.replace('_', ' ').toUpperCase()} — ${replyNote.trim() ? replyNote.trim() : 'Updated by Admin.'}`,
                 type: 'report_update',
             });
 
@@ -1259,11 +1257,10 @@ export default function ModHelpdeskPage() {
                                         key={grp.group}
                                         type="button"
                                         onClick={() => setActiveReplyGroup(grp.group)}
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition cursor-pointer shrink-0 ${
-                                            activeReplyGroup === grp.group
+                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition cursor-pointer shrink-0 ${activeReplyGroup === grp.group
                                                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                                                 : 'bg-white/[0.03] text-[#94A3B8] border border-white/5 hover:text-white'
-                                        }`}
+                                            }`}
                                     >
                                         {grp.group}
                                     </button>
