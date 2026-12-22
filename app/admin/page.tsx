@@ -257,7 +257,7 @@ export default function AdminOverviewPage() {
             const { data: { user } } = await supabase.auth.getUser();
 
             const expiresAt = new Date();
-            expiresAt.setHours(expiresAt.getHours() + 24);
+            expiresAt.setHours(23, 59, 59, 999);
 
             const { error } = await supabase.from('announcements').insert({
                 title: noticeTitle.trim(),
