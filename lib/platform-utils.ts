@@ -60,8 +60,8 @@ export async function shareContent(data: {
             await navigator.clipboard.writeText(copyText);
             return 'copied';
         }
-    } catch (err: any) {
-        if (err?.name === 'AbortError') return 'error'; // user cancelled
+    } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return 'error'; // user cancelled
         // Last resort
         try {
             await navigator.clipboard.writeText(data.url || data.text);
