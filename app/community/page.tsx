@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
+import AppSplash from '@/app/components/AppSplash';
 import {
     Bell,
     Settings,
@@ -346,20 +347,18 @@ export default function CommunityDirectoryPage() {
                             setUnreadCount(0);
                             setIsNotificationOpen(true);
                         }}
-                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${
-                            unreadCount > 0
-                                ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                                : 'border-white/15 bg-white/[0.06]'
-                        }`}
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
+                            ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                            : 'border-white/15 bg-white/[0.06]'
+                            }`}
                         style={{ backdropFilter: 'blur(10px)' }}
                         title="Open Notifications"
                     >
                         <Bell
-                            className={`w-4 h-4 transition ${
-                                unreadCount > 0
-                                    ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
-                                    : 'text-[#2DD4BF]'
-                            }`}
+                            className={`w-4 h-4 transition ${unreadCount > 0
+                                ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                                : 'text-[#2DD4BF]'
+                                }`}
                         />
                         {unreadCount > 0 && (
                             <span className="absolute -top-1 -right-1 flex items-center justify-center">
@@ -419,21 +418,20 @@ export default function CommunityDirectoryPage() {
 
                 {/* CYCLE FILTER PILLS */}
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-                    {([['all', 'All', counts.all, '', ''] ,
-                      ['mon_thu', 'Mon / Thu', counts.mon_thu, 'bg-rose-400', 'bg-rose-500/25 border-rose-400 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]'],
-                      ['tue_fri', 'Tue / Fri', counts.tue_fri, 'bg-pink-400', 'bg-pink-500/25 border-pink-400 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.3)]'],
-                      ['wed_sat', 'Wed / Sat', counts.wed_sat, 'bg-orange-400', 'bg-orange-500/25 border-orange-400 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.3)]'],
+                    {([['all', 'All', counts.all, '', ''],
+                    ['mon_thu', 'Mon / Thu', counts.mon_thu, 'bg-rose-400', 'bg-rose-500/25 border-rose-400 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]'],
+                    ['tue_fri', 'Tue / Fri', counts.tue_fri, 'bg-pink-400', 'bg-pink-500/25 border-pink-400 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.3)]'],
+                    ['wed_sat', 'Wed / Sat', counts.wed_sat, 'bg-orange-400', 'bg-orange-500/25 border-orange-400 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.3)]'],
                     ] as [string, string, number, string, string][]).map(([key, label, count, dotClass, activeClass]) => (
                         <button
                             key={key}
                             onClick={() => setSelectedCycle(key as 'all' | LaundryCycle)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 border ${
-                                selectedCycle === key
-                                    ? key === 'all'
-                                        ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
-                                        : activeClass
-                                    : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
-                            }`}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 border ${selectedCycle === key
+                                ? key === 'all'
+                                    ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
+                                    : activeClass
+                                : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
+                                }`}
                         >
                             {dotClass && <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />}
                             <span>{label}</span>
@@ -454,11 +452,10 @@ export default function CommunityDirectoryPage() {
                             <button
                                 key={mode}
                                 onClick={() => handleSortClick(mode)}
-                                className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer active:scale-95 ${
-                                    sortMode === mode
-                                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold'
-                                        : 'bg-white/[0.04] border border-white/10 text-white/50 hover:text-white'
-                                }`}
+                                className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer active:scale-95 ${sortMode === mode
+                                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold'
+                                    : 'bg-white/[0.04] border border-white/10 text-white/50 hover:text-white'
+                                    }`}
                             >
                                 {icon}
                                 <span>{label}</span>
@@ -470,11 +467,7 @@ export default function CommunityDirectoryPage() {
 
                 {/* DIRECTORY CONTENT */}
                 {loading && members.length === 0 ? (
-                    <div className="space-y-2.5 animate-pulse pt-1">
-                        {[1, 2, 3, 4, 5, 6].map((i) => (
-                            <div key={i} className="h-16 rounded-2xl bg-white/[0.04] border border-white/10" />
-                        ))}
-                    </div>
+                    <AppSplash />
                 ) : filteredMembers.length === 0 ? (
                     <div className="rounded-3xl p-8 border border-white/10 bg-white/[0.02] text-center space-y-3 my-4 backdrop-blur-md">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-center mx-auto text-white/30">

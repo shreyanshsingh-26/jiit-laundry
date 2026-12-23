@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import AppSplash from '@/app/components/AppSplash';
 import {
     Bell,
     Settings,
@@ -514,15 +515,7 @@ export default function LostFoundPage() {
 
                 {/* ====== SKELETON LOADERS (Only on very first empty visit) ====== */}
                 {loading && posts.length === 0 ? (
-                    <div className="grid grid-cols-2 gap-3 pt-1 animate-pulse">
-                        {[1, 2, 3, 4].map((i) => (
-                            <div key={i} className="h-44 rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-3">
-                                <div className="w-full h-24 rounded-xl bg-white/5" />
-                                <div className="h-3 w-3/4 bg-white/10 rounded" />
-                                <div className="h-2 w-1/2 bg-white/5 rounded" />
-                            </div>
-                        ))}
-                    </div>
+                    <AppSplash />
                 ) : filteredPosts.length === 0 ? (
                     /* ====== EMPTY STATE ====== */
                     <div className="rounded-3xl p-8 border border-white/10 bg-[#0d1217] text-center space-y-3.5 my-4">

@@ -8,6 +8,7 @@ import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
 import { useToast } from '@/app/components/AppToast';
+import AppSplash from '@/app/components/AppSplash';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
     Bell,
@@ -248,7 +249,7 @@ export default function ProfilePage() {
                     const sub = await registration.pushManager.getSubscription();
                     const userPref = localStorage.getItem('push_notifications_enabled');
                     setPushEnabled(Boolean(sub) && userPref !== 'false');
-                }).catch(() => {});
+                }).catch(() => { });
             }
 
             // 3. Live Sync from Supabase
@@ -772,11 +773,7 @@ export default function ProfilePage() {
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4 pt-1">
                 {loading && !profile ? (
-                    <div className="space-y-4 animate-pulse">
-                        <div className="h-32 rounded-3xl bg-white/[0.04] border border-white/10" />
-                        <div className="h-44 rounded-3xl bg-white/[0.03] border border-white/10" />
-                        <div className="h-28 rounded-3xl bg-white/[0.03] border border-white/10" />
-                    </div>
+                    <AppSplash />
                 ) : profile && (
                     <>
                         {/* 1. Hero Profile Card */}
@@ -967,9 +964,8 @@ export default function ProfilePage() {
                                             handleTogglePush();
                                         }
                                     }}
-                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${
-                                        pushLoading ? 'opacity-80' : ''
-                                    }`}
+                                    className={`p-3.5 pl-4 rounded-xl border border-white/10 text-left transition relative overflow-hidden flex items-center justify-between cursor-pointer active:scale-[0.99] select-none hover:border-white/20 ${pushLoading ? 'opacity-80' : ''
+                                        }`}
                                     style={{ background: 'linear-gradient(135deg, rgba(168,85,247,0.06) 0%, rgba(255,255,255,0.02) 100%)', backdropFilter: 'blur(16px)' }}
                                 >
                                     <div className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full"

@@ -5,7 +5,6 @@ import "./globals.css";
 // Import PWA Installer component
 import PwaInstallPrompt from "@/app/components/PwaInstallPrompt";
 import { ToastProvider } from "@/app/components/AppToast";
-import AppSplash from "@/app/components/AppSplash";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -75,7 +74,6 @@ export default function RootLayout({
           }}
         />
         <ToastProvider>
-          <AppSplash />
           {children}
           <PwaInstallPrompt />
         </ToastProvider>
