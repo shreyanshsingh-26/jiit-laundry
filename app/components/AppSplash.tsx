@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Shirt } from 'lucide-react';
 
 const BUBBLES = [
     { left: '14%', bottom: '18%', size: 'w-5 h-5', delay: '0s', duration: '2.2s' },
@@ -13,7 +13,7 @@ const BUBBLES = [
 ];
 
 export default function AppSplash() {
-    const mounted = useSyncExternalStore(() => () => { }, () => true, () => false);
+    const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
     const [dismissed, setDismissed] = useState(false);
     const [fadingOut, setFadingOut] = useState(false);
 
@@ -35,8 +35,8 @@ export default function AppSplash() {
             return () => clearTimeout(immediateTimer);
         }
 
-        const fadeTimer = setTimeout(() => setFadingOut(true), 1050);
-        const hideTimer = setTimeout(() => setDismissed(true), 1400);
+        const fadeTimer = setTimeout(() => setFadingOut(true), 2400);
+        const hideTimer = setTimeout(() => setDismissed(true), 2750);
 
         return () => {
             clearTimeout(fadeTimer);
@@ -49,8 +49,9 @@ export default function AppSplash() {
     return (
         <div
             aria-hidden="true"
-            className={`fixed inset-0 z-[200] bg-[#070B0E] flex flex-col items-center justify-center overflow-hidden transition-opacity duration-350 ${fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
+            className={`fixed inset-0 z-[200] bg-[#070B0E] flex flex-col items-center justify-center overflow-hidden transition-opacity duration-350 ${
+                fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}
         >
             {/* Ambient radial glow */}
             <div
@@ -72,15 +73,15 @@ export default function AppSplash() {
                 />
             ))}
 
-            {/* Washing-Drum Ring + Logo */}
+            {/* Washing-Drum Ring + Frosted Porthole (No duplicate logo) */}
             <div className="relative flex items-center justify-center w-32 h-32">
                 {/* Outer drum ring */}
                 <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#2DD4BF]/50 animate-drum-spin" />
                 {/* Inner water swirl arc */}
                 <div className="absolute inset-2 rounded-full border-2 border-transparent border-t-[#2DD4BF] border-r-cyan-400/70 animate-drum-spin-reverse shadow-[0_0_25px_rgba(45,212,191,0.25)]" />
-                {/* Center app logo */}
-                <div className="w-20 h-20 rounded-2xl overflow-hidden glass-panel p-1.5 border border-white/20 shadow-[0_0_30px_rgba(45,212,191,0.2)]">
-                    <img src="/logo.png" alt="JIIT Laundry" className="w-full h-full object-cover rounded-xl" />
+                {/* Frosted porthole center */}
+                <div className="w-20 h-20 rounded-full glass-panel border border-[#2DD4BF]/30 flex items-center justify-center shadow-[0_0_30px_rgba(45,212,191,0.2)]">
+                    <Shirt className="w-8 h-8 text-[#2DD4BF] drop-shadow-[0_0_10px_rgba(45,212,191,0.6)]" />
                 </div>
             </div>
 
