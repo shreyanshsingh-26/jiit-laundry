@@ -8,7 +8,6 @@ import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
 import { useToast } from '@/app/components/AppToast';
-import AppSplash from '@/app/components/AppSplash';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
     Bell,
@@ -773,7 +772,11 @@ export default function ProfilePage() {
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4 pt-1">
                 {loading && !profile ? (
-                    <AppSplash />
+                    <div className="space-y-4 animate-pulse">
+                        <div className="h-32 rounded-3xl bg-white/[0.04] border border-white/10" />
+                        <div className="h-44 rounded-3xl bg-white/[0.03] border border-white/10" />
+                        <div className="h-28 rounded-3xl bg-white/[0.03] border border-white/10" />
+                    </div>
                 ) : profile && (
                     <>
                         {/* 1. Hero Profile Card */}

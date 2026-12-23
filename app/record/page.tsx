@@ -7,7 +7,6 @@ import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import { useToast } from '@/app/components/AppToast';
-import AppSplash from '@/app/components/AppSplash';
 import {
     Bell,
     Settings,
@@ -951,7 +950,11 @@ export default function RecordPage() {
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4">
                 {/* Hydration-safe initial loader */}
                 {!mounted || (loading && !assignment && slips.length === 0) ? (
-                    <AppSplash />
+                    <div className="space-y-4 animate-pulse">
+                        <div className="h-44 rounded-3xl bg-white/[0.04] border border-white/10" />
+                        <div className="h-28 rounded-3xl bg-white/[0.03] border border-white/10" />
+                        <div className="h-40 rounded-3xl bg-white/[0.03] border border-white/10" />
+                    </div>
                 ) : (
                     <>
                         {/* ====== ACTION BANNERS (OFFLINE / PUSH PAUSED) ====== */}

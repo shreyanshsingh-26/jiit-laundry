@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
-import AppSplash from '@/app/components/AppSplash';
 import {
     Bell,
     Settings,
@@ -467,7 +466,11 @@ export default function CommunityDirectoryPage() {
 
                 {/* DIRECTORY CONTENT */}
                 {loading && members.length === 0 ? (
-                    <AppSplash />
+                    <div className="space-y-2.5 animate-pulse pt-1">
+                        {[1, 2, 3, 4, 5, 6].map((i) => (
+                            <div key={i} className="h-16 rounded-2xl bg-white/[0.04] border border-white/10" />
+                        ))}
+                    </div>
                 ) : filteredMembers.length === 0 ? (
                     <div className="rounded-3xl p-8 border border-white/10 bg-white/[0.02] text-center space-y-3 my-4 backdrop-blur-md">
                         <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-center mx-auto text-white/30">
