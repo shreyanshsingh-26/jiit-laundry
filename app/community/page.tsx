@@ -73,7 +73,8 @@ function formatWhatsAppUrl(number: string, studentName: string): string {
     let clean = number.replace(/[^0-9]/g, '');
     if (clean.length === 10) clean = `91${clean}`;
     const text = encodeURIComponent(
-        `Hi ${studentName.split(' ')[0]}! Found your contact in the JIIT Laundry directory.`
+        `*JIIT Hostel Laundry — Directory*\n\n` +
+        `Hey ${studentName.split(' ')[0]}! I found your contact in the JIIT Laundry directory and wanted to connect regarding laundry.`
     );
     return `https://wa.me/${clean}?text=${text}`;
 }

@@ -684,7 +684,7 @@ export default function StudentRosterPage() {
                                     {selectedStudent.whatsapp_number && (
                                         <a
                                             href={`https://wa.me/${selectedStudent.whatsapp_number.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                                                `Hi ${selectedStudent.full_name}!\n\nYour laundry details have been updated by JIIT Laundry Desk:\n• Laundry #: #${editLaundryNo.trim()}\n• Assigned Days: ${CYCLE_CONFIG[editCycle]?.days}\n\nPlease check your app at: jiitlaundry.vercel.app/record`
+                                                `*JIIT Hostel Laundry — Details Updated*\n\nHi ${selectedStudent.full_name}, your laundry details have been updated by Admin:\n\n• *Laundry Tag:* #${editLaundryNo.trim()}\n• *Assigned Cycle:* ${CYCLE_CONFIG[editCycle]?.days}\n\nCheck your card: https://jiit-laundry.vercel.app/record`
                                             )}`}
                                             target="_blank"
                                             rel="noopener noreferrer"

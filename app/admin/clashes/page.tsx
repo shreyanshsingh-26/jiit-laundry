@@ -1002,7 +1002,7 @@ export default function CardClashesPage() {
                                                     {cleanOwnerPhone ? (
                                                         <a
                                                             href={`https://wa.me/91${cleanOwnerPhone}?text=${encodeURIComponent(
-                                                                `Hi ${owner?.fullName || 'Student'}! Regarding your JIIT Laundry card #${caseItem.laundry_number}, another student has presented physical photo proof claiming this card. Please confirm if you hold this physical card.`
+                                                                `*JIIT Hostel Laundry — Card Verification*\n\nHi ${owner?.fullName || 'Student'}, another student has submitted physical card proof for *Laundry #${caseItem.laundry_number}*. Please confirm if you currently hold this physical card.`
                                                             )}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
@@ -1086,7 +1086,7 @@ export default function CardClashesPage() {
                                                     {cleanClaimantPhone ? (
                                                         <a
                                                             href={`https://wa.me/91${cleanClaimantPhone}?text=${encodeURIComponent(
-                                                                `Hi ${caseItem.student_name}! Regarding your JIIT Laundry card dispute for #${caseItem.laundry_number}, admin is reviewing your card photo.`
+                                                                `*JIIT Hostel Laundry — Dispute Update*\n\nHi ${caseItem.student_name}, Admin is reviewing your physical card photo for *Laundry #${caseItem.laundry_number}*. We will update you shortly.`
                                                             )}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
@@ -1233,7 +1233,7 @@ export default function CardClashesPage() {
                                                         {cleanPhone && (
                                                             <a
                                                                 href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
-                                                                    `Hi ${student.fullName}! There is a conflict on your laundry number #${clash.laundryNumber}. Please send your physical laundry card photo to verify.`
+                                                                    `*JIIT Hostel Laundry — Number Conflict*\n\nHi ${student.fullName}, there is a duplicate conflict on *Laundry #${clash.laundryNumber}*. Please reply with a clear photo of your physical laundry card to verify.`
                                                                 )}`}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"

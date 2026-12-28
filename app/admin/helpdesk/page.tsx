@@ -1226,7 +1226,7 @@ export default function ModHelpdeskPage() {
                             <div>
                                 <a
                                     href={`https://wa.me/91${selectedReport.studentPhone.replace(/[^0-9]/g, '').slice(-10)}?text=${encodeURIComponent(
-                                        `Hi ${selectedReport.studentName}! Regarding your JIIT Laundry app ticket: "${(parsedTitle || selectedReport.category).slice(0, 40)}..."`
+                                        `*JIIT Hostel Laundry — Helpdesk Update*\n\nHi ${selectedReport.studentName}, regarding your ticket *"${(parsedTitle || selectedReport.category).slice(0, 40)}"*, Admin is reviewing it and wanted to follow up with you here.`
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -1258,8 +1258,8 @@ export default function ModHelpdeskPage() {
                                         type="button"
                                         onClick={() => setActiveReplyGroup(grp.group)}
                                         className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono transition cursor-pointer shrink-0 ${activeReplyGroup === grp.group
-                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                                : 'bg-white/[0.03] text-[#94A3B8] border border-white/5 hover:text-white'
+                                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                            : 'bg-white/[0.03] text-[#94A3B8] border border-white/5 hover:text-white'
                                             }`}
                                     >
                                         {grp.group}

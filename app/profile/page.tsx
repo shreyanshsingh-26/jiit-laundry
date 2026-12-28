@@ -701,10 +701,12 @@ export default function ProfilePage() {
     };
 
     const waUrl = profile ? getWhatsAppUrl(ADMIN_WA,
-        'Hi Admin, I would like to request a change in my laundry details. ' +
-        'Student: ' + profile.full_name + ', ' +
-        'Laundry #' + profile.laundry_number + ', ' +
-        'Cycle: ' + cycleTheme[profile.cycle].label + '. Reason: '
+        `*JIIT Hostel Laundry — Change Request*\n\n` +
+        `• *Student:* ${profile.full_name}\n` +
+        `• *Laundry Tag:* #${profile.laundry_number}\n` +
+        `• *Current Cycle:* ${cycleTheme[profile.cycle].label}\n` +
+        `• *Requested Change:* \n` +
+        `• *Reason:* `
     ) : '#';
 
     const handleEmailAdmin = () => {

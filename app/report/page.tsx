@@ -638,8 +638,14 @@ export default function ReportPage() {
 
     const handleWhatsAppEscalate = (ticketId?: string, repTitle?: string) => {
         const text = ticketId
-            ? 'Hi Admin, I submitted app support ticket #' + ticketId + ' regarding "' + (repTitle || 'App Issue') + '". Laundry #' + (laundryNumber || 'N/A') + '. Please check.'
-            : 'Hi Admin, I need help with the JIIT Laundry app. My laundry number is #' + (laundryNumber || 'N/A') + '.';
+            ? `*JIIT Hostel Laundry — Ticket Escalation*\n\n` +
+            `• *Ticket ID:* #${ticketId}\n` +
+            `• *Issue:* ${repTitle || 'App Issue'}\n` +
+            `• *Laundry Tag:* #${laundryNumber || 'N/A'}\n\n` +
+            `Please check this when possible.`
+            : `*JIIT Hostel Laundry — Support Request*\n\n` +
+            `• *Laundry Tag:* #${laundryNumber || 'N/A'}\n` +
+            `• *Issue:* `;
         window.open('https://wa.me/918586992630?text=' + encodeURIComponent(text), '_blank');
     };
 
