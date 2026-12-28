@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
     Bell,
@@ -15,7 +15,27 @@ import {
     Loader2,
     Megaphone,
     ShieldCheck,
+    Trash2,
+    Zap,
 } from 'lucide-react';
+
+interface ActiveNoticeRow {
+    id: string;
+    title: string;
+    message: string | null;
+    is_urgent: boolean;
+    author_name: string;
+    created_at: string;
+    expires_at: string;
+}
+
+interface PushHistoryRow {
+    id: string;
+    actor_name: string;
+    description: string;
+    created_at: string;
+    meta?: { title?: string; body?: string; is_urgent?: boolean };
+}
 
 function getTodayCycleLabel(): { label: string; days: string; cycleKey: string } {
     const day = new Date().getDay();
@@ -45,6 +65,30 @@ export default function AdminPushPage() {
     const [customBody, setCustomBody] = useState('');
     const [customAudience, setCustomAudience] = useState<'cycle' | 'all'>('cycle');
     const [sendingCustom, setSendingCustom] = useState(false);
+
+    // Live Published Notices & Push History State
+    const [activeNotices, setActiveNotices] = useState<ActiveNoticeRow[]>([]);
+    const [pushHistory, setPushHistory] = useState<PushHistoryRow[]>([]);
+    const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
+
+    const loadNoticeHistory = useCallback(async () => {
+        const nowIso = new Date().toISOString();
+        const [{ data: noticesData }, { data: logsData }] = await Promise.all([
+            supabase
+                .from('announcements')
+                .select('id, title, message, is_urgent, author_name, created_at, expires_at')
+                .gt('expires_at', nowIso)
+                .order('created_at', { ascending: false }),
+            supabase
+                .from('activity_logs')
+                .select('id, actor_name, description, created_at, meta')
+                .eq('event_type', 'notice_broadcast')
+                .order('created_at', { ascending: false })
+                .limit(15),
+        ]);
+        if (noticesData) setActiveNotices(noticesData as ActiveNoticeRow[]);
+        if (logsData) setPushHistory(logsData as PushHistoryRow[]);
+    }, [supabase]);
 
     useEffect(() => {
         async function loadAudienceStats() {
@@ -76,6 +120,62 @@ export default function AdminPushPage() {
 
         loadAudienceStats();
     }, [supabase, todayCycle.cycleKey]);
+    useEffect(() => {
+        const initTimer = setTimeout(() => {
+            void loadNoticeHistory();
+        }, 0);
+        const channel = supabase
+            .channel('admin_push_notices_realtime')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
+                void loadNoticeHistory();
+            })
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_logs' }, () => {
+                void loadNoticeHistory();
+            })
+            .subscribe();
+
+        return () => {
+            clearTimeout(initTimer);
+            void supabase.removeChannel(channel);
+        };
+    }, [supabase, loadNoticeHistory]);
+
+    const handleDeleteActiveNotice = async (id: string) => {
+        try {
+            setDeletingNoticeId(id);
+            await supabase.from('announcements').delete().eq('id', id);
+            setActiveNotices((prev) => prev.filter((n) => n.id !== id));
+        } finally {
+            setDeletingNoticeId(null);
+        }
+    };
+
+    const handleRepushNotice = async (title: string, bodyText?: string | null) => {
+        try {
+            const res = await fetch('/api/push/notify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: 'notice_broadcast',
+                    payload: {
+                        title,
+                        body: bodyText || undefined,
+                        targetAudience: 'all_students',
+                    },
+                }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                setPushBanner({ type: 'success', message: `📢 Re-pushed "${title}" to all subscribed devices!` });
+            } else {
+                setPushBanner({ type: 'error', message: `⚠️ ${data.message || data.error || 'Failed to re-push'}` });
+            }
+            setTimeout(() => setPushBanner(null), 5000);
+        } catch {
+            setPushBanner({ type: 'error', message: '❌ Failed to re-push notice.' });
+            setTimeout(() => setPushBanner(null), 5000);
+        }
+    };
 
     const handleConfirmFailsafePush = async () => {
         if (!pushTarget) return;
@@ -119,6 +219,39 @@ export default function AdminPushPage() {
 
         try {
             setSendingCustom(true);
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // 1. Publish to Flash Noticeboard (expires tonight 11:59:59 PM)
+            const expiresAt = new Date();
+            expiresAt.setHours(23, 59, 59, 999);
+
+            const { error: annErr } = await supabase.from('announcements').insert({
+                title: customTitle.trim(),
+                message: customBody.trim(),
+                is_urgent: true,
+                author_name: 'Laundry Admin',
+                created_by: user?.id,
+                upvotes_count: 0,
+                upvoters: [],
+                expires_at: expiresAt.toISOString(),
+            });
+            if (annErr) throw annErr;
+
+            // 2. Log to activity_logs for Admin Pulse & History
+            await supabase.from('activity_logs').insert({
+                user_id: user?.id,
+                actor_name: 'Laundry Admin',
+                event_type: 'notice_broadcast',
+                description: `Emergency Broadcast: "${customTitle.trim()}"`,
+                meta: {
+                    title: customTitle.trim(),
+                    body: customBody.trim(),
+                    target_audience: customAudience,
+                    is_urgent: true,
+                },
+            });
+
+            // 3. Dispatch Web Push to student devices
             const res = await fetch('/api/push/notify', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -137,15 +270,17 @@ export default function AdminPushPage() {
             if (data.success) {
                 setPushBanner({
                     type: 'success',
-                    message: `📢 Broadcast dispatched to ${data.sentCount ?? 'active'} devices!`,
+                    message: `📢 Published to Flash Noticeboard & dispatched to ${data.count ?? data.sentCount ?? 'active'} devices!`,
                 });
                 setCustomTitle('');
                 setCustomBody('');
+                void loadNoticeHistory();
             } else {
                 setPushBanner({
                     type: 'error',
-                    message: `⚠️ ${data.message || data.error || 'Failed to dispatch broadcast'}`,
+                    message: `⚠️ Saved to Noticeboard, but push returned: ${data.message || data.error || 'No targeted devices'}`,
                 });
+                void loadNoticeHistory();
             }
             setTimeout(() => setPushBanner(null), 5000);
         } catch (err) {
@@ -426,6 +561,96 @@ export default function AdminPushPage() {
                         </button>
                     </div>
                 </form>
+            </div>
+
+            {/* Section 3: Live Published Notices & Push History */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Active Flash Notices */}
+                <div className="rounded-3xl p-6 bg-[#090E13] border border-white/10 space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                        <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-amber-400" /> Live on Flash Noticeboard ({activeNotices.length})
+                        </h2>
+                        <span className="text-[10px] font-mono text-[#94A3B8]">EXPIRES 11:59 PM</span>
+                    </div>
+
+                    {activeNotices.length === 0 ? (
+                        <p className="text-xs text-[#94A3B8] py-4 text-center">No active notices on the board right now.</p>
+                    ) : (
+                        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                            {activeNotices.map((n) => (
+                                <div key={n.id} className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${n.is_urgent ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
+                                                    {n.is_urgent ? 'URGENT' : 'NOTICE'}
+                                                </span>
+                                                <span className="text-[10px] text-[#94A3B8]">{n.author_name}</span>
+                                            </div>
+                                            <p className="text-xs font-bold text-white mt-1">{n.title}</p>
+                                            {n.message && <p className="text-[11px] text-[#94A3B8] mt-0.5">{n.message}</p>}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRepushNotice(n.title, n.message)}
+                                                className="px-2.5 py-1 rounded-lg bg-fuchsia-500/15 border border-fuchsia-500/30 text-fuchsia-300 text-[10px] font-bold hover:bg-fuchsia-500/25 transition cursor-pointer"
+                                            >
+                                                Re-push
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={deletingNoticeId === n.id}
+                                                onClick={() => handleDeleteActiveNotice(n.id)}
+                                                className="p-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 transition cursor-pointer disabled:opacity-50"
+                                                title="Delete notice"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {/* Push Broadcast History */}
+                <div className="rounded-3xl p-6 bg-[#090E13] border border-white/10 space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                        <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                            <Bell className="w-4 h-4 text-fuchsia-400" /> Recent Push &amp; Notice Log
+                        </h2>
+                        <span className="text-[10px] font-mono text-emerald-400">LIVE SYNC</span>
+                    </div>
+
+                    {pushHistory.length === 0 ? (
+                        <p className="text-xs text-[#94A3B8] py-4 text-center">No broadcast records logged yet.</p>
+                    ) : (
+                        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                            {pushHistory.map((log) => (
+                                <div key={log.id} className="p-3 rounded-2xl bg-white/[0.02] border border-white/8 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-white truncate">{log.description}</p>
+                                        <p className="text-[10px] font-mono text-[#94A3B8]">
+                                            {log.actor_name} &bull; {new Date(log.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                        </p>
+                                    </div>
+                                    {log.meta?.title && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRepushNotice(log.meta!.title!, log.meta!.body)}
+                                            className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/15 text-white/80 hover:text-white text-[10px] font-bold shrink-0 cursor-pointer"
+                                        >
+                                            Re-send
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Failsafe Confirmation Modal */}

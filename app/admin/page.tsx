@@ -275,10 +275,30 @@ export default function AdminOverviewPage() {
                 actor_name: 'Laundry Admin',
                 event_type: 'notice_broadcast',
                 description: `Broadcasted Notice: "${noticeTitle.trim()}"`,
-                meta: { is_urgent: noticeUrgent },
+                meta: {
+                    title: noticeTitle.trim(),
+                    body: noticeMsg.trim() || null,
+                    is_urgent: noticeUrgent,
+                },
             });
 
-            setNoticeFeedback('Notice published successfully to hostel board!');
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'notice_broadcast',
+                        payload: {
+                            title: noticeTitle.trim(),
+                            body: noticeMsg.trim() || undefined,
+                        },
+                    }),
+                });
+            } catch (pushErr) {
+                console.warn('Could not dispatch push for admin notice:', pushErr);
+            }
+
+            setNoticeFeedback('Notice published & pushed to hostel phones!');
             setTimeout(() => {
                 setShowNoticeModal(false);
                 setNoticeTitle('');
