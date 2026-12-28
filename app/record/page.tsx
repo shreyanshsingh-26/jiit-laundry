@@ -492,6 +492,19 @@ export default function RecordPage() {
         const handleVisibilityOrFocus = () => {
             if (document.visibilityState === 'visible') {
                 void refreshAssignment();
+                void fetchAnnouncementsList();
+                void supabase
+                    .from('counter_overrides')
+                    .select('*')
+                    .order('updated_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle()
+                    .then(({ data }) => {
+                        if (data) {
+                            setCounterOverride(data as CounterOverride);
+                            safeSet('jiit_record_override_cache', JSON.stringify(data));
+                        }
+                    });
             }
         };
 
@@ -523,8 +536,20 @@ export default function RecordPage() {
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'announcements' },
-                () => {
+                (payload) => {
                     void fetchAnnouncementsList();
+                    if (payload.eventType === 'INSERT') {
+                        const newAnn = payload.new as Announcement | undefined;
+                        if (newAnn?.title && newAnn.created_by !== userId) {
+                            showToast({
+                                title: newAnn.author_name?.toLowerCase().includes('admin')
+                                    ? `Notice by Admin: ${newAnn.title} 📢`
+                                    : `New Laundry Notice: ${newAnn.title} 📢`,
+                                subtitle: newAnn.message || 'Check the Flash Noticeboard for details.',
+                                variant: newAnn.is_urgent ? 'warning' : 'info',
+                            });
+                        }
+                    }
                 }
             )
             .on(

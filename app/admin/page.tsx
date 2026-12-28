@@ -238,6 +238,21 @@ export default function AdminOverviewPage() {
                     setRecentActivity((prev) => [newLog, ...prev.filter((p) => p.id !== newLog.id).slice(0, 24)]);
                 }
             )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'announcements' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'reports' },
+                () => setRefreshKey((k) => k + 1)
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'counter_overrides' },
+                () => setRefreshKey((k) => k + 1)
+            )
             .subscribe();
 
         return () => {
