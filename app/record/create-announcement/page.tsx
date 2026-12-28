@@ -100,9 +100,9 @@ export default function CreateAnnouncementPage() {
                     author_name: authorName,
                     title: title.trim(),
                     message: message.trim() ? message.trim() : '',
-                    is_urgent: isUrgent,
-                    upvotes_count: 1,
-                    upvoters: [userId],
+                                        is_urgent: isUrgent,
+                    upvotes_count: 0,
+                    upvoters: [],
                     expires_at: endOfToday.toISOString(),
                 })
                 .select()
@@ -127,6 +127,23 @@ export default function CreateAnnouncementPage() {
                 });
             } catch (logErr) {
                 console.warn('Could not write notice activity log:', logErr);
+            }
+
+            // 🔔 Dispatch Push Notification for both urgent & non-urgent notices
+            try {
+                await fetch('/api/push/notify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'notice_posted',
+                        payload: {
+                            title: title.trim(),
+                            body: message.trim() || undefined,
+                        },
+                    }),
+                });
+            } catch (pushErr) {
+                console.warn('Could not dispatch push for notice:', pushErr);
             }
 
             // Redirect back to record page to see the newly posted notice

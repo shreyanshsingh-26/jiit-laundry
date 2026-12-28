@@ -1208,7 +1208,7 @@ export default function RecordPage() {
                         </div>
 
                         {/* ====== 2. FLASH NOTICEBOARD ====== */}
-                        <div className="space-y-2.5">
+                        <div id="noticeboard" className="space-y-2.5 scroll-mt-4">
                             <div className="flex items-center justify-between px-1">
                                 <div className="flex items-center gap-1.5 text-xs font-bold text-white tracking-wide uppercase">
                                     <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
@@ -1277,7 +1277,7 @@ export default function RecordPage() {
                                                         <button onClick={() => handleUpvote(ann)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer ${isVerifiedByMe ? 'bg-teal-500/25 border border-[#2DD4BF] text-[#2DD4BF] shadow-[0_0_12px_rgba(45,212,191,0.25)]' : 'bg-white/[0.06] border border-white/15 text-white/80 hover:text-white'}`}>
                                                             <ThumbsUp className={`w-3 h-3 ${isVerifiedByMe ? 'text-[#2DD4BF]' : ''}`} />
                                                             <span>{ann.upvotes_count}</span>
-                                                            <span className="text-[10px]">{isVerifiedByMe ? '✓ Verified' : 'Verify'}</span>
+                                                            <span className="text-[10px]">{isVerifiedByMe ? ' Verified' : 'Verify'}</span>
                                                         </button>
                                                     )}
                                                 </div>

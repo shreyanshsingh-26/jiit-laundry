@@ -128,13 +128,13 @@ self.addEventListener('fetch', (event) => {
 
 function getDefaultActionTitle(url) {
     if (typeof url !== 'string') return 'Open Laundry Card';
+    if (url.includes('#noticeboard')) return 'Open Noticeboard';
     if (url.startsWith('/lost-found')) return 'View Lost & Found';
     if (url.startsWith('/report')) return 'View Reply';
     if (url.startsWith('/community')) return 'View Notice';
     if (url.startsWith('/profile')) return 'View Profile';
     return 'Open Laundry Card';
 }
-
 // 4. Web Push Notification Listener
 self.addEventListener('push', (event) => {
     if (!event.data) return;

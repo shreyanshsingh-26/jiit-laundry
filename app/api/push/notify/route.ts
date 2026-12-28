@@ -4,7 +4,7 @@ import { sendPushToUser, broadcastPush } from '@/lib/push-service';
 import { getAuthenticatedUser } from '@/lib/admin-auth';
 
 const APP_ICON = '/logo.png';
-const STUDENT_ALLOWED_TYPES = new Set(['lost_found_tag']);
+const STUDENT_ALLOWED_TYPES = new Set(['lost_found_tag', 'notice_posted']);
 
 function getISTDayOfWeek(): number {
     const nowIST = new Date(
@@ -90,7 +90,8 @@ export async function POST(req: NextRequest) {
                                     title: pushTitle,
                                     body: pushBody,
                                     icon: APP_ICON,
-                                    url: '/record',
+                                    url: '/record#noticeboard',
+                                    actionTitle: 'Open Noticeboard',
                                     tag: `broadcast-${Date.now()}`,
                                 })
                             )
@@ -110,7 +111,8 @@ export async function POST(req: NextRequest) {
                     title: pushTitle,
                     body: pushBody,
                     icon: APP_ICON,
-                    url: '/record',
+                    url: '/record#noticeboard',
+                    actionTitle: 'Open Noticeboard',
                     tag: `broadcast-${Date.now()}`,
                 });
                 return NextResponse.json({ success: true, target: 'all' });
