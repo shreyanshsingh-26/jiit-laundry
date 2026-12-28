@@ -19,6 +19,7 @@ import {
     CheckCircle2,
     X,
     Loader2,
+    Trash2,
 } from 'lucide-react';
 
 interface ProfileRow {
@@ -71,6 +72,15 @@ interface ActivityEvent {
     meta?: Record<string, unknown>;
 }
 
+interface StorageFileEntry {
+    path: string;
+    name: string;
+    size: number;
+    created_at: string | null;
+}
+
+type BucketKey = 'laundry-slips' | 'laundry-cards' | 'lost-found-images' | 'report-images';
+
 function getTodayCycleLabel(): { label: string; days: string } {
     const day = new Date().getDay();
     if (day === 1 || day === 4) return { label: 'Cycle A', days: 'Mon & Thu' };
@@ -97,6 +107,17 @@ export default function AdminOverviewPage() {
     const [refreshing, setRefreshing] = useState(false);
     const [lastUpdated, setLastUpdated] = useState<string>('');
     const [refreshKey, setRefreshKey] = useState(0);
+
+    const [storageSummary, setStorageSummary] = useState<{
+        usedMb: number;
+        usedPercent: number;
+        buckets: Record<string, { count: number; bytes: number; files: StorageFileEntry[] }>;
+    }>({ usedMb: 0, usedPercent: 0, buckets: {} });
+    const [showStorageModal, setShowStorageModal] = useState(false);
+    const [selectedBucket, setSelectedBucket] = useState<BucketKey>('laundry-slips');
+    const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+    const [cleaningStorage, setCleaningStorage] = useState(false);
+    const [storageFeedback, setStorageFeedback] = useState<string | null>(null);
 
     // Quick Notice Modal State
     const [showNoticeModal, setShowNoticeModal] = useState(false);
@@ -135,7 +156,7 @@ export default function AdminOverviewPage() {
                     { data: ov },
                 ] = await Promise.all([
                     supabase.from('profiles').select('id, full_name, role, created_at').eq('role', 'student'),
-                    supabase.from('laundry_slips').select('id, laundry_date, created_at'),
+                    supabase.from('laundry_slips').select('id, laundry_date, created_at').gt('expires_at', new Date().toISOString()),
                     supabase.from('announcements').select('id, title, author_name, created_at').gt('expires_at', new Date().toISOString()),
                     supabase.from('reports').select('id, status').eq('status', 'open'),
                     supabase.from('counter_overrides').select('is_override, reason').order('updated_at', { ascending: false }).limit(1).maybeSingle(),
@@ -163,53 +184,20 @@ export default function AdminOverviewPage() {
                     setLastUpdated(new Date().toLocaleTimeString());
                 }
 
-                async function getExactBucketCount(bucketName: string): Promise<number> {
-                    try {
-                        const { data, error } = await supabase.storage
-                            .from(bucketName)
-                            .list('', { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
-
-                        if (error || !data) return 0;
-
-                        let fileCount = 0;
-                        for (const item of data) {
-                            if (item.name === '.emptyFolderPlaceholder') continue;
-
-                            if (item.id && item.metadata) {
-                                fileCount = fileCount + 1;
-                            } else if (!item.id || item.metadata === null) {
-                                const { data: subData } = await supabase.storage
-                                    .from(bucketName)
-                                    .list(item.name, { limit: 1000 });
-
-                                if (subData) {
-                                    for (const subItem of subData) {
-                                        if (subItem.name !== '.emptyFolderPlaceholder' && subItem.id) {
-                                            fileCount = fileCount + 1;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        return fileCount;
-                    } catch {
-                        return 0;
-                    }
-                }
-
-                const [slipsCount, cardsCount, lfCount, reportsCount] = await Promise.all([
-                    getExactBucketCount('laundry-slips'),
-                    getExactBucketCount('laundry-cards'),
-                    getExactBucketCount('lost-found-images'),
-                    getExactBucketCount('report-images'),
-                ]);
-
-                if (isMounted) {
+                const storageRes = await fetch('/api/admin/storage-cleanup').catch(() => null);
+                if (storageRes?.ok && isMounted) {
+                    const storageData = await storageRes.json();
+                    const b = storageData.buckets || {};
                     setBucketCounts({
-                        'laundry-slips': slipsCount,
-                        'laundry-cards': cardsCount,
-                        'lost-found-images': lfCount,
-                        'report-images': reportsCount,
+                        'laundry-slips': b['laundry-slips']?.count ?? 0,
+                        'laundry-cards': b['laundry-cards']?.count ?? 0,
+                        'lost-found-images': b['lost-found-images']?.count ?? 0,
+                        'report-images': b['report-images']?.count ?? 0,
+                    });
+                    setStorageSummary({
+                        usedMb: storageData.usedMb ?? 0,
+                        usedPercent: storageData.usedPercent ?? 0,
+                        buckets: b,
                     });
                 }
             } catch (err: unknown) {
@@ -327,6 +315,53 @@ export default function AdminOverviewPage() {
             setNoticeFeedback('Failed to post notice. Please try again.');
         } finally {
             setPostingNotice(false);
+        }
+    }
+
+    async function handlePurgeExpiredSlips() {
+        try {
+            setCleaningStorage(true);
+            setStorageFeedback(null);
+            const res = await fetch('/api/admin/storage-cleanup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'purge_expired_slips' }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Cleanup failed');
+            setStorageFeedback(`Purged ${data.removedDbRows} expired slip(s) and ${data.removedFiles} file(s).`);
+            setSelectedPaths([]);
+            setRefreshKey((k) => k + 1);
+        } catch (err: unknown) {
+            setStorageFeedback(err instanceof Error ? err.message : 'Cleanup failed.');
+        } finally {
+            setCleaningStorage(false);
+        }
+    }
+
+    async function handleDeleteSelectedFiles() {
+        if (selectedPaths.length === 0) return;
+        try {
+            setCleaningStorage(true);
+            setStorageFeedback(null);
+            const res = await fetch('/api/admin/storage-cleanup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'delete_files',
+                    bucket: selectedBucket,
+                    paths: selectedPaths,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Delete failed');
+            setStorageFeedback(`Deleted ${data.removedFiles} file(s) from ${selectedBucket}.`);
+            setSelectedPaths([]);
+            setRefreshKey((k) => k + 1);
+        } catch (err: unknown) {
+            setStorageFeedback(err instanceof Error ? err.message : 'Delete failed.');
+        } finally {
+            setCleaningStorage(false);
         }
     }
 
@@ -565,10 +600,19 @@ export default function AdminOverviewPage() {
                             </div>
                         </div>
                         <div className="flex flex-col items-end gap-1.5">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
-                                Optimal
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setStorageFeedback(null);
+                                    setSelectedPaths([]);
+                                    setShowStorageModal(true);
+                                }}
+                                className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 transition flex items-center gap-1 cursor-pointer"
+                            >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Clean Storage</span>
+                            </button>
+                            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 flex items-center gap-1">
                                 🛡️ Auto-Purge Active (14-Day Rolling)
                             </span>
                         </div>
@@ -577,14 +621,14 @@ export default function AdminOverviewPage() {
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-xs font-mono">
                             <span className="text-white font-bold">
-                                {loading ? '-' : `${totalStorageFiles} files total`}
+                                {loading ? '-' : `${totalStorageFiles} files · ${storageSummary.usedMb} MB (${storageSummary.usedPercent}%)`}
                             </span>
                             <span className="text-[#94A3B8]">1024 MB pool</span>
                         </div>
                         <div className="w-full h-2.5 rounded-full bg-white/[0.05] p-0.5 border border-white/10 overflow-hidden">
                             <div
-                                className="h-full rounded-full bg-gradient-to-r from-teal-500 via-cyan-400 to-emerald-400 shadow-[0_0_12px_rgba(45,212,191,0.5)]"
-                                style={{ width: '1.2%' }}
+                                className="h-full rounded-full bg-gradient-to-r from-teal-500 via-cyan-400 to-emerald-400 shadow-[0_0_12px_rgba(45,212,191,0.5)] transition-all duration-500"
+                                style={{ width: `${Math.min(100, Math.max(storageSummary.usedPercent, totalStorageFiles > 0 ? 1.5 : 0))}%` }}
                             />
                         </div>
                         <p className="text-[10px] text-[#94A3B8]">
@@ -631,7 +675,7 @@ export default function AdminOverviewPage() {
                             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition space-y-1">
                                 <div className="flex items-center justify-between">
                                     <span className="text-white font-semibold flex items-center gap-1.5">
-                                        <span>🔍</span> Lost & Found
+                                        <span>🔍</span> Lost &amp; Found
                                     </span>
                                     <span className="text-amber-400 text-[9px] font-bold">PUBLIC</span>
                                 </div>
@@ -866,6 +910,144 @@ export default function AdminOverviewPage() {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Storage Cleanup Modal */}
+            {showStorageModal && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="w-full max-w-lg rounded-3xl bg-[#0D1117] border border-white/15 p-6 space-y-4 shadow-2xl">
+                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div className="flex items-center gap-2">
+                                <HardDrive className="w-5 h-5 text-cyan-400" />
+                                <h3 className="text-sm font-bold text-white">Storage Cleanup Manager</h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowStorageModal(false)}
+                                className="text-slate-400 hover:text-white cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {storageFeedback && (
+                            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 font-semibold">
+                                {storageFeedback}
+                            </div>
+                        )}
+
+                        {/* 1-Tap Safe Purge */}
+                        <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-bold text-white">Purge Expired &amp; Orphaned Slips</p>
+                                <p className="text-[10px] text-[#94A3B8]">
+                                    Removes expired slips and unlinked files in laundry-slips.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={cleaningStorage}
+                                onClick={handlePurgeExpiredSlips}
+                                className="px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold hover:bg-amber-500/30 transition cursor-pointer shrink-0 disabled:opacity-50"
+                            >
+                                {cleaningStorage ? 'Purging...' : '1-Tap Purge'}
+                            </button>
+                        </div>
+
+                        {/* Bucket Tabs */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            {(['laundry-slips', 'laundry-cards', 'lost-found-images', 'report-images'] as const).map((b) => (
+                                <button
+                                    key={b}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedBucket(b);
+                                        setSelectedPaths([]);
+                                    }}
+                                    className={`px-2 py-1.5 rounded-xl text-[10px] font-mono font-bold border transition cursor-pointer truncate ${selectedBucket === b
+                                            ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                                            : 'bg-white/[0.02] border-white/10 text-[#94A3B8] hover:text-white'
+                                        }`}
+                                >
+                                    {b} ({storageSummary.buckets[b]?.count ?? 0})
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* File List */}
+                        {(() => {
+                            const files = storageSummary.buckets[selectedBucket]?.files || [];
+                            const allSelected = files.length > 0 && selectedPaths.length === files.length;
+                            return (
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedPaths(allSelected ? [] : files.map((f) => f.path))}
+                                            className="text-cyan-300 font-semibold hover:underline cursor-pointer"
+                                        >
+                                            {allSelected ? 'Deselect All' : `Select All (${files.length})`}
+                                        </button>
+                                        <span>{selectedPaths.length} selected</span>
+                                    </div>
+
+                                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                                        {files.length === 0 ? (
+                                            <p className="text-xs text-[#94A3B8] text-center py-6">Bucket is empty.</p>
+                                        ) : (
+                                            files.map((f) => {
+                                                const checked = selectedPaths.includes(f.path);
+                                                const kb = (f.size / 1024).toFixed(1);
+                                                return (
+                                                    <label
+                                                        key={f.path}
+                                                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.02] border border-white/8 hover:border-white/20 cursor-pointer text-xs"
+                                                    >
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                onChange={(e) => {
+                                                                    setSelectedPaths((prev) =>
+                                                                        e.target.checked
+                                                                            ? [...prev, f.path]
+                                                                            : prev.filter((p) => p !== f.path)
+                                                                    );
+                                                                }}
+                                                                className="rounded border-white/20 accent-rose-500"
+                                                            />
+                                                            <span className="text-white/90 font-mono text-[11px] truncate">{f.name}</span>
+                                                        </div>
+                                                        <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">{kb} KB</span>
+                                                    </label>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+                            <button
+                                type="button"
+                                onClick={() => setShowStorageModal(false)}
+                                className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white/70 hover:text-white cursor-pointer"
+                            >
+                                Close
+                            </button>
+                            <button
+                                type="button"
+                                disabled={cleaningStorage || selectedPaths.length === 0}
+                                onClick={handleDeleteSelectedFiles}
+                                className="px-4 py-2 rounded-xl bg-rose-500/25 border border-rose-500/40 text-rose-200 text-xs font-bold hover:bg-rose-500/35 transition cursor-pointer disabled:opacity-40 flex items-center gap-1.5"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete Selected ({selectedPaths.length})</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
