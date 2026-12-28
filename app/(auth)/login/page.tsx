@@ -13,13 +13,17 @@ const SLIDES = [
     title: 'Smart Hostel Laundry',
     description: 'Track daily counter status, avoid long lines in the basement, and manage your laundry card digitally.',
     highlight: 'Zero lost tokens or slips',
+    iconBox: 'border-[#2DD4BF]/50 shadow-[0_0_20px_rgba(45,212,191,0.38)] ring-[#2DD4BF]/30',
+    badgeText: 'text-[#2DD4BF] border-[#2DD4BF]/30 bg-teal-500/10',
   },
   {
     icon: '⏰',
-    badge: '2:00 PM Daily Alert',
+    badge: '10 AM & 3 PM Alerts',
     title: 'Lockscreen Reminders',
-    description: 'Get notified 2 hours before your 4:00 PM drop-off counter opens on your assigned cycle.',
+    description: 'Get morning and 1-hour reminders before your 4:00 PM drop-off counter opens on your assigned cycle.',
     highlight: 'Pack dirty clothes on time',
+    iconBox: 'border-amber-400/50 shadow-[0_0_20px_rgba(245,158,11,0.35)] ring-amber-400/30',
+    badgeText: 'text-amber-300 border-amber-400/30 bg-amber-500/10',
   },
   {
     icon: '📸',
@@ -27,6 +31,8 @@ const SLIDES = [
     title: 'Laundry Slip Log',
     description: 'Snap your handwritten book slip before heading down. Cross-check returned clean clothes with zoom.',
     highlight: 'Pinch-to-zoom photo proof',
+    iconBox: 'border-sky-400/50 shadow-[0_0_20px_rgba(56,189,248,0.35)] ring-sky-400/30',
+    badgeText: 'text-sky-300 border-sky-400/30 bg-sky-500/10',
   },
   {
     icon: '🏷️',
@@ -34,6 +40,8 @@ const SLIDES = [
     title: 'Lost & Found Clothing',
     description: 'Found a misplaced cloth with a laundry number? Tag it to instantly notify the student.',
     highlight: 'Instant WhatsApp connect',
+    iconBox: 'border-rose-400/50 shadow-[0_0_20px_rgba(244,63,94,0.35)] ring-rose-400/30',
+    badgeText: 'text-rose-300 border-rose-400/30 bg-rose-500/10',
   },
 ];
 
@@ -45,13 +53,13 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const errorParam = searchParams.get('error');
 
-  // Smooth auto-slide every 4 seconds
+  // Smooth auto-slide every 4 seconds (resets when user swipes or taps)
   useEffect(() => {
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
-    }, 3800);
-    return () => clearInterval(timer);
-  }, []);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [currentSlide]);
 
   // Touch swipe gestures
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -157,40 +165,54 @@ function LoginContent() {
           {/* Internal Specular Glass Highlight */}
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
 
-          {/* Carousel Slide Content (Swipeable area) */}
+          {/* Carousel Slide Content (Smooth Horizontal Track) */}
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="min-h-[220px] flex flex-col items-center text-center justify-between space-y-3 cursor-grab active:cursor-grabbing"
+            className="overflow-hidden cursor-grab active:cursor-grabbing"
           >
+            <div
+              className="flex transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+            >
+              {SLIDES.map((slide, idx) => (
+                <div
+                  key={idx}
+                  className="w-full shrink-0 min-h-[220px] flex flex-col items-center text-center justify-between space-y-3 px-1"
+                >
+                  {/* Badge & Glass Glow Icon Box */}
+                  <div className="flex flex-col items-center gap-2.5 pt-0.5">
+                    <span className={`text-[10px] font-bold px-3 py-0.5 rounded-full border tracking-widest uppercase ${slide.badgeText}`}>
+                      {slide.badge}
+                    </span>
 
-            {/* Badge & Glass Glow Icon Box */}
-            <div className="flex flex-col items-center gap-2.5">
-              <span className="text-[10px] font-bold px-3 py-0.5 rounded-full glass-pill text-[#2DD4BF] tracking-widest uppercase">
-                {SLIDES[currentSlide].badge}
-              </span>
+                    <div
+                      className={`w-16 h-16 rounded-2xl bg-white/[0.08] backdrop-blur-xl border flex items-center justify-center text-3xl ring-1 transition-all duration-500 ${slide.iconBox} ${
+                        idx === currentSlide ? 'scale-100 opacity-100' : 'scale-90 opacity-60'
+                      }`}
+                    >
+                      <span className="drop-shadow-md select-none">{slide.icon}</span>
+                    </div>
+                  </div>
 
-              <div className="w-16 h-16 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-[#2DD4BF]/50 flex items-center justify-center text-3xl shadow-[0_0_16px_rgba(45,212,191,0.38)] ring-1 ring-[#2DD4BF]/30 transition-transform duration-300">
-                <span className="drop-shadow-md select-none">{SLIDES[currentSlide].icon}</span>
-              </div>
+                  {/* Slide Title & Text */}
+                  <div className="space-y-1">
+                    <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight drop-shadow-sm">
+                      {slide.title}
+                    </h2>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs font-normal">
+                      {slide.description}
+                    </p>
+                  </div>
+
+                  {/* Highlight Glass Capsule */}
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#2DD4BF] font-medium glass-panel-subtle px-3 py-1 rounded-full border border-teal-500/25 shadow-sm">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                    <span>{slide.highlight}</span>
+                  </div>
+                </div>
+              ))}
             </div>
-
-            {/* Slide Title & Text */}
-            <div className="space-y-1">
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight drop-shadow-sm">
-                {SLIDES[currentSlide].title}
-              </h2>
-              <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs font-normal">
-                {SLIDES[currentSlide].description}
-              </p>
-            </div>
-
-            {/* Highlight Glass Capsule */}
-            <div className="flex items-center gap-1.5 text-[11px] text-[#2DD4BF] font-medium glass-panel-subtle px-3 py-1 rounded-full border border-teal-500/25 shadow-sm">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#2DD4BF]" />
-              <span>{SLIDES[currentSlide].highlight}</span>
-            </div>
-
           </div>
 
           {/* Carousel Controls */}
