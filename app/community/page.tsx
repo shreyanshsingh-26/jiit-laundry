@@ -427,10 +427,10 @@ export default function CommunityDirectoryPage() {
                             key={key}
                             onClick={() => setSelectedCycle(key as 'all' | LaundryCycle)}
                             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 border ${selectedCycle === key
-                                    ? key === 'all'
-                                        ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
-                                        : activeClass
-                                    : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
+                                ? key === 'all'
+                                    ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
+                                    : activeClass
+                                : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
                                 }`}
                         >
                             {dotClass && <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />}
@@ -497,12 +497,11 @@ export default function CommunityDirectoryPage() {
                                 <div key={cycleKey} className="space-y-3">
                                     <div className="space-y-1.5">
                                         <div className="flex items-center justify-between gap-2 px-1">
-                                            <div className="flex items-center gap-2 min-w-0">
+                                            <div className="flex items-center gap-2">
                                                 <span className={`w-2 h-2 rounded-full shrink-0 ${config.dot}`} />
-                                                <h3 className={`text-xs font-black uppercase tracking-wider whitespace-nowrap shrink-0 ${config.color}`}>
+                                                <h3 className={`text-xs font-black uppercase tracking-wider whitespace-nowrap ${config.color}`}>
                                                     {config.label} Cycle
                                                 </h3>
-                                                <span className="text-[10px] text-[#94A3B8] font-mono truncate">· {config.days}</span>
                                             </div>
                                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/10 text-white/70 whitespace-nowrap shrink-0">
                                                 {groupMembers.length} {groupMembers.length === 1 ? 'member' : 'members'}
