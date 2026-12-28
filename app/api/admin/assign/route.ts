@@ -101,10 +101,21 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        // 6. Update existing assignment or insert a new active one
+        // 6. Check previous values (to distinguish cycle-only vs number-only updates) & save
         let savedAssignmentId = assignmentId || null;
+        let prevNumber: string | null = null;
+        let prevCycle: string | null = null;
 
         if (savedAssignmentId) {
+            const { data: existing } = await supabaseAdmin
+                .from('laundry_assignments')
+                .select('laundry_number, cycle_days')
+                .eq('id', savedAssignmentId)
+                .maybeSingle();
+
+            prevNumber = existing?.laundry_number ?? null;
+            prevCycle = existing?.cycle_days ?? null;
+
             const { data: updated, error: updateErr } = await supabaseAdmin
                 .from('laundry_assignments')
                 .update({
@@ -136,12 +147,25 @@ export async function POST(req: NextRequest) {
         }
 
         const cycleDaysLabel = CYCLE_DAYS_LABEL[cycleDays] || cycleDays;
+        const numberChanged = prevNumber !== null && prevNumber !== cleanNo;
+        const cycleChanged = prevCycle !== null && prevCycle !== cycleDays;
+
+        let notifTitle = 'Laundry Details Updated by Admin 🧺';
+        let notifBody = `Laundry tag updated to #${cleanNo} (${cycleDaysLabel}) by Admin.`;
+
+        if (cycleChanged && !numberChanged) {
+            notifTitle = 'Laundry Cycle Updated by Admin 🧺';
+            notifBody = `Laundry cycle updated to ${cycleDaysLabel} (Tag #${cleanNo}) by Admin.`;
+        } else if (numberChanged && !cycleChanged) {
+            notifTitle = 'Laundry Number Updated by Admin 🧺';
+            notifBody = `Laundry tag updated to #${cleanNo} (${cycleDaysLabel}) by Admin.`;
+        }
 
         // 7. Insert in-app notification
         await supabaseAdmin.from('user_notifications').insert({
             user_id: userId,
-            title: 'Laundry Details Updated by Admin 🧺',
-            message: `Laundry tag updated to #${cleanNo} (${cycleDaysLabel}) by Admin.`,
+            title: notifTitle,
+            message: notifBody,
             type: 'assignment_update',
         });
 
@@ -169,6 +193,8 @@ export async function POST(req: NextRequest) {
             assignmentId: savedAssignmentId,
             laundryNumber: cleanNo,
             cycleDays,
+            title: notifTitle,
+            body: notifBody,
         });
     } catch (err: unknown) {
         console.error('Admin assign route error:', err);

@@ -304,11 +304,18 @@ export default function ProfilePage() {
                 setProfile((prev) => {
                     if (!prev) return prev;
                     if (prev.cycle !== nextCycle || prev.laundry_number !== nextNo) {
-                        showToast({
-                            title: 'Laundry Updated by Admin 🧺',
-                            subtitle: `Tag updated to #${nextNo} · ${cycleTheme[nextCycle].label}`,
-                            variant: 'info',
-                        });
+                        const cycleChanged = prev.cycle !== nextCycle;
+                        const numChanged = prev.laundry_number !== nextNo;
+                        const label = cycleTheme[nextCycle].label;
+                        const title = cycleChanged && !numChanged
+                            ? 'Laundry Cycle Updated by Admin 🧺'
+                            : numChanged && !cycleChanged
+                                ? 'Laundry Number Updated by Admin 🧺'
+                                : 'Laundry Details Updated by Admin 🧺';
+                        const subtitle = cycleChanged && !numChanged
+                            ? `Laundry cycle updated to ${label} (Tag #${nextNo})`
+                            : `Laundry tag updated to #${nextNo} (${label})`;
+                        showToast({ title, subtitle, variant: 'info' });
                     }
                     const updated: ProfileData = {
                         ...prev,
@@ -348,11 +355,18 @@ export default function ProfilePage() {
                         setProfile((prev) => {
                             if (!prev || (row.user_id && prev.id !== row.user_id)) return prev;
                             if (prev.cycle !== nextCycle || prev.laundry_number !== nextNo) {
-                                showToast({
-                                    title: 'Laundry Updated by Admin 🧺',
-                                    subtitle: `Tag updated to #${nextNo} · ${cycleTheme[nextCycle].label}`,
-                                    variant: 'info',
-                                });
+                                const cycleChanged = prev.cycle !== nextCycle;
+                                const numChanged = prev.laundry_number !== nextNo;
+                                const label = cycleTheme[nextCycle].label;
+                                const title = cycleChanged && !numChanged
+                                    ? 'Laundry Cycle Updated by Admin 🧺'
+                                    : numChanged && !cycleChanged
+                                        ? 'Laundry Number Updated by Admin 🧺'
+                                        : 'Laundry Details Updated by Admin 🧺';
+                                const subtitle = cycleChanged && !numChanged
+                                    ? `Laundry cycle updated to ${label} (Tag #${nextNo})`
+                                    : `Laundry tag updated to #${nextNo} (${label})`;
+                                showToast({ title, subtitle, variant: 'info' });
                             }
                             const updated: ProfileData = {
                                 ...prev,

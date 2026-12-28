@@ -373,12 +373,18 @@ export default function RecordPage() {
                 if (assignData) {
                     setAssignment((prev) => {
                         if (prev && (prev.cycle_days !== assignData.cycle_days || prev.laundry_number !== assignData.laundry_number)) {
+                            const cycleChanged = prev.cycle_days !== assignData.cycle_days;
+                            const numChanged = prev.laundry_number !== assignData.laundry_number;
                             const label = cycleDaysMap[(assignData.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
-                            showToast({
-                                title: 'Laundry details updated! 🧺',
-                                subtitle: `Tag #${assignData.laundry_number} · ${label}`,
-                                variant: 'info',
-                            });
+                            const title = cycleChanged && !numChanged
+                                ? 'Laundry Cycle Updated by Admin 🧺'
+                                : numChanged && !cycleChanged
+                                    ? 'Laundry Number Updated by Admin 🧺'
+                                    : 'Laundry Details Updated by Admin 🧺';
+                            const subtitle = cycleChanged && !numChanged
+                                ? `Laundry cycle updated to ${label} (Tag #${assignData.laundry_number})`
+                                : `Laundry tag updated to #${assignData.laundry_number} (${label})`;
+                            showToast({ title, subtitle, variant: 'info' });
                         }
                         safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
                         return assignData;
@@ -461,12 +467,18 @@ export default function RecordPage() {
                 if (assignData) {
                     setAssignment((prev) => {
                         if (prev && (prev.cycle_days !== assignData.cycle_days || prev.laundry_number !== assignData.laundry_number)) {
+                            const cycleChanged = prev.cycle_days !== assignData.cycle_days;
+                            const numChanged = prev.laundry_number !== assignData.laundry_number;
                             const label = cycleDaysMap[(assignData.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
-                            showToast({
-                                title: 'Laundry details updated! 🧺',
-                                subtitle: `Tag #${assignData.laundry_number} · ${label}`,
-                                variant: 'info',
-                            });
+                            const title = cycleChanged && !numChanged
+                                ? 'Laundry Cycle Updated by Admin 🧺'
+                                : numChanged && !cycleChanged
+                                    ? 'Laundry Number Updated by Admin 🧺'
+                                    : 'Laundry Details Updated by Admin 🧺';
+                            const subtitle = cycleChanged && !numChanged
+                                ? `Laundry cycle updated to ${label} (Tag #${assignData.laundry_number})`
+                                : `Laundry tag updated to #${assignData.laundry_number} (${label})`;
+                            showToast({ title, subtitle, variant: 'info' });
                         }
                         safeSet('jiit_record_assign_cache', JSON.stringify(assignData));
                         return assignData;
@@ -524,12 +536,18 @@ export default function RecordPage() {
                         setAssignment((prev) => {
                             if (prev && prev.user_id !== updated.user_id) return prev;
                             if (prev && (prev.cycle_days !== updated.cycle_days || prev.laundry_number !== updated.laundry_number)) {
+                                const cycleChanged = prev.cycle_days !== updated.cycle_days;
+                                const numChanged = prev.laundry_number !== updated.laundry_number;
                                 const label = cycleDaysMap[(updated.cycle_days || 'mon_thu') as LaundryCycle]?.label || 'Updated';
-                                showToast({
-                                    title: 'Laundry details updated! 🧺',
-                                    subtitle: `Tag #${updated.laundry_number} · ${label}`,
-                                    variant: 'info',
-                                });
+                                const title = cycleChanged && !numChanged
+                                    ? 'Laundry Cycle Updated by Admin 🧺'
+                                    : numChanged && !cycleChanged
+                                        ? 'Laundry Number Updated by Admin 🧺'
+                                        : 'Laundry Details Updated by Admin 🧺';
+                                const subtitle = cycleChanged && !numChanged
+                                    ? `Laundry cycle updated to ${label} (Tag #${updated.laundry_number})`
+                                    : `Laundry tag updated to #${updated.laundry_number} (${label})`;
+                                showToast({ title, subtitle, variant: 'info' });
                             }
                             safeSet('jiit_record_assign_cache', JSON.stringify(updated));
                             return updated;

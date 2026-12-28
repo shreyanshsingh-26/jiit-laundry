@@ -250,7 +250,7 @@ export default function StudentRosterPage() {
         const cleanNo = editLaundryNo.trim();
         const cycleDaysLabel = CYCLE_CONFIG[editCycle]?.days || 'Mon & Thu';
 
-                try {
+        try {
             setSavingEdit(true);
 
             // 1. Update assignment, duplicate check, notification & audit log via server API (bypasses RLS safely)
@@ -285,6 +285,8 @@ export default function StudentRosterPage() {
                             studentUserId: selectedStudent.id,
                             laundryNumber: cleanNo,
                             cycleLabel: cycleDaysLabel,
+                            title: assignData.title,
+                            body: assignData.body,
                         },
                     }),
                 });
