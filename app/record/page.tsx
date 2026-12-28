@@ -963,7 +963,7 @@ export default function RecordPage() {
                                 <div className="flex items-center gap-2 min-w-0">
                                     <WifiOff className="w-4 h-4 text-pink-400 shrink-0" />
                                     <div className="min-w-0">
-                                        <p className="text-[11px] font-bold text-pink-200 leading-snug">Basement Mode Active</p>
+                                        <p className="text-[11px] font-bold text-pink-200 leading-snug">Offline Mode Active</p>
                                         <p className="text-[10px] text-pink-300/80 leading-snug">Card &amp; slips available offline. Uploads paused.</p>
                                     </div>
                                 </div>
@@ -1281,16 +1281,9 @@ export default function RecordPage() {
                                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">Hostel Laundry Card</h3>
                                 </div>
 
-                                {/* Dynamic Online vs Basement Offline Badge */}
-                                {isOffline ? (
-                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-300 bg-rose-500/15 border border-pink-400/45 px-3 py-1 rounded-full animate-pulse shadow-[0_0_12px_rgba(244,63,94,0.25)]">
-                                        <Zap className="w-3.5 h-3.5 text-pink-400" /><span>⚡ Offline Verified</span>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
-                                        <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
-                                    </div>
-                                )}
+                                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
+                                    <ShieldCheck className="w-3.5 h-3.5" /><span>Active</span>
+                                </div>
                             </div>
 
                             <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">

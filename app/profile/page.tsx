@@ -653,7 +653,7 @@ export default function ProfilePage() {
                 title: firstName
                     ? `Alerts Enabled, ${firstName} 🔔`
                     : 'Alerts Enabled 🔔',
-                subtitle: '10 AM & 3 PM reminders active',
+                subtitle: 'All notifications & reminders active',
                 variant: 'success',
             });
         } catch (err: unknown) {
