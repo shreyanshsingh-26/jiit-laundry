@@ -1198,7 +1198,7 @@ export default function RecordPage() {
                                         <p className="text-xs text-[#94A3B8]">
                                             Drop-off &amp; collection ended at <strong className="text-white/90">6:30 PM</strong>.
                                         </p>
-                                        <div className="mt-1.5 px-3 py-2 rounded-2xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
+                                        <div className="mt-1.5 px-3 py-2 rounded-xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                                 <CalendarDays className="w-3.5 h-3.5 text-red-400 shrink-0" />
                                                 <span>Next Laundry Day</span>
@@ -1210,15 +1210,22 @@ export default function RecordPage() {
                                     </>
                                 ) : (
                                     <>
-                                        <h2 className="text-xl font-black text-white tracking-tight">
-                                            No Laundry Day Today
-                                        </h2>
-                                        <p className="text-xs text-[#94A3B8]">
-                                            Today isn&apos;t your scheduled cycle. Keep your bag ready for your next turn!
-                                        </p>
-                                        <div className="mt-1.5 px-3 py-2 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#2DD4BF] shrink-0 shadow-[0_0_14px_rgba(45,212,191,0.18)]">
+                                                <CalendarDays className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <h2 className="text-lg font-black text-white tracking-tight leading-tight">
+                                                    No Laundry Day Today
+                                                </h2>
+                                                <p className="text-[11px] text-[#94A3B8] leading-snug">
+                                                    Not your cycle today — keep your bag ready!
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="mt-1.5 px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                                                <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
+                                                <Clock className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
                                                 <span>Next Laundry Day</span>
                                             </span>
                                             <span className="text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0">
@@ -1230,7 +1237,7 @@ export default function RecordPage() {
                             </div>
 
                             <div className="pt-2.5 mt-2 border-t border-white/5 flex items-center justify-between text-xs relative z-10">
-                                <span className="px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
+                                <span className="px-2.5 py-1 rounded-xl bg-teal-500/10 border border-teal-500/25 text-[#2DD4BF] font-mono font-semibold text-[11px]">
                                     {cycleInfo.label} Cycle
                                 </span>
                                 <span className="text-[11px] font-mono text-[#94A3B8]">
