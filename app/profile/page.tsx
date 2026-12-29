@@ -855,15 +855,15 @@ export default function ProfilePage() {
                                         style={{ background: 'rgba(16,185,129,0.1)' }}>● Active</span>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2.5">
-                                    <div className="p-3 rounded-2xl border border-white/10 space-y-0.5"
+                                    <div className="p-2.5 rounded-2xl border border-white/10 space-y-0.5"
                                         style={{ background: 'rgba(255,255,255,0.03)' }}>
                                         <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Laundry Tag</span>
-                                        <p className="text-xl font-black font-mono" style={{ color: accent }}>#{profile.laundry_number}</p>
+                                        <p className="text-lg font-black font-mono" style={{ color: accent }}>#{profile.laundry_number}</p>
                                     </div>
-                                    <div className="p-3 rounded-2xl border border-white/10 space-y-0.5"
+                                    <div className="p-2.5 rounded-2xl border border-white/10 space-y-0.5"
                                         style={{ background: 'rgba(255,255,255,0.03)' }}>
                                         <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Assigned Cycle</span>
-                                        <p className={`text-sm font-bold ${theme.text} pt-0.5`}>{theme.label}</p>
+                                        <p className={`text-sm font-bold ${theme.text}`}>{theme.label}</p>
                                         <p className="text-[9px] text-[#94A3B8] font-mono">{theme.days}</p>
                                     </div>
                                 </div>
