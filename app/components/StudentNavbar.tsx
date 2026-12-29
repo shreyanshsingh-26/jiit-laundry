@@ -70,10 +70,10 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
     return (
         <nav
             aria-label="Student primary navigation"
-            className="fixed bottom-4 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
+            className="fixed bottom-3 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
         >
             <div
-                className="w-full max-w-[345px] py-1.5 px-2.5 rounded-3xl border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.85),0_0_20px_rgba(255,255,255,0.03)] flex items-center justify-between gap-1 pointer-events-auto"
+                className="w-full max-w-[360px] py-1.5 px-2.5 rounded-3xl border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.85),0_0_20px_rgba(255,255,255,0.03)] flex items-center justify-between gap-1 pointer-events-auto"
                 style={{
                     background: 'rgba(7, 11, 14, 0.88)',
                     backdropFilter: 'blur(24px)',
@@ -89,9 +89,8 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
                             key={tab}
                             href={theme.href}
                             prefetch={true}
-                            className={`relative flex flex-1 flex-col items-center justify-center py-2 px-2 rounded-2xl transition-all duration-200 cursor-pointer active:scale-95 ${
-                                isActive ? theme.textColor : 'text-white/40 hover:text-white/70'
-                            }`}
+                            className={`relative flex flex-1 flex-col items-center justify-center py-2 px-2 rounded-2xl transition-all duration-200 cursor-pointer active:scale-95 ${isActive ? theme.textColor : 'text-white/40 hover:text-white/70'
+                                }`}
                         >
                             {/* Option A: Sleek Squircle Frosted Tile */}
                             {isActive && (
@@ -101,16 +100,14 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
                             )}
 
                             <Icon
-                                className={`w-4 h-4 relative z-10 transition-transform duration-200 ${
-                                    isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/40'
-                                }`}
+                                className={`w-4 h-4 relative z-10 transition-transform duration-200 ${isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/40'
+                                    }`}
                                 strokeWidth={isActive ? 2.3 : 1.8}
                             />
 
                             <span
-                                className={`text-[9.5px] mt-0.5 relative z-10 tracking-tight transition-colors ${
-                                    isActive ? `${theme.textColor} font-bold` : 'text-white/40 font-medium'
-                                }`}
+                                className={`text-[9.5px] mt-0.5 relative z-10 tracking-tight transition-colors ${isActive ? `${theme.textColor} font-bold` : 'text-white/40 font-medium'
+                                    }`}
                             >
                                 {theme.name}
                             </span>
