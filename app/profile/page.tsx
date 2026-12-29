@@ -899,24 +899,21 @@ export default function ProfilePage() {
                                     { label: 'My Posts', sub: 'Lost & Found', color: '#f43f5e', Icon: Search, iconClass: 'text-rose-400', bg: 'rgba(244,63,94,0.08)', bgIcon: 'bg-rose-500/20 border-rose-500/30', route: '/lost-found/my-posts' },
                                     { label: 'My Notices', sub: 'Broadcasts', color: '#8b5cf6', Icon: Megaphone, iconClass: 'text-violet-400', bg: 'rgba(139,92,246,0.08)', bgIcon: 'bg-violet-500/20 border-violet-500/30', route: '/record/my-announcements' },
                                     { label: 'Laundry Card', sub: 'Holographic ID', color: '#22d3ee', Icon: CreditCard, iconClass: 'text-cyan-400', bg: 'rgba(34,211,238,0.08)', bgIcon: 'bg-cyan-500/20 border-cyan-500/30', route: '/record' },
-                                                                ].map(({ label, sub, color, Icon, iconClass, bg, bgIcon, route }) => (
+                                ].map(({ label, sub, color, Icon, iconClass, bg, bgIcon, route }) => (
                                     <button key={label} onClick={() => router.push(route)}
-                                        className="p-3 pl-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden flex items-center justify-between gap-2"
+                                        className="p-2.5 pl-3 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden flex items-center gap-2.5"
                                         style={{ background: `linear-gradient(135deg, ${bg} 0%, rgba(255,255,255,0.03) 100%)`, backdropFilter: 'blur(16px)' }}>
                                         <div className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full"
                                             style={{ background: `linear-gradient(to bottom, transparent, ${color}, transparent)` }} />
                                         <div className="absolute top-0 left-0 right-0 h-px"
                                             style={{ background: `linear-gradient(to right, transparent, ${color}50, transparent)` }} />
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                            <div className={`w-8 h-8 rounded-xl ${bgIcon} border flex items-center justify-center shrink-0 transition`}>
-                                                <Icon className={`w-4 h-4 ${iconClass}`} />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-bold text-white truncate transition">{label}</p>
-                                                <p className="text-[10px] text-[#94A3B8] truncate">{sub}</p>
-                                            </div>
+                                        <div className={`w-7 h-7 rounded-xl ${bgIcon} border flex items-center justify-center shrink-0 transition`}>
+                                            <Icon className={`w-3.5 h-3.5 ${iconClass}`} />
                                         </div>
-                                        <ChevronRight className="w-3.5 h-3.5 text-white/25 group-hover:text-white/60 transition shrink-0" />
+                                        <div className="min-w-0">
+                                            <p className="text-[11px] font-bold text-white leading-tight">{label}</p>
+                                            <p className="text-[9.5px] text-[#94A3B8] leading-tight mt-0.5">{sub}</p>
+                                        </div>
                                     </button>
                                 ))}
                             </div>
