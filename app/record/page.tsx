@@ -1046,11 +1046,12 @@ export default function RecordPage() {
                                                 : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
                                             : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
                             }`}>
-                            {/* CLEAN TOP ACCENT + SUBTLE CORNER AURA */}
+                            {/* TOP + BOTTOM FRAMED ACCENT + SOFT CORNER AURA */}
                             <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                             <div className={`absolute top-0 left-0 right-0 h-[6px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[3px] opacity-80 pointer-events-none z-10`} />
+                            <div className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute bottom-0 left-0 right-0 h-[6px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[3px] opacity-70 pointer-events-none z-10`} />
                             <div className={`absolute -top-10 -right-10 w-44 h-44 rounded-full bg-gradient-to-br ${glowViaColor} to-transparent blur-3xl opacity-15 pointer-events-none z-0`} />
-
 
                             {/* Live Status Header */}
                             <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
@@ -1191,25 +1192,39 @@ export default function RecordPage() {
                                     </>
                                 ) : isAfterClose ? (
                                     <>
-                                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                            <span className="text-red-400 animate-pulse">●</span> Counter Closed for Today
+                                        <h2 className="text-xl font-black text-white tracking-tight">
+                                            Counter Closed for Today
                                         </h2>
                                         <p className="text-xs text-[#94A3B8]">
-                                            Laundry closed at 6:30 PM. Next drop-off:{' '}
-                                            <strong className="text-white">{nextCycleDayName}</strong>.
+                                            Drop-off &amp; collection ended at <strong className="text-white/90">6:30 PM</strong>.
                                         </p>
-                                        <div className="mt-1 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/35 text-center shadow-[0_0_12px_rgba(239,68,68,0.18)]">
-                                            <p className="text-[11px] text-red-200 font-mono">
-                                                Counter opens again <strong className="text-white">{nextCycleDayName}</strong> at 4:00 PM.
-                                            </p>
+                                        <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
+                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5">
+                                                <CalendarDays className="w-3.5 h-3.5 text-red-400" />
+                                                <span>Next Turn</span>
+                                            </span>
+                                            <span className="text-xs font-mono font-bold text-white">
+                                                {nextCycleDayName} · 4:00 PM
+                                            </span>
                                         </div>
                                     </>
                                 ) : (
                                     <>
-                                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                                            <span className="text-sky-400">●</span> Next Drop-off: {nextCycleDayName}
+                                        <h2 className="text-xl font-black text-white tracking-tight">
+                                            Rest Day · No Turn Today
                                         </h2>
-                                        <p className="text-xs text-[#94A3B8]">Today is not your scheduled cycle. Prepare clothes for your next turn!</p>
+                                        <p className="text-xs text-[#94A3B8]">
+                                            Today is not your scheduled cycle. Keep your laundry bag ready!
+                                        </p>
+                                        <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5">
+                                                <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                                                <span>Next Turn</span>
+                                            </span>
+                                            <span className="text-xs font-mono font-bold text-white">
+                                                {nextCycleDayName} · 4:00 PM
+                                            </span>
+                                        </div>
                                     </>
                                 )}
                             </div>
