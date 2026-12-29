@@ -1190,7 +1190,7 @@ export default function RecordPage() {
                                             </div>
                                         </div>
                                     </>
-                                                               ) : isAfterClose ? (
+                                ) : isAfterClose ? (
                                     <>
                                         <h2 className="text-xl font-black text-white tracking-tight">
                                             Counter Closed for Today
@@ -1198,12 +1198,12 @@ export default function RecordPage() {
                                         <p className="text-xs text-[#94A3B8]">
                                             Drop-off &amp; collection ended at <strong className="text-white/90">6:30 PM</strong>.
                                         </p>
-                                        <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
-                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5">
-                                                <CalendarDays className="w-3.5 h-3.5 text-red-400" />
+                                        <div className="mt-1.5 px-3 py-2 rounded-2xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
+                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                                                <CalendarDays className="w-3.5 h-3.5 text-red-400 shrink-0" />
                                                 <span>Next Laundry Day</span>
                                             </span>
-                                            <span className="text-xs font-mono font-bold text-white">
+                                            <span className="text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0">
                                                 {nextCycleDayName} · 4:00 PM
                                             </span>
                                         </div>
@@ -1216,12 +1216,12 @@ export default function RecordPage() {
                                         <p className="text-xs text-[#94A3B8]">
                                             Today isn&apos;t your scheduled cycle. Keep your bag ready for your next turn!
                                         </p>
-                                        <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
-                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5">
-                                                <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                                        <div className="mt-1.5 px-3 py-2 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
+                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                                                <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
                                                 <span>Next Laundry Day</span>
                                             </span>
-                                            <span className="text-xs font-mono font-bold text-white">
+                                            <span className="text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0">
                                                 {nextCycleDayName} · 4:00 PM
                                             </span>
                                         </div>
@@ -1340,16 +1340,16 @@ export default function RecordPage() {
                                 </div>
                             </div>
 
-                            <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
-                                <div className="space-y-0.5">
-                                    <span className="text-[10px] text-[#94A3B8] font-mono tracking-widest uppercase">Laundry Number</span>
-                                    <p className="text-lg font-extrabold text-white tracking-widest font-mono drop-shadow-[0_0_8px_rgba(45,212,191,0.3)] flex items-center gap-1.5">
+                            <div className="px-3.5 py-2 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between shadow-inner backdrop-blur-sm">
+                                <div>
+                                    <span className="text-[9px] text-[#94A3B8] font-mono tracking-widest uppercase block leading-none mb-1">Laundry Number</span>
+                                    <p className="text-base font-extrabold text-white tracking-widest font-mono drop-shadow-[0_0_8px_rgba(45,212,191,0.3)] flex items-center gap-1 leading-none">
                                         <span className="text-[#2DD4BF]">#</span>{assignment?.laundry_number ?? '----'}
                                     </p>
                                 </div>
-                                <div className="text-right space-y-0.5">
-                                    <span className="text-[10px] text-[#94A3B8] font-mono uppercase">Assigned Cycle</span>
-                                    <p className="text-xs font-bold text-[#2DD4BF] font-mono">{cycleInfo.label}</p>
+                                <div className="text-right">
+                                    <span className="text-[9px] text-[#94A3B8] font-mono uppercase block leading-none mb-1">Assigned Cycle</span>
+                                    <p className="text-xs font-bold text-[#2DD4BF] font-mono leading-none">{cycleInfo.label}</p>
                                 </div>
                             </div>
 
@@ -1548,20 +1548,20 @@ export default function RecordPage() {
                     </span>
                 </div>
 
-                <div className="glass-panel rounded-3xl p-5 border border-white/15 space-y-4 shadow-lg relative overflow-hidden">
-                    <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#2DD4BF] shrink-0 mt-0.5">
-                            <FileText className="w-5 h-5" />
+                <div className="glass-panel rounded-3xl p-3.5 border border-white/15 space-y-2.5 shadow-lg relative overflow-hidden">
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#2DD4BF] shrink-0">
+                            <FileText className="w-4 h-4" />
                         </div>
-                        <div className="space-y-0.5 min-w-0">
-                            <h4 className="text-sm font-bold text-white">Printable Laundry Slip Sheet</h4>
-                            <p className="text-xs text-[#94A3B8] leading-relaxed">
-                                Ran out of physical slips? Download or print 4 official slips on a standard A4 page.
+                        <div className="min-w-0">
+                            <h4 className="text-xs font-bold text-white leading-tight">Printable Laundry Slip Sheet</h4>
+                            <p className="text-[10px] text-[#94A3B8] leading-snug mt-0.5">
+                                Download or print 4 official slips on an A4 page.
                             </p>
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="grid grid-cols-3 gap-2">
                         <a
                             href="/laundry-slip-format.pdf"
                             target="_blank"
