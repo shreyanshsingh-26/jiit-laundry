@@ -1190,7 +1190,7 @@ export default function RecordPage() {
                                             </div>
                                         </div>
                                     </>
-                                ) : isAfterClose ? (
+                                                               ) : isAfterClose ? (
                                     <>
                                         <h2 className="text-xl font-black text-white tracking-tight">
                                             Counter Closed for Today
@@ -1201,7 +1201,7 @@ export default function RecordPage() {
                                         <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-2 shadow-[0_0_14px_rgba(239,68,68,0.12)]">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5">
                                                 <CalendarDays className="w-3.5 h-3.5 text-red-400" />
-                                                <span>Next Turn</span>
+                                                <span>Next Laundry Day</span>
                                             </span>
                                             <span className="text-xs font-mono font-bold text-white">
                                                 {nextCycleDayName} · 4:00 PM
@@ -1211,15 +1211,15 @@ export default function RecordPage() {
                                 ) : (
                                     <>
                                         <h2 className="text-xl font-black text-white tracking-tight">
-                                            Rest Day · No Turn Today
+                                            No Laundry Day Today
                                         </h2>
                                         <p className="text-xs text-[#94A3B8]">
-                                            Today is not your scheduled cycle. Keep your laundry bag ready!
+                                            Today isn&apos;t your scheduled cycle. Keep your bag ready for your next turn!
                                         </p>
                                         <div className="mt-1.5 px-3.5 py-2.5 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-2">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5">
                                                 <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                                                <span>Next Turn</span>
+                                                <span>Next Laundry Day</span>
                                             </span>
                                             <span className="text-xs font-mono font-bold text-white">
                                                 {nextCycleDayName} · 4:00 PM
