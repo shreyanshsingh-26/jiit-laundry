@@ -1046,9 +1046,10 @@ export default function RecordPage() {
                                                 : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
                                             : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
                             }`}>
-                            {/* LEFT STATUS SPINE + SUBTLE TOP GLASS SHINE */}
-                            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none z-10" />
-                            <div className={`absolute left-0 top-4 bottom-4 w-[3px] rounded-r-full bg-gradient-to-b from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            {/* TOP ACCENT GLOW */}
+                            <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
+                            <div className={`absolute top-0 left-0 right-0 h-[6px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[3px] opacity-80 pointer-events-none z-10`} />
+
                             {/* Live Status Header */}
                             <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
                                 <span className="uppercase tracking-widest font-bold flex items-center gap-1.5" style={{ color: statusTextColor }}>
