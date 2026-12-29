@@ -88,6 +88,7 @@ export default function LostFoundPage() {
     const [zoomImage, setZoomImage] = useState<string | null>(null);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [searchQuery, setSearchQuery] = useState('');
 
     // Fetch unread count & listen to Realtime alerts
     useEffect(() => {
@@ -220,9 +221,17 @@ export default function LostFoundPage() {
     const foundCount = useMemo(() => posts.filter((p) => p.type === 'found').length, [posts]);
 
     const filteredPosts = useMemo(() => {
-        if (filter === 'all') return posts;
-        return posts.filter((post) => post.type === filter);
-    }, [posts, filter]);
+        const q = searchQuery.trim().toLowerCase().replace('#', '');
+        return posts.filter((post) => {
+            if (filter !== 'all' && post.type !== filter) return false;
+            if (!q) return true;
+            return (
+                post.title.toLowerCase().includes(q) ||
+                (post.brand && post.brand.toLowerCase().includes(q)) ||
+                (post.laundry_number_tagged && post.laundry_number_tagged.toLowerCase().includes(q))
+            );
+        });
+    }, [posts, filter, searchQuery]);
 
     // 📤 WhatsApp / Native Share Template
     const handleShare = async (post: LostFoundPost) => {
@@ -265,6 +274,7 @@ export default function LostFoundPage() {
                             onClick={() => setZoomImage(post.image_url!)}
                             className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         />
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65 pointer-events-none" />
                         <div
                             onClick={() => setZoomImage(post.image_url!)}
                             className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center"
@@ -467,7 +477,26 @@ export default function LostFoundPage() {
                         </div>
                     </button>
                 </div>
-
+                {/* ── SEARCH BAR ── */}
+                <div className="relative">
+                    <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search item, brand, or #tag..."
+                        className="w-full pl-9 pr-8 py-2 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-cyan-400 transition"
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white cursor-pointer"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    )}
+                </div>
                 {/* ── ROW 2: INSTANT FILTER PILLS ── */}
                 <div className="flex items-center gap-2 pt-0.5">
                     <button
@@ -492,7 +521,7 @@ export default function LostFoundPage() {
                     >
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                         <span>Lost</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-rose-500/20 text-rose-300">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-rose-500/20 text-rose-300">
                             {lostCount}
                         </span>
                     </button>
@@ -506,7 +535,7 @@ export default function LostFoundPage() {
                     >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                         <span>Found</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-emerald-500/20 text-emerald-300">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300">
                             {foundCount}
                         </span>
                     </button>
@@ -564,20 +593,19 @@ export default function LostFoundPage() {
                 )}
             </main>
 
-            {/* ====== FLOATING CREATE BUTTON ====== */}
-            <div className="fixed bottom-24 right-5 z-40 pointer-events-none">
+            {/* ====== COMPACT FLOATING CREATE FAB ====== */}
+            <div className="fixed bottom-24 right-4 z-40 pointer-events-none">
                 <button
                     onClick={() => router.push('/lost-found/create')}
-                    className="pointer-events-auto px-4 py-2.5 rounded-full border border-cyan-300/60 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition cursor-pointer"
+                    aria-label="Create Lost or Found Listing"
+                    className="pointer-events-auto w-11 h-11 rounded-full border border-cyan-300/60 text-black flex items-center justify-center shadow-[0_8px_24px_rgba(34,211,238,0.35)] active:scale-95 transition cursor-pointer"
                     style={{
                         background: 'linear-gradient(135deg, #22d3ee 0%, #0284c7 100%)',
                     }}
                 >
-                    <Plus className="w-4 h-4 text-black stroke-[3]" />
-                    <span>Create</span>
+                    <Plus className="w-5 h-5 text-black stroke-[2.75]" />
                 </button>
             </div>
-
             {/* ====== ULTRA-PREMIUM FLOATING NAVBAR ====== */}
             <StudentNavbar activeTab="lost-found" />
 
