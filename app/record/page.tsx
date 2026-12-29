@@ -1046,9 +1046,11 @@ export default function RecordPage() {
                                                 : 'border-fuchsia-400/30 shadow-[0_0_30px_rgba(217,70,239,0.22)]'
                                             : 'border-teal-500/30 shadow-[0_0_25px_rgba(45,212,191,0.15)]'
                             }`}>
-                            {/* TOP ACCENT GLOW */}
+                            {/* CLEAN TOP ACCENT + SUBTLE CORNER AURA */}
                             <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent pointer-events-none z-10`} />
                             <div className={`absolute top-0 left-0 right-0 h-[6px] bg-gradient-to-r from-transparent ${glowViaColor} to-transparent blur-[3px] opacity-80 pointer-events-none z-10`} />
+                            <div className={`absolute -top-10 -right-10 w-44 h-44 rounded-full bg-gradient-to-br ${glowViaColor} to-transparent blur-3xl opacity-15 pointer-events-none z-0`} />
+
 
                             {/* Live Status Header */}
                             <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pb-2 border-b border-white/10 relative z-10">
