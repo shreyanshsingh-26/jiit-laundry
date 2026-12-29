@@ -874,14 +874,14 @@ export default function ProfilePage() {
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         <a href={waUrl} target="_blank" rel="noopener noreferrer"
-                                            className="py-2.5 px-3 rounded-xl border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                                            className="py-2.5 px-2.5 rounded-xl border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95 cursor-pointer"
                                             style={{ background: 'rgba(16,185,129,0.1)', backdropFilter: 'blur(8px)' }}>
-                                            <MessageCircle className="w-3.5 h-3.5" /><span>WhatsApp Admin</span>
+                                            <MessageCircle className="w-3.5 h-3.5 shrink-0" /><span>WhatsApp Admin</span>
                                         </a>
                                         <button onClick={handleEmailAdmin}
-                                            className="py-2.5 px-3 rounded-xl border border-white/15 text-white/90 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer hover:border-white/30"
+                                            className="py-2.5 px-2.5 rounded-xl border border-white/15 text-white/90 text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95 cursor-pointer hover:border-white/30"
                                             style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(8px)' }}>
-                                            <Mail className="w-3.5 h-3.5" style={{ color: accent }} /><span>Email Admin</span>
+                                            <Mail className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} /><span>Email Admin</span>
                                         </button>
                                     </div>
                                 </div>
@@ -899,22 +899,24 @@ export default function ProfilePage() {
                                     { label: 'My Posts', sub: 'Lost & Found', color: '#f43f5e', Icon: Search, iconClass: 'text-rose-400', bg: 'rgba(244,63,94,0.08)', bgIcon: 'bg-rose-500/20 border-rose-500/30', route: '/lost-found/my-posts' },
                                     { label: 'My Notices', sub: 'Broadcasts', color: '#8b5cf6', Icon: Megaphone, iconClass: 'text-violet-400', bg: 'rgba(139,92,246,0.08)', bgIcon: 'bg-violet-500/20 border-violet-500/30', route: '/record/my-announcements' },
                                     { label: 'Laundry Card', sub: 'Holographic ID', color: '#22d3ee', Icon: CreditCard, iconClass: 'text-cyan-400', bg: 'rgba(34,211,238,0.08)', bgIcon: 'bg-cyan-500/20 border-cyan-500/30', route: '/record' },
-                                ].map(({ label, sub, color, Icon, iconClass, bg, bgIcon, route }) => (
+                                                                ].map(({ label, sub, color, Icon, iconClass, bg, bgIcon, route }) => (
                                     <button key={label} onClick={() => router.push(route)}
-                                        className="p-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden"
+                                        className="p-3 pl-3.5 rounded-2xl border border-white/10 text-left transition group active:scale-98 cursor-pointer relative overflow-hidden flex items-center justify-between gap-2"
                                         style={{ background: `linear-gradient(135deg, ${bg} 0%, rgba(255,255,255,0.03) 100%)`, backdropFilter: 'blur(16px)' }}>
-                                        <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full"
+                                        <div className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full"
                                             style={{ background: `linear-gradient(to bottom, transparent, ${color}, transparent)` }} />
                                         <div className="absolute top-0 left-0 right-0 h-px"
                                             style={{ background: `linear-gradient(to right, transparent, ${color}50, transparent)` }} />
-                                        <div className="pl-2">
-                                            <div className={`w-7 h-7 rounded-lg ${bgIcon} border flex items-center justify-center mb-2.5 transition`}>
-                                                <Icon className={`w-3.5 h-3.5 ${iconClass}`} />
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className={`w-8 h-8 rounded-xl ${bgIcon} border flex items-center justify-center shrink-0 transition`}>
+                                                <Icon className={`w-4 h-4 ${iconClass}`} />
                                             </div>
-                                            <p className="text-xs font-bold text-white transition">{label}</p>
-                                            <p className="text-[10px] text-[#94A3B8]">{sub}</p>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-white truncate transition">{label}</p>
+                                                <p className="text-[10px] text-[#94A3B8] truncate">{sub}</p>
+                                            </div>
                                         </div>
-                                        <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-white/60 transition absolute top-3 right-3" />
+                                        <ChevronRight className="w-3.5 h-3.5 text-white/25 group-hover:text-white/60 transition shrink-0" />
                                     </button>
                                 ))}
                             </div>
