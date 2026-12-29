@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -308,14 +307,17 @@ export default function NotificationDrawer({
                                 <div
                                     key={item.id}
                                     onClick={() => handleMarkAsRead(item)}
-                                    className={`relative p-3.5 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isUnread
-                                            ? 'bg-white/[0.05] border-white/20 shadow-md'
-                                            : 'bg-white/[0.02] border-white/5 text-white/70 hover:bg-white/[0.04]'
+                                    className={`relative overflow-hidden p-3.5 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isUnread
+                                        ? 'bg-white/[0.06] border-white/20 shadow-md pl-4'
+                                        : 'bg-white/[0.02] border-white/5 text-white/70 hover:bg-white/[0.04]'
                                         }`}
                                 >
-                                    {/* Unread Accent Dot */}
+                                    {/* Left Unread Accent Bar + Top-Right Dot */}
                                     {isUnread && (
-                                        <span className="absolute top-3.5 right-3.5 w-2 h-2 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF]" />
+                                        <>
+                                            <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF]" />
+                                            <span className="absolute top-3.5 right-3.5 w-2 h-2 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF]" />
+                                        </>
                                     )}
 
                                     {/* Type Pill */}
@@ -341,7 +343,7 @@ export default function NotificationDrawer({
                                         {isFoundTag && (
                                             <span className="px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
                                                 <Tag className="w-3 h-3 text-amber-400" />
-                                                <span>FOUND TAG #{item.tag_laundry_number || ''}</span>
+                                                <span>LOST &amp; FOUND{item.tag_laundry_number ? ` #${item.tag_laundry_number}` : ''}</span>
                                             </span>
                                         )}
                                         {isCounter && (
