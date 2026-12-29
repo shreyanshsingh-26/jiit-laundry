@@ -1201,7 +1201,7 @@ export default function RecordPage() {
                                         <div className="mt-1.5 px-3 py-2 rounded-lg bg-red-500/12 border border-red-500/30 flex items-center justify-between gap-3">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-red-300/90 flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                                 <CalendarDays className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                                                <span>Next Laundry</span>
+                                                <span>Next Laundry Day</span>
                                             </span>
                                             <span className="text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0">
                                                 {nextCycleDayName} · 4:00 PM
@@ -1219,7 +1219,7 @@ export default function RecordPage() {
                                         <div className="mt-1.5 px-3 py-2 rounded-lg bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-3">
                                             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2DD4BF] flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                                 <CalendarDays className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" />
-                                                <span>Next Laundry</span>
+                                                <span>Next Laundry Day</span>
                                             </span>
                                             <span className="text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0">
                                                 {nextCycleDayName} · 4:00 PM
