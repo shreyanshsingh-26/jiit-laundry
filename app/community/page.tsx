@@ -389,25 +389,25 @@ export default function CommunityDirectoryPage() {
                 )}
 
                 {/* CYCLE FILTER PILLS */}
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-                    {([['all', 'All', counts.all, '', ''],
-                    ['mon_thu', 'Mon / Thu', counts.mon_thu, 'bg-rose-400', 'bg-rose-500/25 border-rose-400 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]'],
-                    ['tue_fri', 'Tue / Fri', counts.tue_fri, 'bg-pink-400', 'bg-pink-500/25 border-pink-400 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.3)]'],
-                    ['wed_sat', 'Wed / Sat', counts.wed_sat, 'bg-purple-400', 'bg-purple-500/25 border-purple-400 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.35)]'],
-                    ] as [string, string, number, string, string][]).map(([key, label, count, dotClass, activeClass]) => (
+                <div className="flex items-center gap-1.5 w-full">
+                    {([['all', 'All', '', ''],
+                    ['mon_thu', 'Mon / Thu', 'bg-rose-400', 'bg-rose-500/25 border-rose-400 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]'],
+                    ['tue_fri', 'Tue / Fri', 'bg-pink-400', 'bg-pink-500/25 border-pink-400 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.3)]'],
+                    ['wed_sat', 'Wed / Sat', 'bg-purple-400', 'bg-purple-500/25 border-purple-400 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.35)]'],
+                    ] as [string, string, string, string][]).map(([key, label, dotClass, activeClass]) => (
                         <button
                             key={key}
                             onClick={() => setSelectedCycle(key as 'all' | LaundryCycle)}
-                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 border ${selectedCycle === key
-                                ? key === 'all'
-                                    ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
-                                    : activeClass
-                                : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
+                            className={`py-1.5 rounded-xl text-[10.5px] font-bold transition flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer active:scale-95 border ${key === 'all' ? 'px-3 shrink-0' : 'flex-1 px-1.5 min-w-0'
+                                } ${selectedCycle === key
+                                    ? key === 'all'
+                                        ? 'bg-white/15 border-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.2)]'
+                                        : activeClass
+                                    : 'bg-white/[0.04] border-white/10 text-white/60 hover:text-white'
                                 }`}
                         >
-                            {dotClass && <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />}
+                            {dotClass && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />}
                             <span>{label}</span>
-                            <span className="text-[10px] font-mono opacity-70">({count})</span>
                         </button>
                     ))}
                 </div>
