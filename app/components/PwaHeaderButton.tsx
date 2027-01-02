@@ -29,9 +29,10 @@ export default function PwaHeaderButton() {
                 onClick={() => setOpen(true)}
                 title="Install JIIT Laundry App"
                 aria-label="Install JIIT Laundry App"
-                className="w-8 h-8 rounded-xl border border-teal-500/35 bg-teal-500/10 text-[#2DD4BF] hover:bg-teal-500/20 hover:border-teal-400/50 flex items-center justify-center active:scale-95 transition cursor-pointer shadow-[0_0_12px_rgba(45,212,191,0.18)]"
+                className="w-8 h-8 rounded-xl border border-purple-400/50 bg-purple-500/10 hover:bg-purple-500/20 hover:border-purple-400/70 flex items-center justify-center active:scale-95 transition cursor-pointer shadow-[0_0_15px_rgba(168,85,247,0.3)]"
+                style={{ backdropFilter: 'blur(10px)' }}
             >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 text-purple-400 drop-shadow-[0_0_8px_rgba(168,85,247,0.85)]" />
             </button>
 
             <PwaInstallPrompt
