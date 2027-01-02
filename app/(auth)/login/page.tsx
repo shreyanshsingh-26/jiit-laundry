@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useSyncExternalStore, Suspense } from 'react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
 import {
   ShieldCheck,
   AlertCircle,
@@ -16,6 +17,7 @@ import {
   BellRing,
   Camera,
   Tag,
+  Download,
 } from 'lucide-react';
 
 const SLIDES = [
@@ -82,6 +84,15 @@ function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const isStandalone = useSyncExternalStore(
+    () => () => { },
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(display-mode: standalone)').matches ||
+        Boolean((window.navigator as unknown as { standalone?: boolean }).standalone)),
+    () => false
+  );
   const searchParams = useSearchParams();
   const errorParam = searchParams.get('error');
 
@@ -142,7 +153,7 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-[100dvh] bg-[#070B0E] text-[#F8FAFC] flex flex-col justify-between px-4 py-3 sm:p-6 relative overflow-hidden">
 
       {/* Background Ambient Glows */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[460px] h-[400px] bg-gradient-to-tr from-[#2DD4BF]/20 via-[#0D9488]/15 to-transparent rounded-full blur-[70px] sm:blur-[90px] pointer-events-none z-0" />
@@ -170,7 +181,36 @@ function LoginContent() {
       </header>
 
       {/* Central Glass Card */}
-      <main className="relative z-20 max-w-md w-full mx-auto my-auto py-4 space-y-4">
+      <main className="relative z-20 max-w-md w-full mx-auto py-1 space-y-2.5">
+
+        {/* Inline PWA Install Banner (between header & carousel) */}
+        {!isStandalone && (
+          <div className="relative rounded-2xl p-2.5 bg-[#090D11]/90 border border-teal-500/30 shadow-[0_0_20px_rgba(45,212,191,0.12)] flex items-center justify-between gap-2.5 overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF] to-transparent pointer-events-none" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl overflow-hidden p-0.5 border border-[#2DD4BF]/40 bg-[#070B0E] shrink-0">
+                <Image src="/logo.png" alt="JIIT Laundry" width={36} height={36} className="w-full h-full object-cover rounded-[8px]" />
+              </div>
+              <div className="leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#94A3B8]">Install</span>
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase bg-teal-500/15 text-[#2DD4BF] border border-teal-500/30">
+                    PWA
+                  </span>
+                </div>
+                <p className="text-[13px] font-extrabold text-white mt-0.5">JIIT Laundry</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInstallModal(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-[#070B0E] font-black text-xs transition active:scale-95 shadow-[0_0_12px_rgba(45,212,191,0.3)] flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+              Install
+            </button>
+          </div>
+        )}
 
         {/* Inline Error Notification */}
         {(errorParam === 'domain_restricted' || loginError) && (
@@ -192,7 +232,7 @@ function LoginContent() {
         )}
 
         {/* Master Frosted Glass Card */}
-        <div className="glass-panel rounded-3xl p-5 sm:p-7 relative overflow-hidden transition-all duration-300 shadow-2xl border border-white/15">
+        <div className="glass-panel rounded-3xl p-4 sm:p-6 relative overflow-hidden transition-all duration-300 shadow-2xl border border-white/15">
 
           {/* Internal Specular Glass Highlight */}
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
@@ -213,7 +253,7 @@ function LoginContent() {
                 return (
                   <div
                     key={idx}
-                    className="w-full shrink-0 min-h-[235px] flex flex-col items-center text-center justify-between space-y-3 px-1"
+                    className="w-full shrink-0 min-h-[185px] sm:min-h-[215px] flex flex-col items-center text-center justify-between space-y-2.5 px-1"
                   >
                     {/* Badge & Layered Icon Stage */}
                     <div className="flex flex-col items-center gap-3 pt-0.5">
@@ -305,7 +345,7 @@ function LoginContent() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full py-4 px-5 rounded-2xl bg-green-800 text-white font-bold text-sm transition-all duration-150 flex items-center justify-center gap-3 border border-green-600/60 shadow-[0_4px_15px_rgba(22,101,52,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.97] active:bg-green-700 disabled:opacity-60 cursor-pointer"
+            className="w-full py-3.5 px-5 rounded-2xl bg-green-800 text-white font-bold text-sm transition-all duration-150 flex items-center justify-center gap-3 border border-green-600/60 shadow-[0_4px_15px_rgba(22,101,52,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] active:scale-[0.97] active:bg-green-700 disabled:opacity-60 cursor-pointer"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
@@ -332,12 +372,17 @@ function LoginContent() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-20 max-w-md w-full mx-auto text-center pt-2 pb-1 text-[11px] text-[#94A3B8]/80">
+      <footer className="relative z-20 max-w-md w-full mx-auto text-center pt-1 pb-0.5 text-[11px] text-[#94A3B8]/80">
         <div className="flex items-center justify-center gap-1.5 text-xs">
           <ShieldCheck className="w-4 h-4 text-[#2DD4BF]" />
           <span>Built for JIIT Hostellers</span>
         </div>
       </footer>
+
+      <PwaInstallPrompt
+        forceOpen={showInstallModal}
+        onCloseForce={() => setShowInstallModal(false)}
+      />
 
     </div>
   );

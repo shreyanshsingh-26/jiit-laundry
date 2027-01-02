@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
 import {
     X,
     Share,
@@ -58,6 +59,8 @@ export default function PwaInstallPrompt({
     forceOpen = false,
     onCloseForce,
 }: PwaInstallPromptProps) {
+    const pathname = usePathname();
+    const isLoginPage = pathname === '/login';
     const isStandalone = useSyncExternalStore(subscribeNoop, getIsStandalone, () => false);
     const systemIsIos = useSyncExternalStore(subscribeNoop, getIsIos, () => false);
 
@@ -75,6 +78,7 @@ export default function PwaInstallPrompt({
 
     // Desktop tester preview toggle
     const [previewIosMode, setPreviewIosMode] = useState(false);
+    const [showManualTip, setShowManualTip] = useState(false);
 
     // Derived states
     const isModalOpen = forceOpen || internalModalOpen;
@@ -86,6 +90,7 @@ export default function PwaInstallPrompt({
         localStorage.setItem('pwa_prompt_dismissed_until', oneDayFromNow.toString());
         setInternalModalOpen(false);
         setPreviewIosMode(false);
+        setShowManualTip(false);
         setShowBanner(false);
         if (onCloseForce) {
             onCloseForce();
@@ -151,8 +156,7 @@ export default function PwaInstallPrompt({
                 }
             }
         } else if (!showIosView) {
-            // Fallback: guide user to address bar install icon
-            alert('Click the Install (⊕) icon in your browser address bar to finish installing!');
+            setShowManualTip(true);
         }
     };
 
@@ -161,28 +165,26 @@ export default function PwaInstallPrompt({
 
     return (
         <>
-            {/* FLOATING NEON BOTTOM BANNER */}
-            {showBanner && !isModalOpen && (
+            {/* FLOATING NEON BOTTOM BANNER (hidden on /login) */}
+            {showBanner && !isModalOpen && !isLoginPage && (
                 <div className="fixed bottom-24 left-4 right-4 z-40 max-w-md mx-auto animate-in fade-in slide-in-from-bottom-5 duration-300">
-                    <div className="relative rounded-2xl p-3.5 bg-[#090D11]/95 backdrop-blur-2xl border border-teal-500/35 shadow-[0_15px_40px_rgba(0,0,0,0.8),0_0_25px_rgba(45,212,191,0.2)] flex items-center justify-between gap-3 overflow-hidden">
+                    <div className="relative rounded-2xl p-3 bg-[#090D11]/95 backdrop-blur-2xl border border-teal-500/35 shadow-[0_15px_40px_rgba(0,0,0,0.8),0_0_25px_rgba(45,212,191,0.2)] flex items-center justify-between gap-2.5 overflow-hidden">
                         {/* Razor Neon Line */}
                         <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#2DD4BF] to-transparent pointer-events-none" />
 
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                             <div className="relative w-10 h-10 rounded-xl overflow-hidden p-0.5 border border-[#2DD4BF]/40 bg-[#070B0E] shrink-0 flex items-center justify-center shadow-[0_0_12px_rgba(45,212,191,0.2)]">
                                 <img src="/logo.png" alt="App Logo" className="w-full h-full object-cover rounded-[9px]" />
                                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#2DD4BF] ring-2 ring-[#090D11] animate-pulse" />
                             </div>
-                            <div className="min-w-0">
+                            <div className="leading-tight">
                                 <div className="flex items-center gap-1.5">
-                                    <h4 className="text-xs font-extrabold text-white truncate">Install JIIT Laundry</h4>
+                                    <span className="text-[11px] font-semibold text-[#94A3B8]">Install</span>
                                     <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase bg-teal-500/15 text-[#2DD4BF] border border-teal-500/30">
                                         PWA
                                     </span>
                                 </div>
-                                <p className="text-[11px] text-[#94A3B8] truncate mt-0.5">
-                                    1-tap laundry card access & live alerts
-                                </p>
+                                <h4 className="text-[13px] font-extrabold text-white mt-0.5">JIIT Laundry</h4>
                             </div>
                         </div>
 
@@ -296,6 +298,9 @@ export default function PwaInstallPrompt({
                                         <p className="text-[11px] text-[#94A3B8]">Scroll down and tap &quot;Add to Home Screen&quot;</p>
                                     </div>
                                 </div>
+                                <p className="text-[11px] text-center text-[#94A3B8]">
+                                    Tip: Make sure you&apos;re in <strong className="text-sky-300">Safari</strong> if you don&apos;t see &quot;Add to Home Screen&quot;.
+                                </p>
                                 <button
                                     onClick={handleCloseWithSnooze}
                                     className="w-full py-3 rounded-2xl bg-white/[0.06] hover:bg-white/10 border border-white/15 text-white font-bold text-xs transition active:scale-98 cursor-pointer"
@@ -313,9 +318,15 @@ export default function PwaInstallPrompt({
                                     <Download className="w-4 h-4 stroke-[2.8]" />
                                     <span>Install App in 1-Click</span>
                                 </button>
-                                <p className="text-[11px] text-center text-[#94A3B8] font-mono">
-                                    Direct browser install · Zero app store clutter
-                                </p>
+                                {showManualTip ? (
+                                    <div className="p-3 rounded-2xl bg-teal-500/10 border border-teal-500/25 text-[11px] text-[#CBD5E1] leading-relaxed">
+                                        <span className="font-bold text-[#2DD4BF]">Manual Install:</span> Tap your browser menu (<strong className="text-white">⋮</strong>) → <strong className="text-white">Install app</strong> or <strong className="text-white">Add to Home screen</strong>.
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-center text-[#94A3B8] font-mono">
+                                        Direct browser install · Zero app store clutter
+                                    </p>
+                                )}
                             </div>
                         )}
 
