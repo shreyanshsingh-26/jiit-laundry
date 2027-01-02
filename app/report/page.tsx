@@ -834,7 +834,7 @@ export default function ReportPage() {
                                                     key={cat.id}
                                                     type="button"
                                                     onClick={() => setCategory(cat.id)}
-                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between min-h-[55px] cursor-pointer ${isSelected
+                                                    className={`p-3 rounded-2xl border text-left transition flex flex-col justify-start gap-1.5 cursor-pointer ${isSelected
                                                         ? cat.bg + ' ' + cat.border + ' ring-1 ring-amber-400/50 shadow-md'
                                                         : 'bg-white/[0.02] border-white/10 hover:border-white/20'
                                                         }`}
@@ -848,7 +848,7 @@ export default function ReportPage() {
                                                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 ml-auto shrink-0 animate-pulse" />
                                                         )}
                                                     </div>
-                                                    <p className="text-[10px] text-[#94A3B8] leading-tight mt-1.5">
+                                                    <p className="text-[10px] text-[#94A3B8] leading-snug">
                                                         {cat.sublabel}
                                                     </p>
                                                 </button>
@@ -868,7 +868,7 @@ export default function ReportPage() {
                                                 <p className="text-xs text-[#94A3B8]">
                                                     Laundry Tag:{' '}
                                                     <span className="font-bold text-amber-400 font-mono">
-                                                        {laundryNumber ? '#' + laundryNumber : 'Not assigned'}\r
+                                                        {laundryNumber ? '#' + laundryNumber : 'Not assigned'}
                                                     </span>
                                                 </p>
                                                 <p className="text-xs text-[#94A3B8]">
