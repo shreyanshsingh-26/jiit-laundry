@@ -65,14 +65,14 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
     return (
         <nav
             aria-label="Student primary navigation"
-            className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_35px_rgba(0,0,0,0.85)]"
+            className="fixed bottom-0 left-0 right-0 z-40 rounded-t-3xl border-t border-white/15 pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_40px_rgba(0,0,0,0.9)] overflow-hidden"
             style={{
-                background: 'rgba(7, 11, 14, 0.94)',
+                background: 'linear-gradient(180deg, rgba(18, 25, 33, 0.97) 0%, rgba(10, 14, 19, 0.99) 100%)',
                 backdropFilter: 'blur(24px)',
             }}
         >
             {/* Subtle top specular hairline */}
-            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
 
             <div className="max-w-md mx-auto px-2 py-1.5 flex items-center justify-around">
                 {tabs.map((tab) => {
@@ -95,11 +95,14 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
                                 />
                             )}
 
-                            {/* Soft spotlight aura behind active icon */}
+                            {/* Subtle active squircle + soft spotlight aura */}
                             {isActive && (
-                                <div
-                                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-8 rounded-full blur-xl pointer-events-none ${theme.spotlightBg}`}
-                                />
+                                <>
+                                    <div className="absolute inset-x-1.5 inset-y-0.5 rounded-2xl bg-white/[0.06] border border-white/12 pointer-events-none" />
+                                    <div
+                                        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-8 rounded-full blur-xl pointer-events-none ${theme.spotlightBg}`}
+                                    />
+                                </>
                             )}
 
                             <Icon
