@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
+import PwaHeaderButton from '@/app/components/PwaHeaderButton';
 import { useToast } from '@/app/components/AppToast';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
@@ -747,7 +748,8 @@ export default function ProfilePage() {
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 shrink-0">
+                    <PwaHeaderButton />
                     <button onClick={() => router.push('/report')}
                         className="px-2.5 py-1.5 rounded-full border border-amber-500/30 text-amber-300 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                         style={{ background: 'rgba(245,158,11,0.08)', backdropFilter: 'blur(10px)' }}>

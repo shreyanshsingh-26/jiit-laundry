@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import StudentNavbar from '@/app/components/StudentNavbar';
+import PwaHeaderButton from '@/app/components/PwaHeaderButton';
 import { useToast } from '@/app/components/AppToast';
 import {
     Bell,
@@ -941,7 +942,7 @@ export default function RecordPage() {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 shrink-0">
                     {/* Header Basement Mode Badge */}
                     {isOffline && (
                         <div className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-pink-400/45 text-pink-300 text-[9px] font-mono font-bold flex items-center gap-1 animate-pulse">
@@ -949,6 +950,7 @@ export default function RecordPage() {
                             <span>Offline</span>
                         </div>
                     )}
+                    <PwaHeaderButton />
                     <button onClick={() => router.push('/report')} className="px-2.5 py-1.5 rounded-full glass-panel border border-amber-500/30 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shadow-sm">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
                     </button>
