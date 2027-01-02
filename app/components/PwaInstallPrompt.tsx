@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import {
     X,
     Share,
@@ -142,10 +143,10 @@ export default function PwaInstallPrompt({
     };
 
     // Once installed in Standalone mode, destroy from DOM
-    if (isStandalone || !isModalOpen) return null;
+    if (isStandalone || !isModalOpen || typeof document === 'undefined') return null;
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    return createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
             <div className="w-full max-w-sm rounded-3xl p-5 sm:p-6 bg-[#090D11]/95 backdrop-blur-2xl border border-teal-500/35 shadow-[0_25px_60px_rgba(0,0,0,0.95),0_0_40px_rgba(45,212,191,0.18)] relative overflow-hidden space-y-4 animate-in zoom-in-95 duration-200">
                 {/* Ambient Neon Backlights */}
                 <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#2DD4BF] to-transparent pointer-events-none" />
@@ -278,6 +279,7 @@ export default function PwaInstallPrompt({
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
