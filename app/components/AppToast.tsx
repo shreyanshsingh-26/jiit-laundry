@@ -49,13 +49,13 @@ export default function AppToast({ toast, onClose }: AppToastProps) {
         <div
             role="status"
             aria-live="polite"
-            className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md px-4 py-3.5 rounded-2xl border ${style.border} bg-[#0A1016]/95 backdrop-blur-xl ${style.shadow} flex items-center gap-3 animate-in fade-in slide-in-from-top-3 duration-200`}
+            className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[95%] max-w-md px-3 py-3 rounded-2xl border ${style.border} bg-[#0A1016]/95 backdrop-blur-xl ${style.shadow} flex items-center gap-2.5 animate-in fade-in slide-in-from-top-3 duration-200`}
         >
-            <img src="/logo.png" alt="Logo" className="w-8 h-8 rounded-xl shrink-0" />
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-[13px] font-bold text-white leading-snug break-words">{toast.title}</p>
+            <img src="/logo.png" alt="Logo" className="w-7 h-7 rounded-xl shrink-0" />
+            <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-[11.5px] font-bold text-white leading-snug break-words">{toast.title}</p>
                 {toast.subtitle && (
-                    <p className={`text-[11px] leading-snug break-words ${style.subtitle}`}>{toast.subtitle}</p>
+                    <p className={`text-[10.5px] leading-snug break-words ${style.subtitle}`}>{toast.subtitle}</p>
                 )}
             </div>
             {onClose && (
@@ -114,8 +114,8 @@ export function useToast(): ToastContextValue {
     const ctx = useContext(ToastContext);
     if (!ctx) {
         return {
-            showToast: () => {},
-            hideToast: () => {},
+            showToast: () => { },
+            hideToast: () => { },
         };
     }
     return ctx;
