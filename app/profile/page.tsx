@@ -61,9 +61,9 @@ const cycleTheme: Record<
     },
     wed_sat: {
         label: 'Wed / Sat', days: 'Wednesday & Saturday',
-        ring: 'border-orange-500/80 shadow-[0_0_14px_rgba(249,115,22,0.3)]',
-        text: 'text-orange-400', glow: 'from-orange-600/15 to-amber-600/10',
-        badgeBg: 'bg-orange-500/15 border-orange-500/30 text-orange-300', accent: '#f97316',
+        ring: 'border-purple-500/80 shadow-[0_0_14px_rgba(168,85,247,0.3)]',
+        text: 'text-purple-400', glow: 'from-purple-600/15 to-violet-600/10',
+        badgeBg: 'bg-purple-500/15 border-purple-500/30 text-purple-300', accent: '#a855f7',
     },
 };
 
