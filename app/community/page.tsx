@@ -56,13 +56,13 @@ const cycleConfig: Record<
     wed_sat: {
         label: 'Wed / Sat',
         days: 'Wednesday & Saturday',
-        glow: 'via-orange-400',
-        color: 'text-orange-400',
+        glow: 'via-purple-400',
+        color: 'text-purple-400',
         numColor: 'text-yellow-300',
-        dot: 'bg-orange-400 shadow-[0_0_8px_#f97316]',
-        border: 'border-orange-500/40',
-        bg: 'from-orange-500/20 to-amber-500/10',
-        accent: '#f97316',
+        dot: 'bg-purple-400 shadow-[0_0_8px_#a855f7]',
+        border: 'border-purple-500/40',
+        bg: 'from-purple-500/20 to-violet-500/10',
+        accent: '#a855f7',
     },
 };
 
@@ -96,8 +96,8 @@ export default function CommunityDirectoryPage() {
         }
         return true;
     });
-
     const [searchQuery, setSearchQuery] = useState('');
+    const [showSearch, setShowSearch] = useState(false);
     const [selectedCycle, setSelectedCycle] = useState<'all' | LaundryCycle>('all');
     const [sortMode, setSortMode] = useState<SortMode>('name');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -315,7 +315,7 @@ export default function CommunityDirectoryPage() {
         <div className="min-h-screen bg-[#070B0E] text-[#F8FAFC] flex flex-col pb-28 p-4 sm:p-6 relative overflow-x-hidden">
             <div className="absolute top-0 left-1/4 w-[340px] sm:w-[500px] h-[300px] bg-rose-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
             <div className="absolute top-1/3 right-[-60px] w-64 h-64 bg-pink-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
-            <div className="absolute bottom-1/4 left-[-60px] w-64 h-64 bg-orange-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
+            <div className="absolute bottom-1/4 left-[-60px] w-64 h-64 bg-purple-600/10 rounded-full blur-[100px] pointer-events-none z-0" />
 
             {/* HEADER */}
             <StudentHeader
@@ -327,48 +327,73 @@ export default function CommunityDirectoryPage() {
             />
 
             <main className="relative z-20 max-w-md w-full mx-auto space-y-3.5 pt-1">
-                {/* TITLE & STATS */}
-                <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                {/* TITLE, GLOWING SEARCH ICON & COMPACT STATS */}
+                <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
                             <Users className="w-4 h-4" />
                         </div>
-                        <div>
-                            <h2 className="text-sm font-extrabold text-white">Hostel Directory</h2>
-                            <p className="text-[10px] text-[#94A3B8]">Verified students & laundry cycles</p>
+                        <div className="min-w-0">
+                            <h2 className="text-sm font-extrabold text-white truncate">Hostel Directory</h2>
+                            <p className="text-[10px] text-[#94A3B8] truncate">Verified students &amp; cycles</p>
                         </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[10px] font-mono text-rose-400 font-bold">
-                        {filteredMembers.length} {filteredMembers.length === 1 ? 'student' : 'students'}
-                    </span>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (showSearch && searchQuery) {
+                                    setSearchQuery('');
+                                }
+                                setShowSearch((prev) => !prev);
+                            }}
+                            aria-label="Toggle search"
+                            className={`w-7 h-7 rounded-xl border flex items-center justify-center transition active:scale-95 cursor-pointer ${showSearch || searchQuery
+                                ? 'border-rose-400/70 bg-rose-500/20 text-rose-300 shadow-[0_0_14px_rgba(244,63,94,0.45)]'
+                                : 'border-rose-500/40 bg-rose-500/10 text-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.22)] hover:border-rose-400/60'
+                                }`}
+                        >
+                            <Search className="w-3.5 h-3.5 drop-shadow-[0_0_6px_rgba(244,63,94,0.8)]" />
+                        </button>
+                        <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/10 text-[9.5px] font-mono text-rose-400 font-bold whitespace-nowrap">
+                            {filteredMembers.length} {filteredMembers.length === 1 ? 'student' : 'students'}
+                        </span>
+                    </div>
                 </div>
 
-                {/* SEARCH */}
-                <div className="relative">
-                    <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search by name or #laundry number..."
-                        className="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-white/[0.04] border border-white/15 text-white placeholder-white/30 text-xs focus:outline-none focus:border-rose-400 transition"
-                    />
-                    {searchQuery && (
+                {/* COLLAPSIBLE SEARCH BAR */}
+                {(showSearch || searchQuery) && (
+                    <div className="relative animate-in fade-in slide-in-from-top-1 duration-150">
+                        <Search className="w-4 h-4 text-rose-400/80 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            autoFocus
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search by name or #laundry number..."
+                            className="w-full pl-9 pr-8 py-2 rounded-2xl bg-white/[0.04] border border-rose-500/35 text-white placeholder-white/30 text-xs focus:outline-none focus:border-rose-400 transition"
+                        />
                         <button
-                            onClick={() => setSearchQuery('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white"
+                            type="button"
+                            onClick={() => {
+                                setSearchQuery('');
+                                setShowSearch(false);
+                            }}
+                            aria-label="Close search"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white cursor-pointer"
                         >
                             <X className="w-3.5 h-3.5" />
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {/* CYCLE FILTER PILLS */}
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
                     {([['all', 'All', counts.all, '', ''],
                     ['mon_thu', 'Mon / Thu', counts.mon_thu, 'bg-rose-400', 'bg-rose-500/25 border-rose-400 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]'],
                     ['tue_fri', 'Tue / Fri', counts.tue_fri, 'bg-pink-400', 'bg-pink-500/25 border-pink-400 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.3)]'],
-                    ['wed_sat', 'Wed / Sat', counts.wed_sat, 'bg-orange-400', 'bg-orange-500/25 border-orange-400 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.3)]'],
+                    ['wed_sat', 'Wed / Sat', counts.wed_sat, 'bg-purple-400', 'bg-purple-500/25 border-purple-400 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.35)]'],
                     ] as [string, string, number, string, string][]).map(([key, label, count, dotClass, activeClass]) => (
                         <button
                             key={key}
