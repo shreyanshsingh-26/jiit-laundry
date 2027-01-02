@@ -52,25 +52,23 @@ export default function StudentHeader({
 
                 <button
                     onClick={onOpenNotifications}
-                    className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${
-                        unreadCount > 0
-                            ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                    className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
+                            ? 'border-fuchsia-400/55 bg-fuchsia-500/12 shadow-[0_0_15px_rgba(232,121,249,0.3)]'
                             : 'border-white/15 bg-white/[0.06]'
-                    }`}
+                        }`}
                     style={{ backdropFilter: 'blur(10px)' }}
                     title="Open Notifications"
                 >
                     <Bell
-                        className={`w-4 h-4 transition ${
-                            unreadCount > 0
-                                ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+                        className={`w-4 h-4 transition ${unreadCount > 0
+                                ? 'text-fuchsia-400 drop-shadow-[0_0_8px_rgba(232,121,249,0.85)]'
                                 : 'text-[#2DD4BF]'
-                        }`}
+                            }`}
                     />
                     {unreadCount > 0 && (
                         <span className="absolute -top-1 -right-1 flex items-center justify-center">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                            <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-fuchsia-400 opacity-75" />
+                            <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
                                 {unreadCount > 9 ? '9+' : unreadCount}
                             </span>
                         </span>
