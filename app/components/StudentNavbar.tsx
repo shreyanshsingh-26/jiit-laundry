@@ -15,8 +15,7 @@ interface TabTheme {
     href: string;
     icon: React.ElementType;
     textColor: string;
-    tileBorder: string;
-    tileBg: string;
+    spotlightBg: string;
     glowShadow: string;
     indicatorBar: string;
 }
@@ -27,40 +26,36 @@ const TAB_THEMES: Record<StudentNavTab, TabTheme> = {
         href: '/record',
         icon: FileText,
         textColor: 'text-lime-400',
-        tileBorder: 'border-lime-500/35',
-        tileBg: 'from-lime-500/20 via-lime-500/10 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_8px_rgba(163,230,53,0.6)]',
-        indicatorBar: 'bg-lime-400 shadow-[0_0_8px_#a3e635]',
+        spotlightBg: 'bg-lime-400/20',
+        glowShadow: 'drop-shadow-[0_0_10px_rgba(163,230,53,0.75)]',
+        indicatorBar: 'bg-lime-400 shadow-[0_0_10px_#a3e635]',
     },
     'lost-found': {
         name: 'Lost/Found',
         href: '/lost-found',
         icon: Search,
         textColor: 'text-amber-400',
-        tileBorder: 'border-amber-500/35',
-        tileBg: 'from-amber-500/20 via-amber-500/10 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]',
-        indicatorBar: 'bg-amber-400 shadow-[0_0_8px_#f59e0b]',
+        spotlightBg: 'bg-amber-400/20',
+        glowShadow: 'drop-shadow-[0_0_10px_rgba(251,191,36,0.75)]',
+        indicatorBar: 'bg-amber-400 shadow-[0_0_10px_#f59e0b]',
     },
     community: {
         name: 'Community',
         href: '/community',
         icon: MessageSquare,
         textColor: 'text-rose-400',
-        tileBorder: 'border-rose-500/35',
-        tileBg: 'from-rose-500/20 via-rose-500/10 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]',
-        indicatorBar: 'bg-rose-400 shadow-[0_0_8px_#f43f5e]',
+        spotlightBg: 'bg-rose-400/20',
+        glowShadow: 'drop-shadow-[0_0_10px_rgba(244,63,94,0.75)]',
+        indicatorBar: 'bg-rose-400 shadow-[0_0_10px_#f43f5e]',
     },
     profile: {
         name: 'Profile',
         href: '/profile',
         icon: User,
         textColor: 'text-fuchsia-400',
-        tileBorder: 'border-fuchsia-500/35',
-        tileBg: 'from-fuchsia-500/20 via-fuchsia-500/10 to-transparent',
-        glowShadow: 'drop-shadow-[0_0_8px_rgba(232,121,249,0.6)]',
-        indicatorBar: 'bg-fuchsia-400 shadow-[0_0_8px_#e879f9]',
+        spotlightBg: 'bg-fuchsia-400/20',
+        glowShadow: 'drop-shadow-[0_0_10px_rgba(232,121,249,0.75)]',
+        indicatorBar: 'bg-fuchsia-400 shadow-[0_0_10px_#e879f9]',
     },
 };
 
@@ -70,15 +65,16 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
     return (
         <nav
             aria-label="Student primary navigation"
-            className="fixed bottom-3 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
+            className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_35px_rgba(0,0,0,0.85)]"
+            style={{
+                background: 'rgba(7, 11, 14, 0.94)',
+                backdropFilter: 'blur(24px)',
+            }}
         >
-            <div
-                className="w-full max-w-[360px] py-1.5 px-2.5 rounded-3xl border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.85),0_0_20px_rgba(255,255,255,0.03)] flex items-center justify-between gap-1 pointer-events-auto"
-                style={{
-                    background: 'rgba(7, 11, 14, 0.88)',
-                    backdropFilter: 'blur(24px)',
-                }}
-            >
+            {/* Subtle top specular hairline */}
+            <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
+
+            <div className="max-w-md mx-auto px-2 py-1.5 flex items-center justify-around">
                 {tabs.map((tab) => {
                     const theme = TAB_THEMES[tab];
                     const Icon = theme.icon;
@@ -89,35 +85,35 @@ export default function StudentNavbar({ activeTab }: StudentNavbarProps) {
                             key={tab}
                             href={theme.href}
                             prefetch={true}
-                            className={`relative flex flex-1 flex-col items-center justify-center py-2 px-2 rounded-2xl transition-all duration-200 cursor-pointer active:scale-95 ${isActive ? theme.textColor : 'text-white/40 hover:text-white/70'
+                            className={`relative flex flex-1 flex-col items-center justify-center py-2 px-1 transition-all duration-200 cursor-pointer active:scale-95 ${isActive ? theme.textColor : 'text-white/40 hover:text-white/75'
                                 }`}
                         >
-                            {/* Option A: Sleek Squircle Frosted Tile */}
+                            {/* Top active indicator bar */}
                             {isActive && (
                                 <div
-                                    className={`absolute inset-0 bg-gradient-to-b ${theme.tileBg} ${theme.tileBorder} border rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none transition-all duration-200`}
+                                    className={`absolute -top-1.5 w-7 h-[2.5px] rounded-full ${theme.indicatorBar}`}
+                                />
+                            )}
+
+                            {/* Soft spotlight aura behind active icon */}
+                            {isActive && (
+                                <div
+                                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-8 rounded-full blur-xl pointer-events-none ${theme.spotlightBg}`}
                                 />
                             )}
 
                             <Icon
-                                className={`w-4 h-4 relative z-10 transition-transform duration-200 ${isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/40'
+                                className={`w-[18px] h-[18px] relative z-10 transition-transform duration-200 ${isActive ? `scale-110 ${theme.textColor} ${theme.glowShadow}` : 'text-white/40'
                                     }`}
                                 strokeWidth={isActive ? 2.3 : 1.8}
                             />
 
                             <span
-                                className={`text-[9.5px] mt-0.5 relative z-10 tracking-tight transition-colors ${isActive ? `${theme.textColor} font-bold` : 'text-white/40 font-medium'
+                                className={`text-[10px] mt-1 relative z-10 tracking-tight transition-colors ${isActive ? `${theme.textColor} font-bold` : 'text-white/40 font-medium'
                                     }`}
                             >
                                 {theme.name}
                             </span>
-
-                            {/* Crisp Luminous Indicator Bar */}
-                            {isActive && (
-                                <div
-                                    className={`absolute -bottom-0.5 w-4 h-[2px] rounded-full ${theme.indicatorBar} transition-all duration-200`}
-                                />
-                            )}
                         </Link>
                     );
                 })}
