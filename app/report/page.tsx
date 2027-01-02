@@ -874,7 +874,13 @@ export default function ReportPage() {
                                                 <p className="text-xs text-[#94A3B8]">
                                                     Cycle:{' '}
                                                     <span className="font-bold text-white">
-                                                        {cycle || 'Not assigned'}
+                                                        {cycle === 'mon_thu'
+                                                            ? 'Monday & Thursday'
+                                                            : cycle === 'tue_fri'
+                                                                ? 'Tuesday & Friday'
+                                                                : cycle === 'wed_sat'
+                                                                    ? 'Wednesday & Saturday'
+                                                                    : cycle || 'Not assigned'}
                                                     </span>
                                                 </p>
                                             </div>
