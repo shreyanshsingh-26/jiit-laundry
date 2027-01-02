@@ -11,12 +11,9 @@ import PwaHeaderButton from '@/app/components/PwaHeaderButton';
 import { useToast } from '@/app/components/AppToast';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
-    Bell,
-    Settings,
     User,
     FileText,
     Search,
-    AlertTriangle,
     MessageCircle,
     Mail,
     Edit3,
@@ -735,59 +732,13 @@ export default function ProfilePage() {
                 style={{ background: '#f43f5e' }} />
 
             {/* Header */}
-            <header className="relative z-20 flex items-center justify-between max-w-md w-full mx-auto pt-1 pb-3">
-                <div className="flex items-center gap-2.5">
-                    <div className="relative w-8 h-8 rounded-xl overflow-hidden flex items-center justify-center p-0.5 border border-white/20"
-                        style={{ background: 'rgba(255,255,255,0.06)', backdropFilter: 'blur(10px)' }}>
-                        <img src="/logo.png" alt="Logo" className="w-full h-full object-cover rounded-[10px]" />
-                    </div>
-                    <div>
-                        <h1 className="font-extrabold text-sm tracking-wide text-white">JIIT Laundry</h1>
-                        <p className="text-[9px] font-mono font-semibold tracking-wider" style={{ color: accent }}>
-                            HOSTEL {new Date().getFullYear()}
-                        </p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                    <PwaHeaderButton />
-                    <button onClick={() => router.push('/report')}
-                        className="px-2.5 py-1.5 rounded-full border border-amber-500/30 text-amber-300 text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-                        style={{ background: 'rgba(245,158,11,0.08)', backdropFilter: 'blur(10px)' }}>
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /><span>Report</span>
-                    </button>
-                    <button
-                        onClick={() => {
-                            setUnreadCount(0);
-                            setIsNotificationOpen(true);
-                        }}
-                        className={`w-8 h-8 rounded-xl border flex items-center justify-center relative active:scale-95 transition cursor-pointer ${unreadCount > 0
-                            ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                            : 'border-white/15 bg-white/[0.06]'
-                            }`}
-                        style={{ backdropFilter: 'blur(10px)' }}
-                        title="Open Notifications"
-                    >
-                        <Bell
-                            className={`w-4 h-4 transition ${unreadCount > 0 ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]' : ''}`}
-                            style={unreadCount === 0 ? { color: accent } : undefined}
-                        />
-
-                        {unreadCount > 0 && (
-                            <span className="absolute -top-1 -right-1 flex items-center justify-center">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                                <span className="relative min-w-[16px] h-4 px-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-[9px] font-mono flex items-center justify-center shadow-lg border border-[#070B0E]">
-                                    {unreadCount > 9 ? '9+' : unreadCount}
-                                </span>
-                            </span>
-                        )}
-                    </button>
-                    <div className="w-8 h-8 rounded-xl border flex items-center justify-center"
-                        style={{ backgroundColor: `${accent}25`, borderColor: `${accent}50`, backdropFilter: 'blur(10px)' }}>
-                        <Settings className="w-4 h-4" style={{ color: accent }} />
-                    </div>
-                </div>
-            </header>
-
+            <StudentHeader
+                unreadCount={unreadCount}
+                onOpenNotifications={() => {
+                    setUnreadCount(0);
+                    setIsNotificationOpen(true);
+                }}
+            />
             <main className="relative z-20 max-w-md w-full mx-auto space-y-4 pt-1">
                 {loading && !profile ? (
                     <div className="space-y-4 animate-pulse">
