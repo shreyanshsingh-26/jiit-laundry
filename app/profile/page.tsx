@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+
 'use client';
 
 import { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import StudentNavbar from '@/app/components/StudentNavbar';
 import NotificationDrawer from '@/app/components/NotificationDrawer';
 import PwaInstallPrompt from '@/app/components/PwaInstallPrompt';
-import PwaHeaderButton from '@/app/components/PwaHeaderButton';
+import StudentHeader from '@/app/components/StudentHeader';
 import { useToast } from '@/app/components/AppToast';
 import { openEmail, getWhatsAppUrl } from '@/lib/platform-utils';
 import {
@@ -23,7 +23,6 @@ import {
     CreditCard,
     Loader2,
     X,
-    ChevronRight,
     Megaphone,
     CheckCircle2,
     Smartphone,
